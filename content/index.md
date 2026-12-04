@@ -4,11 +4,14 @@ description: 鸟落羽而栖，念落笔而安。「羽栖」是安巢鸟的个�
 ---
 
 <div class="home-wrapper">
-<header class="home-header">
+<section class="home-hero">
+<div class="hero-inner">
 <h1 class="site-title">羽栖</h1>
 <p class="random-quote" id="random-quote">「 正在加载… 」</p>
-</header>
+</div>
+</section>
 
+<div class="home-main">
 <div class="welcome-pill">
 <div class="notice-header"><span class="notice-title">公告</span></div>
 <ul class="notice-list">
@@ -61,5 +64,6 @@ description: 鸟落羽而栖，念落笔而安。「羽栖」是安巢鸟的个�
 
 <div class="friend-link">
   Oct 的网站：<a href="https://octseven.us.kg/">octseven.us.kg</a>
+</div>
 </div>
 </div>
