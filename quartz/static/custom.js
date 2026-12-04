@@ -338,13 +338,11 @@
 
   audio.addEventListener("ended", function () {
     loadTrack(cur + 1, safePlay)
-    _notify()
   })
   audio.addEventListener("error", function () {
     clearWatchdog()
     loadTrack(cur + 1, safePlay)
     _showToast("音频加载失败，跳过")
-    _notify()
   })
 
   var _cbs = []
@@ -360,6 +358,14 @@
       fn(st)
     })
   }
+
+  // 播放状态以真实事件为准：自动切歌时 ended 会先触发 pause，
+  // 但随即会播下一首，此时不要闪回“播放”图标。
+  audio.addEventListener("play", _notify)
+  audio.addEventListener("pause", function () {
+    if (audio.ended) return
+    _notify()
+  })
 
   window.__music = {
     toggle: function () {
