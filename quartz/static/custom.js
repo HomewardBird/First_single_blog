@@ -44,16 +44,32 @@
   //  Music Player
   // ====================================================================
   var tracks = [
-    "05 Coffee Cats.m4a",
-    "1-28 希望的明\u2F47.m4a",
-    "2-06 玉磬漻漻.m4a",
-    "2-16 风清月白.m4a",
-    "26 Welcome School.m4a",
-    "ornave-lofi-moon-light-553399.mp3",
-    "monume-lofi-chill-chill-509496.mp3",
-    "mao690276--527415.mp3",
-    "lofidreams-cozy-lofi-background-music-for-study-457198.mp3",
-    "apalonbeats-lofi-lofi-music-lofi-chill-2-560425.mp3",
+    "chill-01-nostalgia.mp3",
+    "chill-02-fish-step.mp3",
+    "chill-03-newings.mp3",
+    "chill-04-second-hand.mp3",
+    "chill-05-childream.mp3",
+    "chill-06-spoon.mp3",
+    "chill-07-small-talk.mp3",
+    "chill-08-yoriai.mp3",
+    "chill-09-memory.mp3",
+    "chill-10-still-air.mp3",
+    "chill-11-recollections.mp3",
+    "chill-12-petals.mp3",
+    "chill-13-far-but-near.mp3",
+    "chill-14-indigo.mp3",
+    "chill-15-timeless.mp3",
+    "chill-16-aqua-room.mp3",
+    "chill-17-without-you.mp3",
+    "chill-18-chilloutmode.mp3",
+    "chill-19-di-bawah-laut.mp3",
+    "chill-20-inmyquietcinema.mp3",
+    "chill-21-melonsoda.mp3",
+    "chill-22-petrichor.mp3",
+    "chill-23-reverieofsatone.mp3",
+    "chill-24-silentnoelnight.mp3",
+    "chill-25-tangerine.mp3",
+    "chill-26-to-my-friend.mp3",
   ]
   var cur = 0
   var audio = new Audio()
@@ -829,7 +845,7 @@
     }
     closeSidebar()
     var tbT = document.querySelector("#top-bar .top-bar-title")
-    if (tbT) tbT.textContent = document.title || "安巢鸟的个人网站"
+    if (tbT) tbT.textContent = document.title || "羽栖"
     restoreLock()
     restoreSeasonParticles()
     var cur = getSlug()
@@ -1395,7 +1411,7 @@
     var bar = document.getElementById("top-bar")
     if (!bar) return
     var tbt = bar.querySelector(".top-bar-title")
-    if (tbt) tbt.textContent = document.title || "安巢鸟的个人网站"
+    if (tbt) tbt.textContent = document.title || "羽栖"
 
     if (!document.getElementById("hamburger-menu")) {
       var menu = document.createElement("div")
@@ -1458,7 +1474,7 @@
       '<div class="hb-section hb-install-section">',
       '<div class="hb-install-card">',
       '<img class="hb-install-icon" src="' + getBp() + '/static/pwa-icon-192-v18.png" alt="" aria-hidden="true">',
-      '<div class="hb-install-copy"><strong>安巢鸟</strong><span>安装到桌面</span></div>',
+      '<div class="hb-install-copy"><strong>羽栖</strong><span>安装到桌面</span></div>',
       '<button id="pwa-install-btn" class="hb-install-btn" type="button">安装</button>',
       '</div>',
       '<div id="pwa-install-help" class="hb-install-help" role="status" aria-live="polite" hidden></div>',
@@ -1974,7 +1990,7 @@
     var a = document.createElement("a")
     a.className = "home-link"
     a.href = getBp() + "/"
-    a.textContent = "安巢鸟的个人网站"
+    a.textContent = "羽栖"
     s.insertBefore(a, s.firstChild)
   }
 

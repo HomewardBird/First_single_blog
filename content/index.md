@@ -1,11 +1,11 @@
 ---
-title: 安巢鸟的小站
-description: 安巢鸟的小站。主要写两块：一是计算机入门教学，写给想用明白电脑的新手；二是生活随笔，记录一些转瞬即逝的零碎想法。
+title: 羽栖
+description: 鸟落羽而栖，念落笔而安。「羽栖」是安巢鸟的个人小站：一半是随性记录日常的个人博客，一半是写给新手的计算机科普指南。欢迎路过落脚。
 ---
 
 <div class="home-wrapper">
 <header class="home-header">
-<h1 class="site-title">安巢鸟的个人网站</h1>
+<h1 class="site-title">羽栖</h1>
 <p class="random-quote" id="random-quote">「 正在加载… 」</p>
 </header>
 
@@ -15,7 +15,6 @@ description: 安巢鸟的小站。主要写两块：一是计算机入门教学�
 <li class="notice-lead">站主不太会说漂亮话，欢迎你们的到来</li>
 <li>功能都集中在上方菜单栏中</li>
 <li>若体验有问题，请联系站长喵</li>
-<li>请务必给我推荐一点好听纯音乐喵</li>
 <li>嫌背景太花可以在上方换为纯色</li>
 <li>已经可以将网站作为应用安装至桌面方便打开</li>
 <li class="notice-contact">联系方式：<a href="mailto:xgf09695@gmail.com">邮箱</a> · <a href="https://space.bilibili.com/1983285744" target="_blank" rel="noopener">B站</a></li>

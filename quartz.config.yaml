@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=./quartz/plugins/quartz-plugins.schema.json
 configuration:
-  pageTitle: 安巢鸟的个人网站
+  pageTitle: 羽栖
   pageTitleSuffix: ""
   enableSPA: true
   enablePopovers: true

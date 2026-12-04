@@ -30,7 +30,7 @@ export function CustomElements({ basePath }: { basePath: string }) {
           <div class="loader-orb"></div>
           <div class="loader-ring"></div>
         </div>
-        <div class="loader-text">安巢鸟的个人网站</div>
+        <div class="loader-text">羽栖</div>
       </div>
       <div id="bg-image-light" class="bg-layer">
         <img
@@ -131,7 +131,7 @@ export function CustomElements({ basePath }: { basePath: string }) {
               <path d="m21 21-4.3-4.3" />
             </svg>
           </button>
-          <span class="top-bar-title">安巢鸟的个人网站</span>
+          <span class="top-bar-title">羽栖</span>
           <div class="top-bar-right">
             <button id="tb-theme-btn" class="tb-action-btn" aria-label="切换主题" title="切换主题">
               <svg

@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "安巢鸟",
-  "short_name": "安巢鸟",
-  "description": "安巢鸟的个人网站，记录计算机入门教学与生活随笔。",
+  "name": "羽栖",
+  "short_name": "羽栖",
+  "description": "鸟落羽而栖，念落笔而安。「羽栖」是安巢鸟的个人小站：一半是随性记录日常的个人博客，一半是写给新手的计算机科普指南。欢迎路过落脚。",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
