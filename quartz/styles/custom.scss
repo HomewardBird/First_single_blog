@@ -1,10 +1,4 @@
-/* ====== 深色模式 mixin ====== */
-@mixin dark {
-  html[data-theme="dark"] &,
-  html[saved-theme="dark"] & {
-    @content;
-  }
-}
+@use "hb-mixins" as *;
 
 /* ====== 全局字体族：系统 UI 无衬线（标题正文统一） ====== */
 $sys-sans:
@@ -638,40 +632,6 @@ html[saved-theme="dark"] .hb-music-btn {
   .page-title a {
     font-size: 1.1rem;
     font-weight: 800;
-  }
-}
-
-/* ====== 修复：字体颜色 / 背景 / 阅读模式选择器必须比深色模式规则更具体 ====== */
-/* 原始深色模式规则: html[data-theme="dark"] p { color: #d4d4d4 !important; } (0,1,2) */
-/* 改用 html + body 前缀 (0,1,3) 确保 `!important` 覆盖 */
-
-@mixin fc-override {
-  p,
-  li,
-  span:not(.card-icon):not(.hb-fc-btn):not(.hb-font-btn),
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6,
-  .card-title,
-  .shelf-title,
-  .about-section,
-  .page-title a,
-  .explorer .nav-file-title,
-  .folder-button,
-  .card-desc,
-  .shelf-desc,
-  .shelf-header h2,
-  .content-meta,
-  a,
-  .graph-container,
-  .graph-container *,
-  .search,
-  .search *,
-  .center > hr {
-    @content;
   }
 }
 
