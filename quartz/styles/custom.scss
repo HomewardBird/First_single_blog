@@ -1,5 +1,7 @@
 @use "hb-mixins" as *;
 
+@layer quartz-custom {
+
 /* ====== 全局字体族：系统 UI 无衬线（标题正文统一） ====== */
 $sys-sans:
   -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC",
@@ -5932,6 +5934,7 @@ html body .page article table {
   }
   html body #top-bar.tb-hidden {
     transform: translateY(-105%);
+  }
   }
 }
 
