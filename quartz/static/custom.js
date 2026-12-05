@@ -32,218 +32,17 @@
       }
       return _bp;
     }
-    var tracks = [
-      "chill-01-nostalgia.mp3",
-      "chill-02-fish-step.mp3",
-      "chill-03-newings.mp3",
-      "chill-04-second-hand.mp3",
-      "chill-05-childream.mp3",
-      "chill-06-spoon.mp3",
-      "chill-07-small-talk.mp3",
-      "chill-08-yoriai.mp3",
-      "chill-09-memory.mp3",
-      "chill-10-still-air.mp3",
-      "chill-11-recollections.mp3",
-      "chill-12-petals.mp3",
-      "chill-13-far-but-near.mp3",
-      "chill-14-indigo.mp3",
-      "chill-15-timeless.mp3",
-      "chill-16-aqua-room.mp3",
-      "chill-17-without-you.mp3",
-      "chill-18-chilloutmode.mp3",
-      "chill-19-di-bawah-laut.mp3",
-      "chill-20-inmyquietcinema.mp3",
-      "chill-21-melonsoda.mp3",
-      "chill-22-petrichor.mp3",
-      "chill-23-reverieofsatone.mp3",
-      "chill-24-silentnoelnight.mp3",
-      "chill-25-tangerine.mp3",
-      "chill-26-to-my-friend.mp3"
-    ];
-    var cur = 0;
-    var audio = new Audio();
-    audio.preload = "metadata";
-    audio.loop = false;
-    audio.playbackRate = 1;
-    var _cacheName = "blog-music-v1";
-    var _objUrls = {};
-    function cacheSupported() {
-      return typeof window !== "undefined" && "caches" in window && !!window.isSecureContext;
-    }
-    function trackUrl(i) {
-      return getBp() + "/static/" + tracks[i];
-    }
-    function getTrackSrc(i, cb) {
-      var u = trackUrl(i);
-      if (!cacheSupported()) {
-        cb(u);
-        return;
-      }
-      if (_objUrls[i]) {
-        cb(_objUrls[i]);
-        return;
-      }
-      caches.open(_cacheName).then(function(cache) {
-        return cache.match(u);
-      }).then(function(res) {
-        if (!res) {
-          cb(u);
-          return;
-        }
-        return res.blob().then(function(blob) {
-          try {
-            var obj = URL.createObjectURL(blob);
-            if (_objUrls[i]) URL.revokeObjectURL(_objUrls[i]);
-            _objUrls[i] = obj;
-            cb(obj);
-          } catch (e) {
-            cb(u);
-          }
-        });
-      }).catch(function() {
-        cb(u);
-      });
-    }
-    var _cacheQ = Promise.resolve();
-    var _recentMax = 6;
-    function pruneMusicCache(keep, cache) {
-      var META = "__recent";
-      return cache.match(META).then(function(r) {
-        if (!r) return [];
-        return r.json();
-      }).catch(function() {
-        return [];
-      }).then(function(recent) {
-        recent = recent.filter(function(x) {
-          return x !== keep;
-        });
-        recent.unshift(keep);
-        if (recent.length > _recentMax) recent.length = _recentMax;
-        var stale = [];
-        for (var i = 0; i < tracks.length; i++) {
-          if (i !== keep && recent.indexOf(i) === -1) {
-            stale.push(i);
-          }
-        }
-        return Promise.all(
-          stale.map(function(i2) {
-            if (_objUrls[i2]) {
-              URL.revokeObjectURL(_objUrls[i2]);
-              delete _objUrls[i2];
-            }
-            return cache.delete(trackUrl(i2)).catch(function() {
-            });
-          })
-        ).then(function() {
-          return cache.put(
-            META,
-            new Response(JSON.stringify(recent), {
-              headers: { "Content-Type": "application/json" }
-            })
-          );
-        });
-      });
-    }
-    function cacheTrack(i) {
-      _cacheQ = _cacheQ.catch(function() {
-      }).then(function() {
-        return doCacheTrack(i);
-      });
-      return _cacheQ;
-    }
-    function doCacheTrack(i) {
-      if (!cacheSupported()) return Promise.resolve(false);
-      var u = trackUrl(i);
-      return caches.open(_cacheName).then(function(cache) {
-        return cache.match(u).then(function(res) {
-          var put = res ? Promise.resolve(true) : fetch(u).then(function(r) {
-            if (!r.ok) throw Error("http " + r.status);
-            return cache.put(u, r).then(function() {
-              return true;
-            });
-          });
-          return put.then(function() {
-            return pruneMusicCache(i, cache);
-          }).catch(function() {
-            return false;
-          });
-        });
-      }).catch(function() {
-        return false;
-      });
-    }
-    function prefetchNextTrack() {
-      if (!cacheSupported()) return;
-      try {
-        var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-        if (conn && (conn.saveData || conn.effectiveType === "slow-2g" || conn.effectiveType === "2g"))
-          return;
-      } catch (e) {
-      }
-      var rq = window.requestIdleCallback || function(fn) {
-        return setTimeout(fn, 4e3);
+    function loadMusicScript() {
+      if (window.__musicLoaded || window.__music) return;
+      window.__musicLoaded = true;
+      var s = document.createElement("script");
+      s.src = getBp() + "/static/music.js";
+      s.async = true;
+      s.onerror = function() {
+        window.__musicLoaded = false;
       };
-      rq(
-        function() {
-          cacheTrack((cur + 1) % tracks.length);
-        },
-        { timeout: 6e3 }
-      );
+      document.body.appendChild(s);
     }
-    function loadTrack(i, cb) {
-      var want = (i % tracks.length + tracks.length) % tracks.length;
-      cur = want;
-      getTrackSrc(want, function(src) {
-        if (want !== cur) return;
-        audio.src = src;
-        audio.load();
-        if (cb) cb();
-      });
-      prefetchNextTrack();
-    }
-    var _watchdog = null;
-    function clearWatchdog() {
-      if (_watchdog) {
-        clearTimeout(_watchdog);
-        _watchdog = null;
-      }
-    }
-    function armWatchdog() {
-      clearWatchdog();
-      _watchdog = setTimeout(function() {
-        if (audio.paused || audio.ended) return;
-        if (audio.readyState >= 2) return;
-        var waited = 2e4;
-        var buf = audio.buffered;
-        var hasProgress = buf && buf.length > 0 && buf.end(buf.length - 1) > 0.5;
-        if (hasProgress) {
-          _showToast("音乐加载中，网络较慢请稍候…");
-          _watchdog = setTimeout(function() {
-            if (audio.paused || audio.ended) return;
-            if (audio.readyState >= 2) return;
-            _showToast("音频加载超时，已跳过");
-            loadTrack(cur + 1, safePlay);
-            _notify();
-          }, waited);
-          return;
-        }
-        _showToast("音频加载超时，已跳过");
-        loadTrack(cur + 1, safePlay);
-        _notify();
-      }, 6e3);
-    }
-    function safePlay() {
-      armWatchdog();
-      audio.play().catch(function() {
-        if (audio.readyState < 2) return;
-        clearWatchdog();
-        _showToast("播放失败");
-      });
-    }
-    audio.addEventListener("playing", clearWatchdog);
-    audio.addEventListener("canplay", clearWatchdog);
-    audio.addEventListener("ended", clearWatchdog);
-    audio.addEventListener("pause", clearWatchdog);
     var _toastTimer = null;
     function createToast(text, link, dur, cls) {
       dur = dur || 2e3;
@@ -274,77 +73,7 @@
         }, 400);
       }, dur);
     }
-    function _showToast(msg) {
-      createToast(msg);
-    }
-    audio.addEventListener("ended", function() {
-      loadTrack(cur + 1, safePlay);
-    });
-    audio.addEventListener("error", function() {
-      clearWatchdog();
-      loadTrack(cur + 1, safePlay);
-      _showToast("音频加载失败，跳过");
-    });
-    var _cbs = [];
-    function _notify() {
-      var st = {
-        playing: !audio.paused,
-        track: tracks[cur].split("/").pop().replace(/\.[^.]+$/, "")
-      };
-      _cbs.forEach(function(fn) {
-        fn(st);
-      });
-    }
-    audio.addEventListener("play", _notify);
-    audio.addEventListener("pause", function() {
-      if (audio.ended) return;
-      _notify();
-    });
-    window.__music = {
-      toggle: function() {
-        if (!audio.src || audio.src === location.href) {
-          loadTrack(0, safePlay);
-        } else if (audio.paused) {
-          safePlay();
-        } else {
-          audio.pause();
-        }
-        cacheTrack(cur);
-        _notify();
-      },
-      next: function() {
-        loadTrack(cur + 1, safePlay);
-        _notify();
-      },
-      prev: function() {
-        loadTrack(cur - 1 + tracks.length, safePlay);
-        _notify();
-      },
-      onChange: function(fn) {
-        _cbs.push(fn);
-      },
-      getState: function() {
-        return {
-          playing: !audio.paused,
-          track: tracks[cur].split("/").pop().replace(/\.[^.]+$/, "")
-        };
-      },
-      setVolume: function(v) {
-        audio.volume = v;
-        localStorage.setItem("musicVolume", v);
-      },
-      getVolume: function() {
-        return audio.volume;
-      },
-      toggleLoop: function() {
-        audio.loop = !audio.loop;
-        localStorage.setItem("musicLoop", audio.loop ? "1" : "0");
-        return audio.loop;
-      },
-      getLoop: function() {
-        return audio.loop;
-      }
-    };
+    window.__hbCreateToast = createToast;
     var LUNAR_INFO = [
       19416,
       19168,
@@ -872,16 +601,19 @@
     }
     function syncMusicUI() {
       if (!window.__music) return;
+      var vol = window.__music.getVolume();
+      var loop = window.__music.getLoop();
       var vs = document.querySelector(".hb-vol-slider");
-      if (vs) vs.value = audio.volume.toString();
+      if (vs) vs.value = vol.toString();
       var vl = document.querySelector(".hb-vol-label");
-      if (vl) vl.textContent = audio.volume.toFixed(2);
+      if (vl) vl.textContent = vol.toFixed(2);
       var lb = document.querySelector(".hb-loop-btn");
       if (lb) {
-        lb.textContent = audio.loop ? "🔂" : "🔁";
-        lb.classList.toggle("active", audio.loop);
+        lb.textContent = loop ? "🔂" : "🔁";
+        lb.classList.toggle("active", loop);
       }
     }
+    window.__hbSyncMusicUI = syncMusicUI;
     function getSlug() {
       return window.location.pathname.replace(/^\/|\/$/g, "") || "index";
     }
@@ -1735,6 +1467,7 @@
       var bd = document.getElementById("hamburger-backdrop");
       if (bd) bd.classList.toggle("open", open);
       if (open) {
+        loadMusicScript();
         saveFocus();
         focusPanel(m);
         refreshFcButtons();
@@ -2229,19 +1962,7 @@
       };
       rq(preloadOtherThemeBg, { timeout: 2500 });
       applyAutoBg(getSlug());
-      var savedVol = localStorage.getItem("musicVolume");
-      if (savedVol !== null) audio.volume = parseFloat(savedVol);
-      var savedLoop = localStorage.getItem("musicLoop");
-      if (savedLoop === "1") audio.loop = true;
-      syncMusicUI();
-      if (window.__music && window.__music.onChange) {
-        window.__music.onChange(function(st) {
-          var pb = document.querySelector(".hb-music-play");
-          if (pb) pb.textContent = st.playing ? "⏸" : "▶";
-          var tn = document.querySelector(".hb-music-track");
-          if (tn) tn.textContent = st.track || "未播放";
-        });
-      }
+      rq(loadMusicScript, { timeout: 1500 });
       document.addEventListener("click", function(e) {
         var sidebar = document.querySelector(".left.sidebar");
         var navT = document.querySelector("#nav-toggle-btn");

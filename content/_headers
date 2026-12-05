@@ -43,6 +43,8 @@
   Cache-Control: public, max-age=0, must-revalidate
 /static/egg.js
   Cache-Control: public, max-age=0, must-revalidate
+/static/music.js
+  Cache-Control: public, max-age=0, must-revalidate
 
 /images/*
   Cache-Control: public, max-age=86400

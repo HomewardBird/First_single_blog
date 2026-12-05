@@ -52,7 +52,7 @@
   - [x] 第 1 步：源码移到 `quartz/static-src/custom/index.js`，用 esbuild 打包回 `quartz/static/custom.js`（行为不变，测试+视觉 4/4 通过）
   - [ ] 第 2 步：逐个抽出独立模块，每次提交单独验证
     - [x] 彩蛋 → `static/egg.js` 按需加载（首帧后空闲 / 首次交互触发；`custom.js` 113.6KB→94.6KB）
-    - [ ] 音乐（`createToast` 与主文件共享，需先解耦）
+    - [x] 音乐 → `static/music.js` 按需加载（首帧后空闲 / 打开设置面板触发；`custom.js` 94.6KB→86.3KB，−8.3KB）
     - [ ] 设置面板重逻辑 / 其它特效
   - [ ] 第 3 步：统一 `nav` 事件与 cleanup，幂等初始化
 
