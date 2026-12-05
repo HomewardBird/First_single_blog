@@ -19,18 +19,18 @@
 
 /* ---- 顶部进度条 ---- */
 .navigation-progress {
-  position: fixed !important;
-  top: 0 !important;
-  left: 0 !important;
-  height: 2px !important;
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
   width: 0;
-  z-index: 100000 !important;
+  z-index: 100000;
   border-radius: 0 2px 2px 0;
   background: linear-gradient(90deg, var(--tertiary), var(--secondary));
   box-shadow: 0 0 8px rgba(40, 75, 99, 0.4);
   transition:
     width 0.25s ease,
-    opacity 0.3s ease !important;
+    opacity 0.3s ease;
   pointer-events: none;
 }
 html[data-theme="dark"] .navigation-progress,
@@ -70,24 +70,24 @@ html.is-navigating #quartz-root {
   html body .left.sidebar .explorer,
   html body .left.sidebar .explorer.collapsed {
     display: block !important;
-    flex: 0 0 auto !important;
-    order: 2 !important;
-    height: auto !important;
-    overflow: visible !important;
+    flex: 0 0 auto;
+    order: 2;
+    height: auto;
+    overflow: visible;
   }
   /* 插件在移动端会把内容 fixed 成整屏浮层；这里保持普通文档流 */
   html body .left.sidebar .explorer > .explorer-content,
   html body .left.sidebar .explorer.collapsed > .explorer-content {
-    position: static !important;
-    inset: auto !important;
-    display: block !important;
-    visibility: visible !important;
-    transform: none !important;
-    max-height: none !important;
-    overflow: visible !important;
-    z-index: auto !important;
-    padding: 0 !important;
-    margin: 0 !important;
+    position: static;
+    inset: auto;
+    display: block;
+    visibility: visible;
+    transform: none;
+    max-height: none;
+    overflow: visible;
+    z-index: auto;
+    padding: 0;
+    margin: 0;
   }
   /* 目录默认折叠：只自动展开当前页面所在的分支（插件已按当前 slug 处理） */
   /* 隐藏插件自带的顶部开关按钮，抽屉里用我们自己的标题 */
@@ -112,10 +112,10 @@ html.is-navigating #quartz-root {
 
   /* 抽屉内的顺序：品牌 → 页面树（入口即树） */
   html body .left.sidebar .mobile-drawer-head {
-    order: 0 !important;
+    order: 0;
   }
   html body .left.sidebar .mobile-nav-menu {
-    order: 1 !important;
+    order: 1;
   }
   /* 专栏页不再单列章节导航，统一用页面树 */
   html body.cs-page .left.sidebar .cs-nav {
@@ -128,14 +128,14 @@ html.is-navigating #quartz-root {
   }
   html body .left.sidebar .explorer-content ul li > a {
     display: block;
-    padding: 0.55rem 0.7rem !important;
+    padding: 0.55rem 0.7rem;
     border-radius: var(--ui-radius-sm);
     transition: background 0.15s ease;
   }
   html body .left.sidebar .explorer-content .folder-container {
     display: flex;
     align-items: center;
-    padding: 0.45rem 0.7rem !important;
+    padding: 0.45rem 0.7rem;
     border-radius: var(--ui-radius-sm);
     transition: background 0.15s ease;
     cursor: pointer;
@@ -143,7 +143,7 @@ html.is-navigating #quartz-root {
   html body .left.sidebar .explorer-content .folder-button {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 0 !important;
+    padding: 0;
     text-align: left;
   }
   html body .left.sidebar .explorer-content ul li > a:hover,
