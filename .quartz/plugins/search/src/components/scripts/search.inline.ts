@@ -427,6 +427,8 @@ async function setupSearch() {
     };
 
     const onType = async (e: Event) => {
+      await initIndex().catch(() => {});
+      if (!indexInitialized) return;
       const inputValue = (e.target as HTMLInputElement).value;
       currentSearchTerm = inputValue;
 
@@ -496,6 +498,7 @@ async function setupSearch() {
 
     const onButtonClick = (e: Event) => {
       e.stopPropagation();
+      initIndex().catch(() => {});
       showSearch("basic");
     };
     searchButton.addEventListener("click", onButtonClick);
@@ -563,7 +566,12 @@ async function setupSearch() {
     const onDocumentKeydown = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
         e.preventDefault();
-        container.classList.contains("active") ? hideSearch() : showSearch("basic");
+        if (container.classList.contains("active")) {
+          hideSearch();
+        } else {
+          initIndex().catch(() => {});
+          showSearch("basic");
+        }
       } else if (e.shiftKey && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         showSearch("tags");
@@ -808,17 +816,30 @@ async function fillDocument() {
 }
 
 async function fetchContentIndex(): Promise<Record<string, Item>> {
-  const data = await fetchData;
+  const g = globalThis as unknown as {
+    fetchSearchIndex?: () => Promise<Record<string, Item>>;
+    fetchData?: Promise<Record<string, Item>>;
+  };
+  const data = g.fetchSearchIndex ? await g.fetchSearchIndex() : await fetchData;
   return data as unknown as Record<string, Item>;
 }
 
 let indexInitialized = false;
+let indexInitPromise: Promise<void> | null = null;
 
 async function initIndex() {
   if (indexInitialized) return;
-  contentData = await fetchContentIndex();
-  await fillDocument();
-  indexInitialized = true;
+  if (!indexInitPromise) {
+    indexInitPromise = (async () => {
+      contentData = await fetchContentIndex();
+      await fillDocument();
+      indexInitialized = true;
+    })().catch((err) => {
+      indexInitPromise = null;
+      throw err;
+    });
+  }
+  return indexInitPromise;
 }
 
 async function addContentIndexEntries(patch: Record<string, Item>): Promise<number> {
@@ -948,7 +969,6 @@ function scrollToSearchTerm() {
 
 async function handleNavOrRender() {
   runCleanups();
-  await initIndex();
   await setupSearch();
   scrollToSearchTerm();
 }

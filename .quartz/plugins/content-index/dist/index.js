@@ -1,35 +1,111 @@
-import path from 'path';
-import fs from 'fs/promises';
-import { slugifyFilePath } from '@quartz-community/utils';
-
 var __defProp = Object.defineProperty;
 var __export = (target, all2) => {
   for (var name in all2)
     __defProp(target, name, { get: all2[name], enumerable: true });
 };
 
-// node_modules/@quartz-community/types/dist/index.js
+// src/emitter.ts
+import path from "node:path";
+import fs from "node:fs/promises";
+
+// ../../../node_modules/@quartz-community/types/dist/index.js
 function joinSegments(...segments) {
   return segments.filter((segment) => segment.length > 0).join("/").replace(/\/+/g, "/");
 }
 
-// node_modules/comma-separated-tokens/index.js
-function stringify(values, options) {
-  const settings = options || {};
-  const input = values[values.length - 1] === "" ? [...values, ""] : values;
-  return input.join(
-    (settings.padRight ? " " : "") + "," + (settings.padLeft === false ? "" : " ")
-  ).trim();
+// ../../../node_modules/github-slugger/index.js
+var own = Object.hasOwnProperty;
+
+// ../../../node_modules/@quartz-community/utils/dist/index.js
+import { jsxs, jsx, Fragment } from "preact/jsx-runtime";
+import { h } from "preact";
+function simplifySlug(fp) {
+  const res = stripSlashes(trimSuffix(fp, "index"), true);
+  return res.length === 0 ? "/" : res;
+}
+function slugifyFilePath(fp, excludeExt) {
+  fp = stripSlashes(fp);
+  const ext = getFileExtension(fp);
+  const withoutFileExt = fp.replace(new RegExp(ext + "$"), "");
+  const finalExt = excludeExt || [".md", ".html", void 0].includes(ext) ? "" : ext;
+  let slug2 = _sluggify(withoutFileExt);
+  if (endsWith(slug2, "_index")) {
+    slug2 = slug2.replace(/_index$/, "index");
+  }
+  const segments = slug2.split("/");
+  if (segments.length >= 2 && segments[segments.length - 1] === segments[segments.length - 2]) {
+    segments[segments.length - 1] = "index";
+    slug2 = segments.join("/");
+  }
+  return slug2 + (finalExt ?? "");
+}
+function endsWith(s, suffix) {
+  return s === suffix || s.endsWith("/" + suffix);
+}
+function trimSuffix(s, suffix) {
+  if (endsWith(s, suffix)) {
+    s = s.slice(0, -suffix.length);
+  }
+  return s;
+}
+function stripSlashes(s, onlyStripPrefix) {
+  if (s.startsWith("/")) {
+    s = s.substring(1);
+  }
+  if (!onlyStripPrefix && s.endsWith("/")) {
+    s = s.slice(0, -1);
+  }
+  return s;
+}
+function getFileExtension(s) {
+  return s.match(/\.[A-Za-z0-9]+$/)?.[0];
+}
+function slugifyPath(s) {
+  return s.split("/").map(
+    (segment) => segment.replace(/\s/g, "-").replace(/&/g, "-and-").replace(/%/g, "-percent").replace(/\?/g, "").replace(/#/g, "").toLowerCase()
+  ).join("/").replace(/\/$/, "");
+}
+function _sluggify(s) {
+  return slugifyPath(s);
+}
+function escapeHTML(unsafe) {
+  return unsafe.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
+}
+var U200D = String.fromCharCode(8205);
+
+// ../../../node_modules/@quartz-community/utils/dist/sort.js
+function getDate(data) {
+  const defaultDateType = data.defaultDateType;
+  if (!defaultDateType) {
+    return void 0;
+  }
+  const dates = data.dates;
+  return dates?.[defaultDateType];
 }
 
-// node_modules/hast-util-whitespace/lib/index.js
-var re = /[ \t\n\f\r]/g;
-function whitespace(thing) {
-  return typeof thing === "object" ? thing.type === "text" ? empty(thing.value) : false : empty(thing);
-}
-function empty(value) {
-  return value.replace(re, "") === "";
-}
+// node_modules/html-void-elements/index.js
+var htmlVoidElements = [
+  "area",
+  "base",
+  "basefont",
+  "bgsound",
+  "br",
+  "col",
+  "command",
+  "embed",
+  "frame",
+  "hr",
+  "image",
+  "img",
+  "input",
+  "keygen",
+  "link",
+  "meta",
+  "param",
+  "source",
+  "track",
+  "wbr"
+];
 
 // node_modules/property-information/lib/util/schema.js
 var Schema = class {
@@ -234,7 +310,7 @@ var aria = create({
     ariaValueText: null,
     role: null
   },
-  transform(_2, property) {
+  transform(_, property) {
     return property === "role" ? property : "aria-" + property.slice(4).toLowerCase();
   }
 });
@@ -269,6 +345,7 @@ var html = create({
     allowFullScreen: boolean,
     allowPaymentRequest: boolean,
     allowUserMedia: boolean,
+    alpha: boolean,
     alt: null,
     as: null,
     async: boolean,
@@ -282,8 +359,12 @@ var html = create({
     checked: boolean,
     cite: null,
     className: spaceSeparated,
+    closedBy: null,
+    colorSpace: null,
     cols: number,
-    colSpan: null,
+    colSpan: number,
+    command: null,
+    commandFor: null,
     content: null,
     contentEditable: booleanish,
     controls: boolean,
@@ -463,8 +544,10 @@ var html = create({
     seamless: boolean,
     selected: boolean,
     shadowRootClonable: boolean,
+    shadowRootCustomElementRegistry: boolean,
     shadowRootDelegatesFocus: boolean,
     shadowRootMode: null,
+    shadowRootSerializable: boolean,
     shape: null,
     size: number,
     sizes: null,
@@ -601,8 +684,11 @@ var html = create({
     allowTransparency: null,
     autoCorrect: null,
     autoSave: null,
+    credentialless: boolean,
     disablePictureInPicture: boolean,
     disableRemotePlayback: boolean,
+    exportParts: commaSeparated,
+    part: spaceSeparated,
     prefix: null,
     property: null,
     results: number,
@@ -656,6 +742,7 @@ var svg = create({
     markerEnd: "marker-end",
     markerMid: "marker-mid",
     markerStart: "marker-start",
+    maskType: "mask-type",
     navDown: "nav-down",
     navDownLeft: "nav-down-left",
     navDownRight: "nav-down-right",
@@ -926,6 +1013,7 @@ var svg = create({
     markerWidth: null,
     mask: null,
     maskContentUnits: null,
+    maskType: null,
     maskUnits: null,
     mathematical: null,
     max: null,
@@ -1187,7 +1275,7 @@ var xlink = create({
     xLinkType: null
   },
   space: "xlink",
-  transform(_2, property) {
+  transform(_, property) {
     return "xlink:" + property.slice(5).toLowerCase();
   }
 });
@@ -1204,7 +1292,7 @@ var xmlns = create({
 var xml = create({
   properties: { xmlBase: null, xmlLang: null, xmlSpace: null },
   space: "xml",
-  transform(_2, property) {
+  transform(_, property) {
     return "xml:" + property.slice(3).toLowerCase();
   }
 });
@@ -1249,70 +1337,6 @@ function camelcase($0) {
 var html2 = merge([aria, html, xlink, xmlns, xml], "html");
 var svg2 = merge([aria, svg, xlink, xmlns, xml], "svg");
 
-// node_modules/space-separated-tokens/index.js
-function stringify2(values) {
-  return values.join(" ").trim();
-}
-"function" == typeof Promise ? Promise.prototype.then.bind(Promise.resolve()) : setTimeout, Math.random().toString(8);
-
-// node_modules/@quartz-community/utils/dist/index.js
-function simplifySlug(fp) {
-  const res = stripSlashes(trimSuffix(fp, "index"));
-  return res.length === 0 ? "/" : res;
-}
-function endsWith(s2, suffix) {
-  return s2 === suffix || s2.endsWith("/" + suffix);
-}
-function trimSuffix(s2, suffix) {
-  if (endsWith(s2, suffix)) {
-    s2 = s2.slice(0, -suffix.length);
-  }
-  return s2;
-}
-function stripSlashes(s2, onlyStripPrefix) {
-  if (s2.startsWith("/")) {
-    s2 = s2.substring(1);
-  }
-  return s2;
-}
-function escapeHTML(unsafe) {
-  return unsafe.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
-}
-
-// node_modules/@quartz-community/utils/dist/sort.js
-function getDate(data) {
-  const defaultDateType = data.defaultDateType;
-  if (!defaultDateType) {
-    return void 0;
-  }
-  const dates = data.dates;
-  return dates?.[defaultDateType];
-}
-
-// node_modules/html-void-elements/index.js
-var htmlVoidElements = [
-  "area",
-  "base",
-  "basefont",
-  "bgsound",
-  "br",
-  "col",
-  "command",
-  "embed",
-  "frame",
-  "hr",
-  "image",
-  "img",
-  "input",
-  "keygen",
-  "link",
-  "meta",
-  "param",
-  "source",
-  "track",
-  "wbr"
-];
-
 // node_modules/zwitch/index.js
 var own2 = {}.hasOwnProperty;
 function zwitch(key2, options) {
@@ -1338,7 +1362,7 @@ function zwitch(key2, options) {
 var defaultSubsetRegex = /["&'<>`]/g;
 var surrogatePairsRegex = /[\uD800-\uDBFF][\uDC00-\uDFFF]/g;
 var controlCharactersRegex = (
-  // eslint-disable-next-line no-control-regex, unicorn/no-hex-escape
+  // eslint-disable-next-line no-control-regex, regexp/hexadecimal-escape, regexp/no-control-character, regexp/no-obscure-range -- matching control characters is the point.
   /[\x01-\t\v\f\x0E-\x1F\x7F\x81\x8D\x8F\x90\x9D\xA0-\uFFFF]/g
 );
 var regexEscapeRegex = /[|\\{}()[\]^$+*?.]/g;
@@ -1801,18 +1825,14 @@ function toNamed(code, next, omit, attribute) {
 
 // node_modules/stringify-entities/lib/util/format-smart.js
 function formatSmart(code, next, options) {
-  let numeric = toHexadecimal(code, next, options.omitOptionalSemicolons);
+  const omit = options.omitOptionalSemicolons && next !== 59;
+  let numeric = toHexadecimal(code, next, omit);
   let named;
   if (options.useNamedReferences || options.useShortestReferences) {
-    named = toNamed(
-      code,
-      next,
-      options.omitOptionalSemicolons,
-      options.attribute
-    );
+    named = toNamed(code, next, omit, options.attribute);
   }
   if ((options.useShortestReferences || !named) && options.useShortestReferences) {
-    const decimal = toDecimal(code, next, options.omitOptionalSemicolons);
+    const decimal = toDecimal(code, next, omit);
     if (decimal.length < numeric.length) {
       numeric = decimal;
     }
@@ -1866,6 +1886,29 @@ function ccount(value, character) {
   return count;
 }
 
+// node_modules/comma-separated-tokens/index.js
+function stringify(values, options) {
+  const settings = options || {};
+  const input = values[values.length - 1] === "" ? [...values, ""] : values;
+  return input.join(
+    (settings.padRight ? " " : "") + "," + (settings.padLeft === false ? "" : " ")
+  ).trim();
+}
+
+// node_modules/space-separated-tokens/index.js
+function stringify2(values) {
+  return values.join(" ").trim();
+}
+
+// node_modules/hast-util-whitespace/lib/index.js
+var re = /[ \t\n\f\r]/g;
+function whitespace(thing) {
+  return typeof thing === "object" ? thing.type === "text" ? empty(thing.value) : false : empty(thing);
+}
+function empty(value) {
+  return value.replace(re, "") === "";
+}
+
 // node_modules/hast-util-to-html/lib/omission/util/siblings.js
 var siblingAfter = siblings(1);
 var siblingBefore = siblings(-1);
@@ -1907,7 +1950,7 @@ var closing = omission({
   li,
   optgroup,
   option,
-  p: p2,
+  p,
   rp: rubyElement,
   rt: rubyElement,
   tbody,
@@ -1917,67 +1960,68 @@ var closing = omission({
   thead,
   tr
 });
-function headOrColgroupOrCaption(_2, index, parent) {
+function headOrColgroupOrCaption(_, index, parent) {
   const next = siblingAfter(parent, index, true);
   return !next || next.type !== "comment" && !(next.type === "text" && whitespace(next.value.charAt(0)));
 }
-function html3(_2, index, parent) {
+function html3(_, index, parent) {
   const next = siblingAfter(parent, index);
   return !next || next.type !== "comment";
 }
-function body(_2, index, parent) {
+function body(_, index, parent) {
   const next = siblingAfter(parent, index);
   return !next || next.type !== "comment";
 }
-function p2(_2, index, parent) {
+function p(_, index, parent) {
   const next = siblingAfter(parent, index);
   return next ? next.type === "element" && (next.tagName === "address" || next.tagName === "article" || next.tagName === "aside" || next.tagName === "blockquote" || next.tagName === "details" || next.tagName === "div" || next.tagName === "dl" || next.tagName === "fieldset" || next.tagName === "figcaption" || next.tagName === "figure" || next.tagName === "footer" || next.tagName === "form" || next.tagName === "h1" || next.tagName === "h2" || next.tagName === "h3" || next.tagName === "h4" || next.tagName === "h5" || next.tagName === "h6" || next.tagName === "header" || next.tagName === "hgroup" || next.tagName === "hr" || next.tagName === "main" || next.tagName === "menu" || next.tagName === "nav" || next.tagName === "ol" || next.tagName === "p" || next.tagName === "pre" || next.tagName === "section" || next.tagName === "table" || next.tagName === "ul") : !parent || // Confusing parent.
-  !(parent.type === "element" && (parent.tagName === "a" || parent.tagName === "audio" || parent.tagName === "del" || parent.tagName === "ins" || parent.tagName === "map" || parent.tagName === "noscript" || parent.tagName === "video"));
+  !(parent.type === "element" && (parent.tagName === "a" || parent.tagName === "audio" || parent.tagName === "del" || parent.tagName === "ins" || parent.tagName === "map" || parent.tagName === "noscript" || parent.tagName === "video" || // Custom element.
+  parent.tagName.includes("-")));
 }
-function li(_2, index, parent) {
+function li(_, index, parent) {
   const next = siblingAfter(parent, index);
   return !next || next.type === "element" && next.tagName === "li";
 }
-function dt(_2, index, parent) {
+function dt(_, index, parent) {
   const next = siblingAfter(parent, index);
   return Boolean(
     next && next.type === "element" && (next.tagName === "dt" || next.tagName === "dd")
   );
 }
-function dd(_2, index, parent) {
+function dd(_, index, parent) {
   const next = siblingAfter(parent, index);
   return !next || next.type === "element" && (next.tagName === "dt" || next.tagName === "dd");
 }
-function rubyElement(_2, index, parent) {
+function rubyElement(_, index, parent) {
   const next = siblingAfter(parent, index);
   return !next || next.type === "element" && (next.tagName === "rp" || next.tagName === "rt");
 }
-function optgroup(_2, index, parent) {
+function optgroup(_, index, parent) {
   const next = siblingAfter(parent, index);
   return !next || next.type === "element" && next.tagName === "optgroup";
 }
-function option(_2, index, parent) {
+function option(_, index, parent) {
   const next = siblingAfter(parent, index);
   return !next || next.type === "element" && (next.tagName === "option" || next.tagName === "optgroup");
 }
-function thead(_2, index, parent) {
+function thead(_, index, parent) {
   const next = siblingAfter(parent, index);
   return Boolean(
     next && next.type === "element" && (next.tagName === "tbody" || next.tagName === "tfoot")
   );
 }
-function tbody(_2, index, parent) {
+function tbody(_, index, parent) {
   const next = siblingAfter(parent, index);
   return !next || next.type === "element" && (next.tagName === "tbody" || next.tagName === "tfoot");
 }
-function tfoot(_2, index, parent) {
+function tfoot(_, index, parent) {
   return !siblingAfter(parent, index);
 }
-function tr(_2, index, parent) {
+function tr(_, index, parent) {
   const next = siblingAfter(parent, index);
   return !next || next.type === "element" && next.tagName === "tr";
 }
-function cells(_2, index, parent) {
+function cells(_, index, parent) {
   const next = siblingAfter(parent, index);
   return !next || next.type === "element" && (next.tagName === "td" || next.tagName === "th");
 }
@@ -2011,18 +2055,18 @@ function body2(node) {
 }
 function colgroup(node, index, parent) {
   const previous = siblingBefore(parent, index);
-  const head2 = siblingAfter(node, -1, true);
   if (parent && previous && previous.type === "element" && previous.tagName === "colgroup" && closing(previous, parent.children.indexOf(previous), parent)) {
     return false;
   }
+  const head2 = siblingAfter(node, -1, true);
   return Boolean(head2 && head2.type === "element" && head2.tagName === "col");
 }
 function tbody2(node, index, parent) {
   const previous = siblingBefore(parent, index);
-  const head2 = siblingAfter(node, -1);
   if (parent && previous && previous.type === "element" && (previous.tagName === "thead" || previous.tagName === "tbody") && closing(previous, parent.children.indexOf(previous), parent)) {
     return false;
   }
+  const head2 = siblingAfter(node, -1);
   return Boolean(head2 && head2.type === "element" && head2.tagName === "tr");
 }
 
@@ -2050,16 +2094,19 @@ var constants = {
     ['\0"&'.split(""), "\0\"&'`".split("")]
   ]
 };
+var htmlIntegrationPoints = /* @__PURE__ */ new Set(["desc", "foreignObject", "title"]);
 function element(node, index, parent, state) {
-  const schema = state.schema;
+  const { schema } = state;
   const omit = schema.space === "svg" ? false : state.settings.omitOptionalTags;
   let selfClosing = schema.space === "svg" ? state.settings.closeEmptyElements : state.settings.voids.includes(node.tagName.toLowerCase());
   const parts = [];
-  let last;
   if (schema.space === "html" && node.tagName === "svg") {
     state.schema = svg2;
   }
   const attributes = serializeAttributes(state, node.properties);
+  if (state.schema.space === "svg" && htmlIntegrationPoints.has(node.tagName)) {
+    state.schema = html2;
+  }
   const content = state.all(
     schema.space === "html" && node.tagName === "template" ? node.content : node
   );
@@ -2068,7 +2115,7 @@ function element(node, index, parent, state) {
   if (attributes || !omit || !opening(node, index, parent)) {
     parts.push("<", node.tagName, attributes ? " " + attributes : "");
     if (selfClosing && (schema.space === "svg" || state.settings.closeSelfClosing)) {
-      last = attributes.charAt(attributes.length - 1);
+      const last = attributes.charAt(attributes.length - 1);
       if (!state.settings.tightSelfClosing || last === "/" || last && last !== '"' && last !== "'") {
         parts.push(" ");
       }
@@ -2104,10 +2151,8 @@ function serializeAttributes(state, properties) {
 }
 function serializeAttribute(state, key2, value) {
   const info = find(state.schema, key2);
-  const x2 = state.settings.allowParseErrors && state.schema.space === "html" ? 0 : 1;
-  const y2 = state.settings.allowDangerousCharacters ? 0 : 1;
-  let quote = state.quote;
-  let result;
+  const x = state.settings.allowParseErrors && state.schema.space === "html" ? 0 : 1;
+  const y = state.settings.allowDangerousCharacters ? 0 : 1;
   if (info.overloadedBoolean && (value === info.attribute || value === "")) {
     value = true;
   } else if ((info.boolean || info.overloadedBoolean) && (typeof value !== "string" || value === info.attribute || value === "")) {
@@ -2120,7 +2165,7 @@ function serializeAttribute(state, key2, value) {
     info.attribute,
     Object.assign({}, state.settings.characterReferences, {
       // Always encode without parse errors in non-HTML.
-      subset: constants.name[x2][y2]
+      subset: constants.name[x][y]
     })
   );
   if (value === true) return name;
@@ -2128,16 +2173,18 @@ function serializeAttribute(state, key2, value) {
     padLeft: !state.settings.tightCommaSeparatedLists
   }) : String(value);
   if (state.settings.collapseEmptyAttributes && !value) return name;
+  let result;
   if (state.settings.preferUnquoted) {
     result = stringifyEntities(
       value,
       Object.assign({}, state.settings.characterReferences, {
         attribute: true,
-        subset: constants.unquoted[x2][y2]
+        subset: constants.unquoted[x][y]
       })
     );
   }
   if (result !== value) {
+    let { quote } = state;
     if (state.settings.quoteSmart && ccount(value, quote) > ccount(value, state.alternative)) {
       quote = state.alternative;
     }
@@ -2145,7 +2192,7 @@ function serializeAttribute(state, key2, value) {
       value,
       Object.assign({}, state.settings.characterReferences, {
         // Always encode without parse errors in non-HTML.
-        subset: (quote === "'" ? constants.single : constants.double)[x2][y2],
+        subset: (quote === "'" ? constants.single : constants.double)[x][y],
         attribute: true
       })
     ) + quote;
@@ -2155,8 +2202,17 @@ function serializeAttribute(state, key2, value) {
 
 // node_modules/hast-util-to-html/lib/handle/text.js
 var textEntitySubset = ["<", "&"];
-function text(node, _2, parent, state) {
-  return parent && parent.type === "element" && (parent.tagName === "script" || parent.tagName === "style") ? node.value : stringifyEntities(
+var raw = /* @__PURE__ */ new Set([
+  "iframe",
+  "noembed",
+  "noframes",
+  "plaintext",
+  "script",
+  "style",
+  "xmp"
+]);
+function text(node, _, parent, state) {
+  return parent && parent.type === "element" && state.schema.space === "html" && raw.has(parent.tagName) ? node.value : stringifyEntities(
     node.value,
     Object.assign({}, state.settings.characterReferences, {
       subset: textEntitySubset
@@ -2165,7 +2221,7 @@ function text(node, _2, parent, state) {
 }
 
 // node_modules/hast-util-to-html/lib/handle/raw.js
-function raw(node, index, parent, state) {
+function raw2(node, index, parent, state) {
   return state.settings.allowDangerousHtml ? node.value : text(node, index, parent, state);
 }
 
@@ -2178,7 +2234,7 @@ function root(node, _1, _2, state) {
 var handle = zwitch("type", {
   invalid,
   unknown,
-  handlers: { comment, doctype, element, raw, root, text }
+  handlers: { comment, doctype, element, raw: raw2, root, text }
 });
 function invalid(node) {
   throw new Error("Expected node, not `" + node + "`");
@@ -2198,10 +2254,10 @@ var emptyChildren2 = [];
 function toHtml(tree, options) {
   const options_ = options || emptyOptions;
   const quote = options_.quote || '"';
-  const alternative = quote === '"' ? "'" : '"';
   if (quote !== '"' && quote !== "'") {
     throw new Error("Invalid quote `" + quote + "`, expected `'` or `\"`");
   }
+  const alternative = quote === '"' ? "'" : '"';
   const state = {
     one,
     all,
@@ -2286,7 +2342,7 @@ function generateRSSFeed(cfg, idx, options, limit) {
     <description><![CDATA[ ${content.richContent ?? content.description} ]]></description>
     <pubDate>${content.date?.toUTCString()}</pubDate>
   </item>`;
-  const items = Array.from(idx).sort(([_2, f1], [__, f2]) => {
+  const items = Array.from(idx).sort(([_, f1], [__, f2]) => {
     if (f1.date && f2.date) {
       return f2.date.getTime() - f1.date.getTime();
     } else if (f1.date && !f2.date) {
@@ -2338,11 +2394,11 @@ var ContentIndex = (opts) => {
     const cfg = ctx.cfg.configuration;
     const linkIndex = /* @__PURE__ */ new Map();
     const assetByBasename = /* @__PURE__ */ new Map();
-    for (const fp of (ctx.allFiles ?? [])) {
-      if (/\.(md|html)$/i.test(fp)) continue;
-      const base = path.posix.basename(fp).toLowerCase();
+    for (const fp2 of ctx.allFiles ?? []) {
+      if (/\.(md|html)$/i.test(fp2)) continue;
+      const base = path.posix.basename(fp2).toLowerCase();
       if (!assetByBasename.has(base)) {
-        assetByBasename.set(base, "/" + slugifyFilePath(fp));
+        assetByBasename.set(base, "/" + slugifyFilePath(fp2));
       }
     }
     for (const [tree, file] of content) {
@@ -2354,8 +2410,8 @@ var ContentIndex = (opts) => {
       if (options.includeEmptyFiles || text2 && text2 !== "") {
         const frontmatter = data.frontmatter ?? {};
         const isEncrypted = data.encrypted === true;
-        let cover = "";
         const coverRaw = typeof frontmatter.cover === "string" ? frontmatter.cover.trim() : "";
+        let cover = "";
         if (coverRaw) {
           const wiki = coverRaw.match(/^!?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/);
           let name = "";
@@ -2366,9 +2422,8 @@ var ContentIndex = (opts) => {
           }
           if (name) {
             const hit = assetByBasename.get(name.toLowerCase());
-            if (hit) {
-              cover = hit;
-            } else {
+            if (hit) cover = hit;
+            else {
               const matched = findImgSrc(tree, name);
               if (matched) cover = resolveCoverSrc(matched, slug2);
             }
@@ -2429,6 +2484,22 @@ var ContentIndex = (opts) => {
         ext: ".json"
       })
     );
+    const slimIndex = Object.fromEntries(
+      Array.from(linkIndex).map(([slug2, content2]) => {
+        const slim = { ...content2 };
+        delete slim.content;
+        delete slim.richContent;
+        return [slug2, slim];
+      })
+    );
+    outputs.push(
+      await write({
+        ctx,
+        content: JSON.stringify(slimIndex),
+        slug: joinSegments("static", "contentIndexSlim"),
+        ext: ".json"
+      })
+    );
     return outputs;
   };
   return {
@@ -2438,7 +2509,6 @@ var ContentIndex = (opts) => {
     partialEmit: (ctx, content) => emitAll(ctx, content)
   };
 };
-
-export { ContentIndex };
-//# sourceMappingURL=index.js.map
-//# sourceMappingURL=index.js.map
+export {
+  ContentIndex
+};

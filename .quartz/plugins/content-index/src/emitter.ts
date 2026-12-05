@@ -267,6 +267,27 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<Options>> = (opts) => {
       }),
     );
 
+    // 轻量索引：目录树 / 首页卡片 / 上一章下一章只需要标题、日期、路径、
+    // 标签等元数据，不需要每篇正文。单独输出一份去掉 content 的文件，
+    // 让这些界面首屏只拉小文件；全文搜索再按需拉完整 contentIndex.json。
+    const slimIndex = Object.fromEntries(
+      Array.from(linkIndex).map(([slug, content]) => {
+        const slim = { ...content };
+        delete (slim as Partial<ContentDetails>).content;
+        delete (slim as Partial<ContentDetails>).richContent;
+        return [slug, slim];
+      }),
+    );
+
+    outputs.push(
+      await write({
+        ctx,
+        content: JSON.stringify(slimIndex),
+        slug: joinSegments("static", "contentIndexSlim") as unknown as FullSlug,
+        ext: ".json",
+      }),
+    );
+
     return outputs;
   };
 

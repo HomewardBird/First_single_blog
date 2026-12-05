@@ -73,19 +73,20 @@ export function pageResources(
     }
   })
 
-  const contentIndexPath = joinSegments(baseDir, "static/contentIndex.json")
-  // 延迟到浏览器空闲时再下载搜索索引（112K），避免抢占首屏资源；
-  // 搜索打开前最多等 3 秒（requestIdleCallback 兜底），已缓存的直接秒回
-  const contentIndexScript = `const fetchData = new Promise(function (resolve) {
-  var load = function () {
-    resolve(fetch("${contentIndexPath}").then(function (r) { return r.json() }))
+  const contentIndexPath = joinSegments(baseDir, "static/contentIndexSlim.json")
+  const searchIndexPath = joinSegments(baseDir, "static/contentIndex.json")
+  // 目录树 / 首页卡片 / 上一章下一章只需要标题、日期、路径等轻量字段，
+  // 全文搜索才需要完整正文。以前每个页面都会立刻下载约 145KB 的全量索引；
+  // 这里默认只拉瘦身后的目录索引（几 KB），搜索首次打开时才按需拉全文。
+  // fetch 本身异步，不阻塞首屏渲染。
+  const contentIndexScript = `const fetchData = fetch("${contentIndexPath}").then(function (r) { return r.json() });
+let __qztSearchIndexPromise
+const fetchSearchIndex = function () {
+  if (!__qztSearchIndexPromise) {
+    __qztSearchIndexPromise = fetch("${searchIndexPath}").then(function (r) { return r.json() })
   }
-  if ("requestIdleCallback" in window) {
-    window.requestIdleCallback(load, { timeout: 3000 })
-  } else {
-    setTimeout(load, 1500)
-  }
-})`
+  return __qztSearchIndexPromise
+}`
 
   const resources: StaticResources = {
     css: [
@@ -360,9 +361,12 @@ export function renderPage(
     <html lang={lang} dir={direction}>
       <Head {...componentData} />
       <body data-slug={slug} data-basepath={basePath}>
+        <a class="skip-link" href="#quartz-root">
+          跳到正文
+        </a>
         <CustomElements basePath={basePath} />
         {frame.css && <style dangerouslySetInnerHTML={{ __html: frame.css }} />}
-        <div id="quartz-root" class="page" data-frame={frame.name}>
+        <div id="quartz-root" class="page" data-frame={frame.name} tabindex={-1}>
           <Body {...componentData}>
             {[
               frame.render({
@@ -382,22 +386,32 @@ export function renderPage(
         <script
           dangerouslySetInnerHTML={{
             __html: `
+// 轻量顶部进度条：替代过去全屏遮挡转圈的 #page-loader。
+// 不遮挡内容，浏览器照常逐帧渲染；进度条走到接近完成，load 后淡出。
 (function() {
-  var loaded = !!window.__qzt_loaded;
-  var loader = document.getElementById('page-loader');
-  function hide() {
-    if (!loader || !loader.parentNode) return;
-    loader.classList.remove('show'); loader.classList.add('fade-out');
-    setTimeout(function() { if (loader.parentNode) loader.parentNode.removeChild(loader); }, 600);
+  if (window.__qzt_loaded) return;
+  window.__qzt_loaded = true;
+  try { sessionStorage.setItem('qzt-loaded', '1'); } catch(e) {}
+  var bar = document.createElement('div');
+  bar.className = 'navigation-progress';
+  bar.setAttribute('aria-hidden', 'true');
+  bar.style.width = '0';
+  document.body.prepend(bar);
+  var done = false;
+  function finish() {
+    if (done) return;
+    done = true;
+    bar.style.width = '100%';
+    setTimeout(function() {
+      bar.style.opacity = '0';
+      setTimeout(function() { if (bar.parentNode) bar.parentNode.removeChild(bar); }, 320);
+    }, 220);
   }
-  if (loader) {
-    if (!loaded && document.readyState !== 'complete') {
-      loader.classList.add('show');
-      document.addEventListener('DOMContentLoaded', function() { setTimeout(hide, 400); });
-      setTimeout(hide, 5000);
-    }
-    window.__qzt_loaded = true;
-    try { sessionStorage.setItem('qzt-loaded', '1'); } catch(e) {}
+  requestAnimationFrame(function() { bar.style.width = '78%'; });
+  if (document.readyState === 'complete') finish();
+  else {
+    window.addEventListener('load', finish, { once: true });
+    setTimeout(finish, 5000);
   }
 })();
           `.trim(),

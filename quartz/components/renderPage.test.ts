@@ -312,7 +312,7 @@ describe("pageResources", () => {
     const inlineJs = withPrefix.js.find((j) => j.contentType === "inline" && "script" in j)
     assert.ok(inlineJs && "script" in inlineJs)
     assert.ok(
-      inlineJs.script.includes("/quartz/static/contentIndex.json"),
+      inlineJs.script.includes("/quartz/static/contentIndexSlim.json"),
       `expected contentIndex fetch to include /quartz/ prefix, got: ${inlineJs.script}`,
     )
 
@@ -320,7 +320,7 @@ describe("pageResources", () => {
     const inlineJsServe = withoutPrefix.js.find((j) => j.contentType === "inline" && "script" in j)
     assert.ok(inlineJsServe && "script" in inlineJsServe)
     assert.ok(
-      !inlineJsServe.script.includes("/quartz/static/contentIndex.json"),
+      !inlineJsServe.script.includes("/quartz/static/contentIndexSlim.json"),
       `expected contentIndex fetch without /quartz/ prefix in serve mode, got: ${inlineJsServe.script}`,
     )
   })

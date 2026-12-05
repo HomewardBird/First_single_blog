@@ -6,7 +6,7 @@ const versionCache = new Map<string, { mtimeMs: number; version: string }>()
 
 // 构建时读取 quartz 静态文件的内容哈希，作为 ?v= 参数自动破坏缓存：
 // 更换背景图后 URL 自动变化，用户无需强刷即可看到新图。
-function assetUrl(basePath: string, relPath: string): string {
+export function assetUrl(basePath: string, relPath: string): string {
   const filePath = join(process.cwd(), "quartz", relPath)
   try {
     const mtimeMs = statSync(filePath).mtimeMs
@@ -25,13 +25,6 @@ function assetUrl(basePath: string, relPath: string): string {
 export function CustomElements({ basePath }: { basePath: string }) {
   return (
     <>
-      <div id="page-loader" role="status" aria-live="polite">
-        <div class="loader-glass">
-          <div class="loader-orb"></div>
-          <div class="loader-ring"></div>
-        </div>
-        <div class="loader-text">羽栖</div>
-      </div>
       <div id="bg-image-light" class="bg-layer">
         <img
           class="bg-thumb"

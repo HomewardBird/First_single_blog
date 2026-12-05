@@ -35,6 +35,12 @@
   Service-Worker-Allowed: /
 /static/scripts/*
   Cache-Control: public, max-age=31536000, immutable
+# custom.js 是不带哈希的固定文件名，sw.js 按“会变”处理（网络优先）。
+# 若沿用上面 /*.js 的 immutable，浏览器会一年不回源，改版永远不生效。
+/static/custom.js
+  Cache-Control: public, max-age=0, must-revalidate
+/static/lightbox.js
+  Cache-Control: public, max-age=0, must-revalidate
 
 /images/*
   Cache-Control: public, max-age=86400
@@ -58,6 +64,20 @@
   Cache-Control: public, max-age=86400
 /*.mp3
   Cache-Control: public, max-age=86400
+
+# 字体：标题用的 woff2 子集约 385KB。以前没有缓存规则，回访用户会反复下载。
+# 字体文件基本不随内容变化，子集命名的 woff2 可以长期缓存。
+/static/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+/*.woff
+  Cache-Control: public, max-age=31536000, immutable
+# 可选的整字重字体（20MB+），保守给一周缓存，避免占满用户缓存。
+/fonts/*
+  Cache-Control: public, max-age=604800
+/*.ttf
+  Cache-Control: public, max-age=604800
 
 /static/katex/*
   Cache-Control: public, max-age=86400
