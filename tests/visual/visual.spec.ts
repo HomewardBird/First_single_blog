@@ -9,8 +9,11 @@ const pages = [
 
 const stabilize = `
 *, *::before, *::after { animation: none !important; transition: none !important; }
+#quartz-root { animation: none !important; opacity: 1 !important; transform: none !important; }
+html.is-navigating #quartz-root { opacity: 1 !important; }
 .hb-reveal, .hb-in { opacity: 1 !important; transform: none !important; }
 #random-quote { visibility: hidden !important; }
+.giscus { visibility: hidden !important; }
 `
 
 for (const theme of ["light", "dark"] as const) {
@@ -26,6 +29,7 @@ for (const theme of ["light", "dark"] as const) {
         })
       }
       await page.addStyleTag({ content: stabilize })
+      await page.waitForTimeout(200)
       await page.evaluate(() => document.fonts.ready)
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
       await page.waitForTimeout(400)

@@ -36,6 +36,8 @@
   - [x] 安全网：Playwright 视觉回归基线（4 页 × 浅/深，`tests/visual`）
   - [x] 第 1 步：抽出 `@mixin dark` / `@mixin fc-override` 到 `_hb-mixins.scss`，整体包 `@layer quartz-custom`（视觉 8/8 通过）
   - [ ] 第 2 步：按连续区块拆 partials（`tokens / layout / components / themes / motion`）
+    - [x] 已抽出 `_hb-vars.scss`（$sys-sans / $sys-mono），零 CSS 输出；视觉测试隐藏 giscus 消除偶发抖动
+    - [ ] 其余区块按“自顶向下”顺序拆，保持级联顺序
   - [ ] 第 3 步：分批去掉 `!important`
 
 - [ ] **P1-6 JS 模块化**
