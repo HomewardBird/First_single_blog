@@ -7,6 +7,7 @@ import path from "node:path"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const customJs = readFileSync(path.join(__dirname, "..", "static", "custom.js"), "utf8")
+const eggJs = readFileSync(path.join(__dirname, "..", "static", "egg.js"), "utf8")
 
 const HTML = `<!DOCTYPE html><html><body>
 <div id="top-bar"><div class="top-bar-inner">
@@ -53,6 +54,7 @@ function setup(url = "http://localhost/") {
     dispatchEvent: () => false,
   })) as unknown as typeof window.matchMedia
   window.eval(customJs)
+  window.eval(eggJs)
   document.dispatchEvent(new window.Event("DOMContentLoaded") as UIEvent)
   const click = (sel: string) => {
     const el = document.querySelector(sel)
