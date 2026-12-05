@@ -1,5 +1,6 @@
 import path from 'path';
 import fs from 'fs/promises';
+import { slugifyFilePath } from '@quartz-community/utils';
 
 var __defProp = Object.defineProperty;
 var __export = (target, all2) => {
@@ -2307,11 +2308,43 @@ function generateRSSFeed(cfg, idx, options, limit) {
     </channel>
   </rss>`;
 }
+function findImgSrc(node, basename) {
+  if (!node) return void 0;
+  if (node.type === "element" && node.tagName === "img") {
+    const src = node.properties?.src;
+    if (typeof src === "string" && src) {
+      if (!basename || path.posix.basename(src.split("#")[0].split("?")[0]) === basename) {
+        return src;
+      }
+    }
+  }
+  if (Array.isArray(node.children)) {
+    for (const child of node.children) {
+      const found = findImgSrc(child, basename);
+      if (found) return found;
+    }
+  }
+  return void 0;
+}
+function resolveCoverSrc(src, slug2) {
+  if (/^(https?:)?\/\//i.test(src) || src.startsWith("data:") || src.startsWith("/")) return src;
+  const clean = src.split("#")[0].split("?")[0];
+  const dir = path.posix.dirname(slug2);
+  return path.posix.normalize("/" + (dir && dir !== "." ? `${dir}/${clean}` : clean));
+}
 var ContentIndex = (opts) => {
   const options = { ...defaultOptions, ...opts };
   const emitAll = async (ctx, content) => {
     const cfg = ctx.cfg.configuration;
     const linkIndex = /* @__PURE__ */ new Map();
+    const assetByBasename = /* @__PURE__ */ new Map();
+    for (const fp of (ctx.allFiles ?? [])) {
+      if (/\.(md|html)$/i.test(fp)) continue;
+      const base = path.posix.basename(fp).toLowerCase();
+      if (!assetByBasename.has(base)) {
+        assetByBasename.set(base, "/" + slugifyFilePath(fp));
+      }
+    }
     for (const [tree, file] of content) {
       const data = file.data ?? {};
       if (data.unlisted === true) continue;
@@ -2321,6 +2354,32 @@ var ContentIndex = (opts) => {
       if (options.includeEmptyFiles || text2 && text2 !== "") {
         const frontmatter = data.frontmatter ?? {};
         const isEncrypted = data.encrypted === true;
+        let cover = "";
+        const coverRaw = typeof frontmatter.cover === "string" ? frontmatter.cover.trim() : "";
+        if (coverRaw) {
+          const wiki = coverRaw.match(/^!?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/);
+          let name = "";
+          if (wiki) {
+            name = path.posix.basename(wiki[1].split("#")[0].trim());
+          } else if (!/^(https?:)?\/\//i.test(coverRaw) && !coverRaw.startsWith("/")) {
+            name = path.posix.basename(coverRaw);
+          }
+          if (name) {
+            const hit = assetByBasename.get(name.toLowerCase());
+            if (hit) {
+              cover = hit;
+            } else {
+              const matched = findImgSrc(tree, name);
+              if (matched) cover = resolveCoverSrc(matched, slug2);
+            }
+          } else if (/^(https?:)?\/\//i.test(coverRaw) || coverRaw.startsWith("/")) {
+            cover = coverRaw;
+          }
+        }
+        if (!cover) {
+          const firstImg = findImgSrc(tree);
+          if (firstImg) cover = resolveCoverSrc(firstImg, slug2);
+        }
         linkIndex.set(slug2, {
           slug: slug2,
           filePath: data.relativePath,
@@ -2330,7 +2389,8 @@ var ContentIndex = (opts) => {
           content: text2 ?? "",
           richContent: options.rssFullHtml && !isEncrypted ? escapeHTML(toHtml(tree, { allowDangerousHtml: true })) : void 0,
           date,
-          description: data.description ?? ""
+          description: data.description ?? "",
+          cover
         });
       }
     }

@@ -4713,6 +4713,7 @@ html body.cs-page .page-pagination {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+  align-items: start;
 }
 /* 最后一行只剩一张卡时占满整行（奇数张） */
 .post-cards > .post-card:last-child:nth-child(odd) {
@@ -5030,4 +5031,200 @@ html body[data-slug="index"] .home-hero .random-quote {
 /* 隐藏 frontmatter 生成的属性框（description 等），文章顶部不再出现元数据表格 */
 .note-properties {
   display: none !important;
+}
+
+/* 置顶卡片：计算机专栏（整行，与文章卡片同一视觉语言） */
+.pinned-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto 1.6rem;
+  padding: 1.35rem 1.6rem 1.45rem;
+  border: 1px solid rgba(17, 24, 39, 0.1);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--dark);
+  text-decoration: none;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
+}
+.pinned-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px -14px rgba(17, 24, 39, 0.4);
+  border-color: rgba(17, 24, 39, 0.16);
+}
+.pinned-badge {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--secondary);
+  opacity: 0.9;
+}
+.pinned-card .post-card-title {
+  font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+}
+.pinned-card .post-card-desc {
+  -webkit-line-clamp: 2;
+}
+html[data-theme="dark"] .pinned-card,
+html[saved-theme="dark"] .pinned-card {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: #1d1e22;
+  color: #e6e6e8;
+}
+html[data-theme="dark"] .pinned-card:hover,
+html[saved-theme="dark"] .pinned-card:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+html[data-theme="dark"] .pinned-card .post-card-desc,
+html[saved-theme="dark"] .pinned-card .post-card-desc {
+  color: #b8b8b8;
+}
+
+/* 置顶卡片：横向布局，用更柔和的投影区分层级（不抢眼） */
+.pinned-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 1.1rem;
+  border-left: none;
+  box-shadow:
+    0 10px 28px -14px rgba(17, 24, 39, 0.28),
+    0 2px 6px -2px rgba(17, 24, 39, 0.08);
+}
+html[data-theme="dark"] .pinned-card,
+html[saved-theme="dark"] .pinned-card {
+  box-shadow:
+    0 10px 28px -14px rgba(0, 0, 0, 0.6),
+    0 2px 6px -2px rgba(0, 0, 0, 0.4);
+}
+.pinned-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  background: rgba(28, 90, 150, 0.1);
+  color: var(--secondary);
+}
+.pinned-icon svg {
+  width: 25px;
+  height: 25px;
+}
+.pinned-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pinned-arrow {
+  flex: none;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--secondary);
+  opacity: 0.55;
+  transition:
+    transform 0.16s ease,
+    opacity 0.16s ease;
+}
+.pinned-card:hover .pinned-arrow {
+  transform: translateX(3px);
+  opacity: 1;
+}
+html[data-theme="dark"] .pinned-icon,
+html[saved-theme="dark"] .pinned-icon {
+  background: rgba(140, 180, 220, 0.14);
+}
+html[data-theme="dark"] .pinned-card .post-card-title,
+html[saved-theme="dark"] .pinned-card .post-card-title {
+  color: #9cc0e6;
+}
+
+/* 首页友链：置顶显示，一行文字，不再沉到底部 */
+html body[data-slug="index"] .friend-link {
+  margin: 0 auto 1.5rem !important;
+  padding: 0 !important;
+  font-size: 0.82rem;
+}
+
+/* 文章列表翻页 */
+.post-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 1.4rem 0 0.2rem;
+}
+.pager-btn {
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 0.42rem 0.95rem;
+  border: 1px solid rgba(17, 24, 39, 0.14);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--dark);
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.pager-btn:hover:not(:disabled) {
+  border-color: var(--secondary);
+  color: var(--secondary);
+}
+.pager-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pager-info {
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  color: var(--darkgray);
+}
+html[data-theme="dark"] .pager-btn,
+html[saved-theme="dark"] .pager-btn {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: #1d1e22;
+  color: #e6e6e8;
+}
+html[data-theme="dark"] .pager-btn:hover:not(:disabled),
+html[saved-theme="dark"] .pager-btn:hover:not(:disabled) {
+  border-color: var(--secondary);
+  color: #9cc0e6;
+}
+
+/* 带封面图（frontmatter cover）的文章卡片：图片在上、文字在下，天然比纯文字卡大 */
+.post-card.has-cover {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.post-card-thumb {
+  flex: none;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 0;
+  overflow: hidden;
+  background: rgba(17, 24, 39, 0.05);
+}
+.post-card-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.post-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.95rem 1.1rem 1.05rem;
+  min-width: 0;
 }

@@ -12,7 +12,7 @@ import type {
   SimpleSlug,
 } from "@quartz-community/types";
 import { joinSegments } from "@quartz-community/types";
-import { simplifySlug, escapeHTML } from "@quartz-community/utils";
+import { simplifySlug, escapeHTML, slugifyFilePath } from "@quartz-community/utils";
 import { getDate } from "@quartz-community/utils/sort";
 import { toHtml } from "hast-util-to-html";
 
@@ -27,6 +27,7 @@ export type ContentDetails = {
   richContent?: string;
   date?: Date;
   description?: string;
+  cover?: string;
 };
 
 interface Options {
@@ -128,11 +129,52 @@ function generateRSSFeed(
   </rss>`;
 }
 
+type HastNode = {
+  type?: string;
+  tagName?: string;
+  properties?: Record<string, unknown>;
+  children?: HastNode[];
+};
+
+function findImgSrc(node: HastNode | undefined, basename?: string): string | undefined {
+  if (!node) return undefined;
+  if (node.type === "element" && node.tagName === "img") {
+    const src = node.properties?.src;
+    if (typeof src === "string" && src) {
+      if (!basename || path.posix.basename(src.split("#")[0].split("?")[0]) === basename) {
+        return src;
+      }
+    }
+  }
+  if (Array.isArray(node.children)) {
+    for (const child of node.children) {
+      const found = findImgSrc(child, basename);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+function resolveCoverSrc(src: string, slug: string): string {
+  if (/^(https?:)?\/\//i.test(src) || src.startsWith("data:") || src.startsWith("/")) return src;
+  const clean = src.split("#")[0].split("?")[0];
+  const dir = path.posix.dirname(slug);
+  return path.posix.normalize("/" + (dir && dir !== "." ? `${dir}/${clean}` : clean));
+}
+
 export const ContentIndex: QuartzEmitterPlugin<Partial<Options>> = (opts) => {
   const options = { ...defaultOptions, ...opts };
   const emitAll = async (ctx: BuildCtx, content: ProcessedContent[]): Promise<FilePath[]> => {
     const cfg = ctx.cfg.configuration;
     const linkIndex: ContentIndexMap = new Map();
+    const assetByBasename = new Map<string, string>();
+    for (const fp of ((ctx as unknown as { allFiles?: string[] }).allFiles ?? [])) {
+      if (/\.(md|html)$/i.test(fp)) continue;
+      const base = path.posix.basename(fp).toLowerCase();
+      if (!assetByBasename.has(base)) {
+        assetByBasename.set(base, "/" + slugifyFilePath(fp as FilePath));
+      }
+    }
     for (const [tree, file] of content) {
       const data = (file.data as Record<string, unknown>) ?? {};
       if (data.unlisted === true) continue;
@@ -142,6 +184,32 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<Options>> = (opts) => {
       if (options.includeEmptyFiles || (text && text !== "")) {
         const frontmatter = (data.frontmatter as Record<string, unknown> | undefined) ?? {};
         const isEncrypted = data.encrypted === true;
+        const coverRaw =
+          typeof frontmatter.cover === "string" ? (frontmatter.cover as string).trim() : "";
+        let cover = "";
+        if (coverRaw) {
+          const wiki = coverRaw.match(/^!?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/);
+          let name = "";
+          if (wiki) {
+            name = path.posix.basename(wiki[1].split("#")[0].trim());
+          } else if (!/^(https?:)?\/\//i.test(coverRaw) && !coverRaw.startsWith("/")) {
+            name = path.posix.basename(coverRaw);
+          }
+          if (name) {
+            const hit = assetByBasename.get(name.toLowerCase());
+            if (hit) cover = hit;
+            else {
+              const matched = findImgSrc(tree as HastNode, name);
+              if (matched) cover = resolveCoverSrc(matched, slug);
+            }
+          } else if (/^(https?:)?\/\//i.test(coverRaw) || coverRaw.startsWith("/")) {
+            cover = coverRaw;
+          }
+        }
+        if (!cover) {
+          const firstImg = findImgSrc(tree as HastNode);
+          if (firstImg) cover = resolveCoverSrc(firstImg, slug);
+        }
         linkIndex.set(slug, {
           slug,
           filePath: data.relativePath as FilePath,
@@ -155,6 +223,7 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<Options>> = (opts) => {
               : undefined,
           date: date,
           description: (data.description as string | undefined) ?? "",
+          cover,
         });
       }
     }

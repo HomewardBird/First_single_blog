@@ -134,6 +134,9 @@ export function CustomElements({ basePath }: { basePath: string }) {
           <span class="top-bar-title">羽栖</span>
           <nav class="top-nav" aria-label="主导航">
             <a href="/" data-nav="home">首页</a>
+            <a href="/计算机入门指南" data-nav="cs">计算机专栏</a>
+            <a href="/随笔" data-nav="essay">随笔</a>
+            <a href="/杂谈" data-nav="misc">杂谈</a>
             <a href="/留言" data-nav="guest">留言</a>
             <a href="/关于" data-nav="about">关于</a>
           </nav>

@@ -3485,6 +3485,11 @@
   }
 
   function insertPrevNext() {
+    function escHtml(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+      })
+    }
     var slug = getSlug()
     if (!slug || slug === "index") return
     var parts = slug.split("/")
@@ -3524,16 +3529,16 @@
 
       var p = prev
         ? '<a href="/' +
-          prev +
+          escHtml(prev) +
           '" class="cn-prev">← ' +
-          (data[prev]?.title || prev.split("/").pop()) +
+          escHtml(data[prev]?.title || prev.split("/").pop()) +
           "</a>"
         : ""
       var n = next
         ? '<a href="/' +
-          next +
+          escHtml(next) +
           '" class="cn-next">' +
-          (data[next]?.title || next.split("/").pop()) +
+          escHtml(data[next]?.title || next.split("/").pop()) +
           " →</a>"
         : ""
       el.innerHTML = p + '<span class="cn-spacer"></span>' + n
@@ -3595,6 +3600,9 @@
     var path = decodeURIComponent(location.pathname)
     var navKey = ""
     if (path === "/" || path === "/index.html") navKey = "home"
+    else if (path.indexOf("/计算机入门指南") === 0) navKey = "cs"
+    else if (path.indexOf("/随笔") === 0) navKey = "essay"
+    else if (path.indexOf("/杂谈") === 0) navKey = "misc"
     else if (path.indexOf("/留言") === 0) navKey = "guest"
     else if (path.indexOf("/关于") === 0) navKey = "about"
     if (navKey) {
@@ -3635,6 +3643,7 @@
     function wordCount(s) {
       return String(s == null ? "" : s).replace(/\s+/g, "").length
     }
+    var PAGE_SIZE = 12
     function renderInto(el, ci, sections) {
       var posts = []
       Object.keys(ci).forEach(function (k) {
@@ -3650,6 +3659,7 @@
           text: item.content || "",
           date: item.date || "",
           desc: item.description || "",
+          cover: item.cover || "",
         })
       })
       posts.sort(function (a, b) {
@@ -3662,27 +3672,76 @@
         el.innerHTML = '<p class="latest-empty">暂无文章</p>'
         return
       }
-      var html = '<div class="post-cards">'
-      posts.forEach(function (p) {
+      var page = 0
+      var pages = Math.ceil(posts.length / PAGE_SIZE)
+      function cardHTML(p) {
         var desc = p.desc ? String(p.desc).replace(/\s+/g, " ").trim() : excerpt(p.text)
         var meta = fmtDate(p.date)
         var wc = wordCount(p.text)
         if (wc) meta += (meta ? " · " : "") + wc + " 字"
-        html +=
-          '<a class="post-card" href="' +
-          esc(p.url) +
-          '">' +
+        var inner =
           '<span class="post-card-meta">' +
           esc(meta) +
           "</span>" +
           '<span class="post-card-title">' +
           esc(p.title) +
           "</span>" +
-          (desc ? '<span class="post-card-desc">' + esc(desc) + "</span>" : "") +
-          "</a>"
-      })
-      html += "</div>"
-      el.innerHTML = html
+          (desc ? '<span class="post-card-desc">' + esc(desc) + "</span>" : "")
+        if (p.cover) {
+          return (
+            '<a class="post-card has-cover" href="' +
+            esc(p.url) +
+            '">' +
+            '<span class="post-card-thumb"><img src="' +
+            esc(p.cover) +
+            '" alt="" loading="lazy"></span>' +
+            '<span class="post-card-body">' +
+            inner +
+            "</span>" +
+            "</a>"
+          )
+        }
+        return '<a class="post-card" href="' + esc(p.url) + '">' + inner + "</a>"
+      }
+      function paint() {
+        var start = page * PAGE_SIZE
+        var slice = posts.slice(start, start + PAGE_SIZE)
+        var html = '<div class="post-cards">'
+        slice.forEach(function (p) {
+          html += cardHTML(p)
+        })
+        html += "</div>"
+        if (pages > 1) {
+          html +=
+            '<div class="post-pager">' +
+            '<button type="button" class="pager-btn" data-dir="prev"' +
+            (page === 0 ? " disabled" : "") +
+            ">上一页</button>" +
+            '<span class="pager-info">' +
+            (page + 1) +
+            " / " +
+            pages +
+            "</span>" +
+            '<button type="button" class="pager-btn" data-dir="next"' +
+            (page >= pages - 1 ? " disabled" : "") +
+            ">下一页</button>" +
+            "</div>"
+        }
+        el.innerHTML = html
+      }
+      el.onclick = function (ev) {
+        var t = ev.target && ev.target.closest ? ev.target.closest(".pager-btn") : null
+        if (!t || t.disabled) return
+        var dir = t.getAttribute("data-dir")
+        if (dir === "prev" && page > 0) page--
+        else if (dir === "next" && page < pages - 1) page++
+        else return
+        paint()
+        try {
+          el.scrollIntoView({ behavior: "smooth", block: "start" })
+        } catch (e) {}
+      }
+      paint()
     }
     // 计算机专栏页：在左栏注入“本章节目录”，只列该专栏章节
     function buildCsNav() {
