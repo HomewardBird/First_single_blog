@@ -31,7 +31,7 @@
 
 ## P1 结构性（2–5 天/项，需视觉回归）
 
-- [ ] **P1-5 SCSS 分层**
+- [x] **P1-5 SCSS 分层**
   把 5400+ 行拆成 `tokens / layout / components / themes / motion`，用 `@use`，并用 `@layer` 压低 `!important`。
   - [x] 安全网：Playwright 视觉回归基线（4 页 × 浅/深，`tests/visual`）
   - [x] 第 1 步：抽出 `@mixin dark` / `@mixin fc-override` 到 `_hb-mixins.scss`，整体包 `@layer quartz-custom`（视觉 8/8 通过）
@@ -52,7 +52,8 @@
     - [x] `_hb-ui`（进度条/页面转场/手机端抽屉）、`_hb-polish`（PREMIUM POLISH 全部打磨）
     - [x] 视觉测试隐藏 giscus 消除偶发抖动
     - [x] 拆分完成：`custom.scss` 现仅为 `@use` 入口 + 空 `@layer`（约 25 行）
-  - [ ] 第 3 步：分批去掉 `!important`
+  - [x] 第 3 步：分批去掉 `!important`（批 1–7，共移除约 350/442 ≈ 79%，每批视觉 13/13 通过）
+    - 剩余 92 处均为**必要**：布局覆盖（`nav-content` 68、`_hb-shell` 1、`_hb-rail` 1，去掉会破版）、`prefers-reduced-motion`（`_hb-polish` 8、`_hb-details` 3、`_hb-cards` 2、`_hb-egg` 1、`_hb-ui` 3，必须用 important 压动画）、隐藏插件重复 UI（`_hb-ui` 2）、`_hb-mixins` 2 处只是注释
 
 - [ ] **P1-6 JS 模块化**
   拆成 8–10 个模块，统一 `nav` 事件 + cleanup，停止各处零散 `querySelector` 绑定，做幂等初始化。
