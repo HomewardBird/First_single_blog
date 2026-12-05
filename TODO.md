@@ -33,8 +33,8 @@
 
 - [ ] **P1-5 SCSS 分层**
   把 5400+ 行拆成 `tokens / layout / components / themes / motion`，用 `@use`，并用 `@layer` 压低 `!important`。
-  - [x] 安全网：Playwright 视觉回归基线（4 页，`tests/visual`）
-  - [ ] 第 1 步：抽出 `@mixin dark` / `@mixin fc-override` 到 partial，再整体包 `@layer quartz-custom`
+  - [x] 安全网：Playwright 视觉回归基线（4 页 × 浅/深，`tests/visual`）
+  - [x] 第 1 步：抽出 `@mixin dark` / `@mixin fc-override` 到 `_hb-mixins.scss`，整体包 `@layer quartz-custom`（视觉 8/8 通过）
   - [ ] 第 2 步：按连续区块拆 partials（`tokens / layout / components / themes / motion`）
   - [ ] 第 3 步：分批去掉 `!important`
 
