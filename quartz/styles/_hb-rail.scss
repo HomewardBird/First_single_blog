@@ -1,0 +1,301 @@
+@use "hb-mixins" as *;
+
+@layer quartz-custom {
+/* ====== 左侧栏：PC 常驻三列 Grid，支持折叠留白 ====== */
+
+/* 左栏回到 Grid 流（桌面三列布局，左右各 320px 对称） */
+@media (min-width: 801px) {
+  .left.sidebar {
+    width: auto !important;
+    max-width: none !important;
+    z-index: auto !important;
+    border-right: none !important;
+  }
+  .left.sidebar.open {
+    position: static !important;
+  }
+}
+
+/* ====== 平板（801-1199px）：默认双栏布局 + 玻璃容器 ====== */
+@media (min-width: 801px) and (max-width: 1199px) {
+  .left.sidebar,
+  .right.sidebar {
+    background: rgba(255, 255, 255, 0.78) !important;
+    border: 1px solid rgba(255, 255, 255, 0.5) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08) !important;
+    @include dark {
+      background: rgba(22, 22, 24, 0.5) !important;
+      border-color: rgba(255, 255, 255, 0.12) !important;
+    }
+  }
+  .left.sidebar {
+    padding: 0.65rem 0.6rem !important;
+  }
+  .right.sidebar {
+    padding: 0.9rem 0.8rem !important;
+  }
+  /* 空右栏（无目录/回链）不显示，避免出现悬浮玻璃长条 */
+  .right.sidebar:empty {
+    display: none !important;
+  }
+}
+
+/* 折叠由 explorer 原生标题栏控制，Grid 列宽固定保持留白 */
+[data-slug="index"] .left.sidebar {
+  padding-top: 0.75rem !important;
+}
+
+/* ====== 左栏主页链接 ====== */
+.home-link {
+  display: block;
+  padding: 0.4rem 0.5rem 0.5rem;
+  margin-bottom: 0.35rem;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #2a66a8;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.15);
+  transition: opacity 0.2s ease;
+}
+.home-link:hover {
+  opacity: 0.75;
+}
+html[data-theme="dark"] .home-link,
+html[saved-theme="dark"] .home-link {
+  color: #8ab0d9;
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ====== 左侧导航栏：全局精致化（PC + 移动端统一） ====== */
+.explorer .title-button {
+  padding: 0.3rem 0.5rem 0.4rem;
+  border-radius: 8px;
+}
+.explorer .title-button:hover {
+  background: rgba(128, 128, 128, 0.1);
+}
+.explorer .fold {
+  opacity: 1 !important;
+  width: 16px;
+  height: 16px;
+  color: var(--secondary);
+}
+.explorer .title-button h2 {
+  font-size: 0.875rem;
+  margin: 0;
+}
+/* 移动端目录面板：显示标题栏作为折叠 / 关闭入口 */
+@media (max-width: 800px) {
+  .sidebar.left:has(.explorer:not(.collapsed)) .explorer .desktop-explorer {
+    display: flex !important;
+    width: 100%;
+    justify-content: space-between;
+    padding: 0.5rem 0.7rem;
+  }
+}
+.explorer .tree-item-self {
+  line-height: 1.55;
+  padding: 0.18rem 0.4rem;
+  border-radius: 8px;
+}
+.explorer .tree-item-children {
+  padding-left: 0.8rem;
+}
+.explorer .nav-folder-title,
+.explorer .nav-file-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+/* 文件夹标题的实际文字在内部 span / a 上（插件默认 0.95rem + 24px 行高） */
+.explorer .folder-container div > button span,
+.explorer .folder-container div > a {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.explorer .folder-outer .content {
+  margin-left: 0.35rem;
+}
+.explorer-content {
+  margin-top: 0.2rem;
+}
+/* 移动端插件默认 4rem 顶部内边距，覆盖为紧凑 */
+@media (max-width: 800px) {
+  .explorer .explorer-content {
+    padding: 0.6rem 0 1rem 0 !important;
+  }
+}
+
+/* ====== 搜索预览：摘要截断为一行，不再铺原文 ====== */
+.search .results-container .card-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.search .results-container {
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+}
+
+/* 顶栏标题：PC 与移动端均隐藏 */
+.top-bar-title {
+  display: none !important;
+}
+
+/* ====== 右栏：仅首页为空时隐藏（文章页常显，保持正文宽度稳定） ====== */
+@media (min-width: 1200px) {
+  [data-slug="index"] .right.sidebar:empty {
+    display: none !important;
+  }
+  [data-slug="index"] .page > #quartz-body:has(.right.sidebar:empty) {
+    grid-template-columns: 1fr !important;
+    grid-template-areas: "grid-center" "grid-footer" !important;
+  }
+}
+
+/* ====== 左侧栏：fixed 贴屏幕最左 + 折叠收缩 + 隐藏滚动条（PC） ====== */
+@media (min-width: 1200px) {
+  /* PC 顶栏左侧按钮 = 折叠 / 展开侧栏（与移动端目录开关共用同一按钮） */
+  #top-bar #nav-toggle-btn {
+    display: flex !important;
+  }
+
+  /* 主布局呼吸间距（Quartz 默认 gap 仅 5px） */
+  #quartz-body {
+    gap: 1.5rem !important;
+  }
+
+  /* 左栏 fixed 后内容区让位 320px，去掉左列（所有页面） */
+  .page > #quartz-body {
+    margin-left: 320px !important;
+  }
+  #quartz-body,
+  [data-slug="index"] #quartz-body {
+    grid-template-columns: 1fr 320px !important;
+    grid-template-areas: "grid-center grid-sidebar-right" "grid-footer grid-sidebar-right" !important;
+  }
+
+  .left.sidebar {
+    position: fixed !important;
+    left: 0 !important;
+    top: 44px !important;
+    bottom: 0 !important;
+    width: 320px !important;
+    height: auto !important;
+    overflow-y: auto !important;
+    scrollbar-width: none !important;
+    background: var(--light) !important;
+    border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.06) !important;
+    padding: 0.65rem 0.6rem 0.8rem !important;
+    z-index: 500 !important;
+    @include dark {
+      background: var(--light) !important;
+      border-right-color: rgba(255, 255, 255, 0.12) !important;
+    }
+  }
+  .left.sidebar::-webkit-scrollbar,
+  .explorer-content::-webkit-scrollbar {
+    display: none !important;
+  }
+  .explorer-content {
+    margin-top: 0.2rem;
+    scrollbar-width: none !important;
+  }
+
+  /* 折叠：整栏滑出屏幕（left 位移），正文接管原 320px 留白。
+     ⚠ 不能用 transform/visibility 隐藏：transform 会成为内部 position:fixed
+     搜索浮层的包含块，visibility 会连同浮层一起隐藏；left 位移与移动端抽屉
+     同机制，固定定位的搜索浮层不受影响，折叠时顶栏 🔍 依然可用。 */
+  .left.sidebar {
+    transition: left 0.25s ease;
+  }
+  .left.sidebar:has(.explorer.collapsed) {
+    left: -330px !important;
+    box-shadow: none !important;
+    border-right-color: transparent !important;
+  }
+  #quartz-body {
+    transition: margin-left 0.25s ease;
+  }
+  .page:has(.left.sidebar .explorer.collapsed) > #quartz-body {
+    margin-left: 0 !important;
+  }
+}
+
+/* 隐藏左侧栏里被取代的按钮（仍在 DOM 中供 proxy 点击；搜索/阅读模式按钮保留显示） */
+.sidebar .darkmode,
+.sidebar .spacer,
+.sidebar .page-title {
+  display: none !important;
+}
+@media (min-width: 1200px) {
+  .sidebar .readermode {
+    display: none !important;
+  }
+}
+
+/* ====== 顶栏快捷按钮统一样式 ====== */
+.tb-action-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 12px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--dark);
+  transition: background 0.2s ease;
+  line-height: 1;
+  min-width: 44px;
+  min-height: 44px;
+}
+.tb-action-btn:hover {
+  background: rgba(128, 128, 128, 0.12);
+}
+html[data-theme="dark"] .tb-action-btn,
+html[saved-theme="dark"] .tb-action-btn {
+  color: #d4d4d4;
+}
+
+/* 主题按钮图标切换 */
+#tb-theme-btn .icon-dark {
+  display: inline;
+}
+#tb-theme-btn .icon-light {
+  display: none;
+}
+html[data-theme="dark"] #tb-theme-btn .icon-dark,
+html[saved-theme="dark"] #tb-theme-btn .icon-dark {
+  display: none;
+}
+html[data-theme="dark"] #tb-theme-btn .icon-light,
+html[saved-theme="dark"] #tb-theme-btn .icon-light {
+  display: inline;
+}
+
+#nav-toggle-btn.is-open {
+  background: rgba(128, 128, 128, 0.08);
+  border: 1px solid rgba(128, 128, 128, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.sidebar-close-btn {
+  display: none;
+}
+
+/* 调整顶栏内边距适应新按钮 */
+.top-bar-inner {
+  padding: 0 0.5rem;
+}
+.top-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  margin-left: auto;
+}
+}
