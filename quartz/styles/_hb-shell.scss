@@ -1,0 +1,150 @@
+@use "hb-mixins" as *;
+
+@layer quartz-custom {
+/* ====== 非首页：内容区加毛玻璃背景 ====== */
+/* 背景图自带 filter: blur 静态模糊，内容面板不再叠加 backdrop-filter（大区域动态模糊极耗性能） */
+body:not([data-slug="index"]) .center {
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+  padding: 1.5rem 2rem !important;
+  margin: 1rem 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  @include dark {
+    background: rgba(22, 22, 24, 0.4);
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+}
+
+/* ====== 留言区：占满正文列宽 + 深色模式增强可读性 ====== */
+.giscus-frame {
+  width: 100%;
+  border: none;
+}
+
+.giscus {
+  @include dark {
+    background: rgba(22, 22, 24, 0.58) !important;
+    border-radius: 12px;
+    padding: 1rem;
+    margin-top: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+}
+
+/* ====== 全局暗黑模式适配 ====== */
+body,
+p,
+li,
+span:not(.card-icon) {
+  @include dark {
+    color: #d4d4d4 !important;
+  }
+}
+
+a {
+  @include dark {
+    color: #a4c8f0 !important;
+  }
+}
+
+/* ====== 汉堡菜单音乐控制 ====== */
+.hb-music-row {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.4rem 0;
+}
+.hb-music-btn {
+  flex: 1;
+  padding: 0.45rem 0;
+  text-align: center;
+  border: 1px solid rgba(128, 128, 128, 0.18);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  font-size: 1rem;
+  color: var(--dark);
+  transition: all 0.2s ease;
+}
+.hb-music-btn:hover {
+  border-color: var(--secondary);
+}
+.hb-music-btn:active {
+  background: var(--secondary);
+  color: #fff;
+}
+.hb-music-track {
+  font-size: 0.78rem;
+  color: var(--gray);
+  text-align: center;
+  padding: 0.2rem 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-theme="dark"] .hb-music-btn,
+html[saved-theme="dark"] .hb-music-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4d4d4;
+}
+
+/* ====== 非首页内容页的内边距 ====== */
+.page:not([data-slug="index"]) article {
+  padding: 1rem 0;
+}
+
+/* ====== 移动端响应式（统一 800px 断点） ====== */
+@media (max-width: 800px) {
+  /* --- 移动端弹性布局 --- */
+  .page > #quartz-body {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  [data-slug="index"] .page > #quartz-body {
+    gap: 0 !important;
+  }
+
+  /* --- 极窄屏 padding 压缩 --- */
+  [data-slug="index"] .explorer,
+  [data-slug="index"] .sidebar.left {
+    padding: 0.5rem !important;
+  }
+
+  /* --- 顶部导航栏：全宽半透明 --- */
+  .sidebar.left {
+    background: rgba(255, 255, 255, 0.88) !important;
+    margin: 0 !important;
+    border-radius: 0;
+    border: none;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0.5rem 1rem !important;
+    /* sticky 会创建层叠上下文，抽屉的 z-index 被关在里面；
+       提升侧栏本身层级，保证全屏抽屉盖在正文之上（低于顶栏 10010） */
+    z-index: 10005;
+    @include dark {
+      background: rgba(22, 22, 24, 0.92) !important;
+      border-bottom-color: rgba(255, 255, 255, 0.06);
+    }
+  }
+
+  /* Explorer 抽屉（插件原生全屏滑入面板）：接近不透明的底色，
+     背景图不穿透，弱机不做 backdrop-filter */
+  .explorer .explorer-content {
+    background: var(--light) !important;
+  }
+  html[data-theme="dark"] .explorer .explorer-content,
+  html[saved-theme="dark"] .explorer .explorer-content {
+    background: var(--light) !important;
+  }
+
+  .page-title a {
+    font-size: 1.1rem;
+    font-weight: 800;
+  }
+}
+
+}
