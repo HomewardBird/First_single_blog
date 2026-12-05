@@ -132,6 +132,11 @@ export function CustomElements({ basePath }: { basePath: string }) {
             </svg>
           </button>
           <span class="top-bar-title">羽栖</span>
+          <nav class="top-nav" aria-label="主导航">
+            <a href="/" data-nav="home">首页</a>
+            <a href="/留言" data-nav="guest">留言</a>
+            <a href="/关于" data-nav="about">关于</a>
+          </nav>
           <div class="top-bar-right">
             <button id="tb-theme-btn" class="tb-action-btn" aria-label="切换主题" title="切换主题">
               <svg

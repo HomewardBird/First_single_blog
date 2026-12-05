@@ -2358,8 +2358,6 @@ var ContentIndex = (opts) => {
     const fp = joinSegments("static", "contentIndex");
     const simplifiedIndex = Object.fromEntries(
       Array.from(linkIndex).map(([slug2, content2]) => {
-        delete content2.description;
-        delete content2.date;
         return [slug2, content2];
       })
     );

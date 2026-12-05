@@ -3,7 +3,7 @@ configuration:
   pageTitle: 羽栖
   pageTitleSuffix: ""
   enableSPA: true
-  enablePopovers: true
+  enablePopovers: false
   analytics: null
   locale: zh-CN
   baseUrl: homewardbird.dpdns.org

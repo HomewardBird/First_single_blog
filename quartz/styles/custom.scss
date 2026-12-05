@@ -320,7 +320,8 @@ html[saved-theme="dark"] #bg-image-dark-pc {
   background:
     radial-gradient(ellipse 55% 45% at 50% 42%, rgba(31, 45, 61, 0.1), transparent 70%),
     rgba(250, 248, 248, 0.45);
-  transition: background 0.25s ease;
+  /* 切换页面时背景色需瞬间切换，避免米白→白色出现渐变 */
+  transition: none;
 }
 
 #bg-overlay {
@@ -2258,61 +2259,6 @@ html[saved-theme="dark"] .hb-lock-btn.locked {
   color: #fff;
 }
 
-/* 季节飘落开关 */
-.hb-season-row {
-  align-items: center;
-  justify-content: space-between;
-}
-.hb-row-label {
-  font-size: 0.8rem;
-  color: var(--dark);
-}
-.hb-switch {
-  position: relative;
-  flex: none;
-  width: 40px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid rgba(128, 128, 128, 0.25);
-  border-radius: 11px;
-  background: rgba(128, 128, 128, 0.18);
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    border-color 0.2s ease;
-}
-.hb-switch-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: transform 0.2s ease;
-}
-.hb-switch[aria-checked="true"] {
-  background: var(--secondary);
-  border-color: var(--secondary);
-}
-.hb-switch[aria-checked="true"] .hb-switch-knob {
-  transform: translateX(18px);
-}
-html[data-theme="dark"] .hb-switch,
-html[saved-theme="dark"] .hb-switch {
-  background: rgba(255, 255, 255, 0.12);
-}
-html[data-theme="dark"] .hb-switch[aria-checked="true"],
-html[saved-theme="dark"] .hb-switch[aria-checked="true"] {
-  background: var(--secondary);
-  border-color: var(--secondary);
-}
-html[data-theme="dark"] .hb-row-label,
-html[saved-theme="dark"] .hb-row-label {
-  color: #d4d4d4;
-}
-
 /* ====== 调整顶部固定栏 ====== */
 .page > #quartz-body {
   margin-top: 44px;
@@ -3692,311 +3638,6 @@ html[saved-theme="dark"] #egg-dialog .egg-secret {
   transform: rotate(90deg);
 }
 
-/* ====== 季节粒子：花瓣 / 流萤 / 落叶 / 雪花 ======
- * 按访客本地时间选择季节；粒子层只覆盖首页首屏（absolute + 100vh +
- * overflow hidden，滚动离开首屏即消失），固定在内容平面之下（z-index:-1，
- * 背景图 -2），正文、卡片、标题永远绘制在其上层，开启也不影响阅读。
- * 运动：全局统一风向的缓漂 + 各自的局部摆动/翻转；远中近三层景深。
- * 纯 CSS 动画，只跑 transform/translate/rotate/scale/opacity，无 JS 逐帧。
- * 开关：设置面板「季节粒子效果」（localStorage: seasonParticles /
- * seasonParticlesSub，首页与子页面各记一份；未选择时仅首页默认开启）。 */
-#season-particles {
-  --sp-dim: 1;
-  --sp-petal-hi: #ffe3ee;
-  --sp-petal-lo: #f2a9c6;
-  --sp-petal-light-hi: #fff8fb;
-  --sp-petal-light-lo: #f6cede;
-  --sp-leaf-hi: #f7cd7d;
-  --sp-leaf-lo: #cf8a3c;
-  --sp-leaf-red-hi: #e8a06f;
-  --sp-leaf-red-lo: #b5643c;
-  --sp-snow-lo: #e4eef9;
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 100vh;
-  z-index: -1;
-  pointer-events: none;
-  overflow: hidden;
-  contain: strict;
-}
-html[data-theme="dark"] #season-particles,
-html[saved-theme="dark"] #season-particles {
-  --sp-dim: 0.82;
-  --sp-petal-hi: #f3c3d6;
-  --sp-petal-lo: #c9809f;
-  --sp-petal-light-hi: #f7dbe7;
-  --sp-petal-light-lo: #d8a4ba;
-  --sp-leaf-hi: #e0ad5f;
-  --sp-leaf-lo: #a76c2e;
-  --sp-leaf-red-hi: #c98a5f;
-  --sp-leaf-red-lo: #9a5836;
-  --sp-snow-lo: #cfe0f2;
-}
-#season-particles .sp {
-  position: absolute;
-  top: -12vh;
-  left: var(--x);
-  animation:
-    sp-fall var(--dur) linear var(--delay) infinite,
-    sp-wind var(--dur) linear var(--delay) infinite;
-  will-change: transform, translate;
-}
-#season-particles .sp-in {
-  display: block;
-  width: var(--size);
-  height: var(--size);
-  opacity: 0;
-  will-change: translate, rotate, scale;
-}
-/* 四季各用独立运动：花瓣横移与翻面双周期叠加、流萤原地游曳并缓慢上浮、
- * 落叶滑移与翻滚双周期叠加、雪花近垂直缓落微摆 */
-#season-particles .sp-m-firefly {
-  top: 108vh;
-  animation:
-    sp-rise var(--dur) linear var(--delay) infinite,
-    sp-wind var(--dur) linear var(--delay) infinite;
-}
-#season-particles .sp-m-petal .sp-in {
-  animation:
-    sp-petal-sway var(--swaydur) ease-in-out var(--delay) infinite,
-    sp-petal-roll var(--rolldur) ease-in-out var(--delay2) infinite alternate;
-}
-#season-particles .sp-m-firefly .sp-in {
-  animation:
-    sp-firefly-wander var(--swaydur) ease-in-out var(--delay) infinite,
-    sp-firefly-pulse var(--rolldur) ease-in-out var(--delay2) infinite alternate;
-}
-#season-particles .sp-m-leaf .sp-in {
-  animation:
-    sp-leaf-sway var(--swaydur) ease-in-out var(--delay) infinite,
-    sp-leaf-roll var(--rolldur) ease-in-out var(--delay2) infinite alternate;
-}
-#season-particles .sp-m-snow .sp-in {
-  animation: sp-snow-drift var(--swaydur) ease-in-out var(--delay) infinite;
-}
-/* 花瓣 */
-#season-particles .sp-petal,
-#season-particles .sp-petal-light {
-  border-radius: 62% 38% 58% 42% / 55% 58% 42% 45%;
-  box-shadow: inset -1px -1px 2px rgba(120, 60, 90, 0.12);
-}
-#season-particles .sp-petal {
-  background: radial-gradient(120% 120% at 32% 26%, var(--sp-petal-hi), var(--sp-petal-lo) 72%);
-}
-#season-particles .sp-petal-light {
-  background: radial-gradient(
-    120% 120% at 32% 26%,
-    var(--sp-petal-light-hi),
-    var(--sp-petal-light-lo) 72%
-  );
-}
-/* 流萤 */
-#season-particles .sp-firefly,
-#season-particles .sp-firefly-dim {
-  border-radius: 50%;
-}
-#season-particles .sp-firefly {
-  background: radial-gradient(
-    circle at 45% 45%,
-    #fffbe0 0%,
-    #ffe27a 38%,
-    rgba(240, 180, 30, 0.55) 62%,
-    rgba(240, 180, 30, 0) 80%
-  );
-  box-shadow: 0 0 6px 1px rgba(255, 206, 64, 0.75);
-}
-#season-particles .sp-firefly-dim {
-  background: radial-gradient(
-    circle at 45% 45%,
-    rgba(255, 250, 220, 0.85) 0%,
-    rgba(255, 226, 122, 0.5) 45%,
-    rgba(240, 180, 30, 0) 78%
-  );
-}
-html[data-theme="dark"] #season-particles .sp-firefly,
-html[saved-theme="dark"] #season-particles .sp-firefly {
-  box-shadow: 0 0 8px 2px rgba(255, 214, 64, 0.55);
-}
-/* 落叶 */
-#season-particles .sp-leaf,
-#season-particles .sp-leaf-red {
-  border-radius: 4% 62% 4% 62%;
-}
-#season-particles .sp-leaf {
-  background:
-    linear-gradient(115deg, transparent 46%, rgba(122, 74, 24, 0.35) 50%, transparent 54%),
-    linear-gradient(140deg, var(--sp-leaf-hi), var(--sp-leaf-lo));
-}
-#season-particles .sp-leaf-red {
-  background:
-    linear-gradient(115deg, transparent 46%, rgba(110, 50, 20, 0.35) 50%, transparent 54%),
-    linear-gradient(140deg, var(--sp-leaf-red-hi), var(--sp-leaf-red-lo));
-}
-/* 雪花 */
-#season-particles .sp-snow {
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 35% 32%,
-    #fff,
-    var(--sp-snow-lo) 78%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  box-shadow: 0 0 3px rgba(255, 255, 255, 0.35);
-}
-#season-particles .sp-snow-soft {
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.85),
-    rgba(228, 238, 249, 0.3) 60%,
-    rgba(228, 238, 249, 0) 78%
-  );
-}
-@keyframes sp-fall {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(0, 128vh, 0);
-  }
-}
-@keyframes sp-rise {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(0, -122vh, 0);
-  }
-}
-/* 全局风场：所有粒子以同向、同周期缓慢漂移（与坠落同时进行） */
-@keyframes sp-wind {
-  from {
-    translate: 0 0;
-  }
-  to {
-    translate: var(--wind) 0;
-  }
-}
-/* 花瓣：被气流推着侧滑，偶尔轻轻抬起；translate 与 rotate 用不同周期，
- * 两条动画叠加后轨迹不会原样复读 */
-@keyframes sp-petal-sway {
-  0% {
-    translate: calc(var(--sway) * -1) 0;
-    opacity: calc(var(--op) * var(--sp-dim) * 0.7);
-  }
-  30% {
-    translate: calc(var(--sway) * 0.75) calc(var(--bob) * -1);
-    opacity: calc(var(--op) * var(--sp-dim));
-  }
-  65% {
-    translate: calc(var(--sway) * 0.25) calc(var(--bob) * -0.3);
-    opacity: calc(var(--op) * var(--sp-dim) * 0.85);
-  }
-  100% {
-    translate: calc(var(--sway) * -1) 0;
-    opacity: calc(var(--op) * var(--sp-dim) * 0.7);
-  }
-}
-@keyframes sp-petal-roll {
-  from {
-    rotate: calc(var(--roll) * -0.6);
-    scale: 1 0.92;
-  }
-  to {
-    rotate: var(--roll);
-    scale: 0.94 1;
-  }
-}
-/* 雪花：慢速下落＝空气阻力占比大，横向几乎不摆，近似垂直 */
-@keyframes sp-snow-drift {
-  0% {
-    translate: calc(var(--sway) * -0.5) 0;
-    opacity: calc(var(--op) * var(--sp-dim) * 0.75);
-  }
-  50% {
-    translate: calc(var(--sway) * 0.5) 0;
-    opacity: calc(var(--op) * var(--sp-dim));
-  }
-  100% {
-    translate: calc(var(--sway) * -0.5) 0;
-    opacity: calc(var(--op) * var(--sp-dim) * 0.75);
-  }
-}
-/* 落叶：滑移带停顿与回摆，翻滚用它自己的节奏 */
-@keyframes sp-leaf-sway {
-  0% {
-    translate: calc(var(--sway) * -1) 0;
-    opacity: calc(var(--op) * var(--sp-dim) * 0.8);
-  }
-  28% {
-    translate: calc(var(--sway) * 0.9) calc(var(--bob) * -0.7);
-    opacity: calc(var(--op) * var(--sp-dim));
-  }
-  52% {
-    translate: calc(var(--sway) * 0.45) calc(var(--bob) * 0.15);
-    opacity: calc(var(--op) * var(--sp-dim) * 0.9);
-  }
-  78% {
-    translate: calc(var(--sway) * -0.25) calc(var(--bob) * -0.4);
-    opacity: calc(var(--op) * var(--sp-dim));
-  }
-  100% {
-    translate: calc(var(--sway) * -1) 0;
-    opacity: calc(var(--op) * var(--sp-dim) * 0.8);
-  }
-}
-@keyframes sp-leaf-roll {
-  0% {
-    rotate: calc(var(--roll) * -0.7);
-    scale: 1 1;
-  }
-  35% {
-    rotate: calc(var(--roll) * 0.1);
-    scale: 0.45 1;
-  }
-  70% {
-    rotate: calc(var(--roll) * 0.6);
-    scale: 0.9 1;
-  }
-  100% {
-    rotate: var(--roll);
-    scale: 1 1;
-  }
-}
-/* 流萤：原地小范围游曳 + 明暗呼吸（外层 sp-rise 缓慢上浮） */
-@keyframes sp-firefly-wander {
-  0% {
-    translate: 0 0;
-    opacity: calc(var(--op) * var(--sp-dim) * 0.12);
-  }
-  25% {
-    translate: calc(var(--sway) * 0.9) calc(var(--bob) * -0.8);
-    opacity: calc(var(--op) * var(--sp-dim));
-  }
-  50% {
-    translate: calc(var(--sway) * -0.6) calc(var(--bob) * -1.4);
-    opacity: calc(var(--op) * var(--sp-dim) * 0.25);
-  }
-  75% {
-    translate: calc(var(--sway) * 0.5) calc(var(--bob) * 0.6);
-    opacity: calc(var(--op) * var(--sp-dim) * 0.85);
-  }
-  100% {
-    translate: 0 0;
-    opacity: calc(var(--op) * var(--sp-dim) * 0.12);
-  }
-}
-@keyframes sp-firefly-pulse {
-  from {
-    scale: 0.8;
-  }
-  to {
-    scale: 1.2;
-  }
-}
-
 /* ====== 彩蛋背景幕：压暗 + 模糊页面杂讯（如搜索"无结果"、候选列表），
  * 让诗句与白羽成为唯一焦点。位于搜索浮层之上、羽毛与诗句之下；
  * pointer-events 穿透，不挡任何交互。 */
@@ -4560,13 +4201,18 @@ html body[data-slug="index"] .friend-link:focus-visible {
    B 方案：首页头图 hero + 干净内容（图像做主角）
    ================================================================ */
 
-/* 首页不再使用全屏模糊壁纸，改用顶部清晰头图 */
+/* 首页不再使用全屏模糊壁纸，改用顶部清晰头图；
+   保留 #bg-overlay 以便背景色在头图下方生效 */
 html body[data-slug="index"] #bg-image-light,
 html body[data-slug="index"] #bg-image-dark,
 html body[data-slug="index"] #bg-image-light-pc,
-html body[data-slug="index"] #bg-image-dark-pc,
-html body[data-slug="index"] #bg-overlay {
+html body[data-slug="index"] #bg-image-dark-pc {
   display: none !important;
+}
+
+/* 首页未选颜色时遮罩透明，选色后由内联背景色覆盖（头图下方即变色） */
+html body[data-slug="index"][data-bg-color="default"] #bg-overlay {
+  background: transparent;
 }
 
 /* 头图：清晰、电影感、顶部标题叠加 */
@@ -4722,19 +4368,54 @@ html[saved-theme="dark"] body[data-slug="index"] .glass-card .card-icon {
   color: #8ab0d9 !important;
 }
 
-/* 公告区：从浮起卡片降级为浅色底块 */
+/* 公告：收窄居中的紧凑卡片 */
 html body[data-slug="index"] .welcome-pill {
   width: 100% !important;
-  max-width: none !important;
-  background: rgba(17, 24, 39, 0.03) !important;
-  border: 1px solid rgba(17, 24, 39, 0.06) !important;
-  box-shadow: none !important;
-  border-radius: 16px !important;
+  max-width: 600px !important;
+  margin: 0 auto 2.25rem !important;
+  padding: 1.1rem 1.5rem 1.2rem !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(17, 24, 39, 0.08) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 12px 30px -20px rgba(17, 24, 39, 0.3) !important;
+  text-align: left;
+}
+html body[data-slug="index"] .welcome-pill .notice-header {
+  margin: 0 0 0.55rem !important;
+}
+html body[data-slug="index"] .welcome-pill .notice-title {
+  font-size: 0.75rem !important;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--secondary) !important;
+  text-transform: none;
+}
+html body[data-slug="index"] .welcome-pill .notice-list {
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+  font-size: 0.9rem;
+  line-height: 1.72;
+  color: var(--darkgray);
+}
+html body[data-slug="index"] .welcome-pill .notice-list li {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html body[data-slug="index"] .welcome-pill .notice-list li + li {
+  margin-top: 0.16rem !important;
+}
+html body[data-slug="index"] .welcome-pill .notice-list .notice-lead {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--dark);
 }
 html[data-theme="dark"] body[data-slug="index"] .welcome-pill,
 html[saved-theme="dark"] body[data-slug="index"] .welcome-pill {
-  background: rgba(255, 255, 255, 0.04) !important;
-  border-color: rgba(255, 255, 255, 0.07) !important;
+  background: #1d1e22 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 12px 30px -20px rgba(0, 0, 0, 0.7) !important;
+  color: #d6d6d6;
 }
 
 /* 友链：去掉胶囊卡片，回归一行文字 */
@@ -4750,4 +4431,603 @@ h1,
 h2,
 h3 {
   letter-spacing: 0.02em;
+}
+
+/* ================================================================
+   A 方案：桌面端头图满宽（横跨整个视口），侧栏与内容下移到头图之下
+   ================================================================ */
+@media (min-width: 1200px) {
+  html body[data-slug="index"] {
+    --hero-h: clamp(300px, 40vh, 460px);
+  }
+
+  /* 解除 .home-wrapper 的定位，让 hero 相对视口（初始包含块）定位 */
+  html body[data-slug="index"] .home-wrapper {
+    position: static !important;
+    z-index: auto !important;
+  }
+
+  /* 头图：贴顶满宽，紧接固定顶栏下方 */
+  html body[data-slug="index"] .home-hero {
+    position: absolute !important;
+    top: 44px !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: var(--hero-h) !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    z-index: 0 !important;
+    background-position: center 38% !important;
+  }
+
+  /* 首页取消"固定左栏 + 内容让位"，恢复三栏网格，
+     这样侧栏会自然流到头图下方，而不是盖在头图上 */
+  html body[data-slug="index"] .page > #quartz-body {
+    margin-left: 0 !important;
+  }
+  /* 右栏在首页为空，原规则会退化成单列并把左栏挤出网格；
+     这里显式改成"左栏 + 正文"两栏，让左栏留在正文左侧 */
+  html body[data-slug="index"] #quartz-body {
+    grid-template-columns: 320px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-sidebar-left grid-center"
+      "grid-sidebar-left grid-footer" !important;
+    /* 把网格整体下移到头图底部，侧栏与正文从图下开始 */
+    padding-top: calc(44px + var(--hero-h)) !important;
+  }
+  html body[data-slug="index"] .page > #quartz-body:has(.right.sidebar:empty) {
+    grid-template-columns: 320px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-sidebar-left grid-center"
+      "grid-sidebar-left grid-footer" !important;
+  }
+  html body[data-slug="index"] #quartz-body:has(.explorer.collapsed) {
+    grid-template-columns: 320px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-sidebar-left grid-center"
+      "grid-sidebar-left grid-footer" !important;
+  }
+  html body[data-slug="index"] .left.sidebar {
+    position: sticky !important;
+    top: 44px !important;
+    left: auto !important;
+    bottom: auto !important;
+    width: auto !important;
+    height: 100vh !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border-right: none !important;
+    box-shadow: none !important;
+    padding-top: 0.75rem !important;
+  }
+
+  /* 头图下方留一点呼吸，正文不再紧贴 */
+  html body[data-slug="index"] .home-main {
+    padding-top: 0.5rem;
+  }
+}
+
+/* ==================================================================
+   C 方案：顶部横向导航 + 去掉左侧栏 + 首页分区卡片/文章列表
+   ================================================================== */
+
+/* 顶部导航：默认隐藏，移动端继续用汉堡抽屉 */
+.top-nav {
+  display: none;
+}
+
+@media (min-width: 801px) {
+  .top-bar-inner {
+    position: relative;
+  }
+  .top-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    position: absolute;
+    left: 50%;
+    top: 0;
+    height: 44px;
+    transform: translateX(-50%);
+    margin: 0;
+    min-width: 0;
+  }
+  .top-nav a {
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 0.95rem;
+    font-size: 0.98rem;
+    letter-spacing: 0.02em;
+    color: var(--darkgray);
+    text-decoration: none;
+    white-space: nowrap;
+    position: relative;
+    transition: color 0.18s ease;
+  }
+  .top-nav a:hover {
+    color: var(--secondary);
+  }
+  .top-nav a[aria-current="page"] {
+    color: var(--dark);
+    font-weight: 600;
+  }
+  .top-nav a[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 0.7rem;
+    right: 0.7rem;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--secondary);
+  }
+  html[data-theme="dark"] .top-nav a,
+  html[saved-theme="dark"] .top-nav a {
+    color: #b8b8b8;
+  }
+  html[data-theme="dark"] .top-nav a[aria-current="page"],
+  html[saved-theme="dark"] .top-nav a[aria-current="page"] {
+    color: #ebebec;
+  }
+
+  /* 不再需要左侧栏，隐藏它的开关按钮 */
+  #top-bar #nav-toggle-btn {
+    display: none !important;
+  }
+  /* 左侧栏用 left 位移移出屏幕（不能用 display:none，否则内含的固定定位搜索浮层会一起消失） */
+  html body .left.sidebar,
+  html body[data-slug="index"] .left.sidebar {
+    display: block !important;
+    position: fixed !important;
+    left: -100vw !important;
+    right: auto !important;
+    top: 44px !important;
+    bottom: auto !important;
+    width: 320px !important;
+    height: calc(100vh - 44px) !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    z-index: 500 !important;
+    transition: none !important;
+  }
+  .page > #quartz-body {
+    margin-left: 0 !important;
+  }
+
+  /* 通用：正文单栏 + 右侧目录 */
+  #quartz-body {
+    grid-template-columns: minmax(0, 1fr) 320px !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-center grid-sidebar-right"
+      "grid-footer grid-sidebar-right" !important;
+  }
+
+  /* 首页右侧为空 -> 单列满宽 */
+  html body[data-slug="index"] #quartz-body,
+  html body[data-slug="index"] .page > #quartz-body:has(.right.sidebar:empty),
+  html body[data-slug="index"] #quartz-body:has(.explorer.collapsed) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-center"
+      "grid-footer" !important;
+  }
+}
+
+/* 首页头图瘦身（桌面满宽模式） */
+@media (min-width: 1200px) {
+  html body[data-slug="index"] {
+    --hero-h: clamp(220px, 27vh, 320px);
+  }
+  html body[data-slug="index"] .home-hero {
+    height: var(--hero-h) !important;
+    background-position: center 42% !important;
+  }
+  /* 去掉 margin-top:44px 的叠加，内容紧贴头图底部 */
+  html body[data-slug="index"] .page > #quartz-body {
+    margin-top: 0 !important;
+    padding-top: calc(44px + var(--hero-h)) !important;
+  }
+}
+
+/* 首页：分区卡片 + 文章列表 的留白 */
+html body[data-slug="index"] .home-main {
+  padding-top: 0.4rem;
+}
+html body[data-slug="index"] .section-eyebrow {
+  margin: 0.4rem 0 0.9rem;
+}
+
+/* 文章列表 */
+.latest-posts {
+  max-width: 960px;
+  margin: 0 auto 2.4rem;
+}
+.latest-posts .post-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.72rem 0.15rem;
+  border-bottom: 1px solid rgba(17, 24, 39, 0.08);
+  text-decoration: none;
+  color: var(--dark);
+  transition: color 0.16s ease;
+}
+.latest-posts .post-item:hover {
+  color: var(--secondary);
+}
+.latest-posts .post-title {
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.latest-posts .post-meta {
+  font-size: 0.76rem;
+  color: var(--darkgray);
+  opacity: 0.7;
+  white-space: nowrap;
+}
+.latest-posts .latest-empty {
+  color: var(--darkgray);
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+html[data-theme="dark"] .latest-posts .post-item,
+html[saved-theme="dark"] .latest-posts .post-item {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  color: #e6e6e8;
+}
+html[data-theme="dark"] .latest-posts .post-item:hover,
+html[saved-theme="dark"] .latest-posts .post-item:hover {
+  color: var(--secondary);
+}
+
+/* 文章卡片（首页：随笔+杂谈；随笔/杂谈分区页） */
+.latest-posts,
+.section-posts {
+  max-width: 1000px;
+  margin: 0 auto 2.4rem;
+}
+.section-posts {
+  margin-top: 0.9rem;
+}
+/* 上一篇/下一篇只在计算机专栏保留，其余页面全部隐藏 */
+.page-pagination {
+  display: none !important;
+}
+html body.cs-page .page-pagination {
+  display: flex !important;
+}
+.post-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+/* 最后一行只剩一张卡时占满整行（奇数张） */
+.post-cards > .post-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 700px) {
+  .post-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.post-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.25rem 1.5rem 1.35rem;
+  border: 1px solid rgba(17, 24, 39, 0.1);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--dark);
+  text-decoration: none;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
+}
+.post-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(17, 24, 39, 0.22);
+  box-shadow: 0 12px 26px -20px rgba(17, 24, 39, 0.55);
+}
+.post-card-meta {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--darkgray);
+  opacity: 0.7;
+}
+.post-card-title {
+  font-family:
+    "HB-NotoSerifSC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: var(--secondary);
+  transition: color 0.16s ease;
+}
+.post-card:hover .post-card-title {
+  color: var(--dark);
+}
+.post-card-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--darkgray);
+  opacity: 0.92;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.post-card .latest-empty {
+  color: var(--darkgray);
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+html[data-theme="dark"] .post-card,
+html[saved-theme="dark"] .post-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: #1d1e22;
+  color: #e6e6e8;
+}
+html[data-theme="dark"] .post-card:hover,
+html[saved-theme="dark"] .post-card:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+}
+html[data-theme="dark"] .post-card-title,
+html[saved-theme="dark"] .post-card-title {
+  color: #9cc0e6;
+}
+html[data-theme="dark"] .post-card:hover .post-card-title,
+html[saved-theme="dark"] .post-card:hover .post-card-title {
+  color: #f0f0f2;
+}
+html[data-theme="dark"] .post-card-desc,
+html[saved-theme="dark"] .post-card-desc {
+  color: #b8b8b8;
+}
+
+/* 桌面端内容两侧留白 */
+@media (min-width: 801px) {
+  #quartz-body {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+
+  /* 非首页页面没有右侧目录时：单栏居中，左右留白对称 */
+  body[data-slug]:not([data-slug="index"])
+    #quartz-body:has(.right.sidebar:empty) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-center"
+      "grid-footer" !important;
+  }
+  /* 普通阅读页：内容列收窄并居中 */
+  body[data-slug]:not([data-slug="index"]):not([data-slug$="/index"])
+    #quartz-body:has(.right.sidebar:empty)
+    .center {
+    width: 100% !important;
+    max-width: 860px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  /* 栏目列表页（杂谈 / 随笔等）：与阅读页同宽，整体居中 */
+  body[data-slug$="/index"]
+    #quartz-body:has(.right.sidebar:empty)
+    .center {
+    width: 100% !important;
+    max-width: 860px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
+/* 右侧目录为空时直接隐藏，避免它占出隐式网格列 */
+@media (min-width: 801px) {
+  #quartz-body:has(.right.sidebar:empty) .right.sidebar {
+    display: none !important;
+  }
+}
+
+/* 正文 min-width:100% 会顶掉 max-width，桌面端解除 */
+@media (min-width: 801px) {
+  body:not([data-slug="index"]) .center {
+    min-width: 0 !important;
+  }
+}
+
+/* ==================================================================
+   计算机专栏页：左栏显示“本专栏章节目录”（随笔/杂谈不显示）
+   ================================================================== */
+@media (min-width: 801px) {
+  /* 仅在 CS 页把左栏拉回可见，作为章节目录 */
+  html body.cs-page .left.sidebar {
+    display: block !important;
+    position: fixed !important;
+    left: 0 !important;
+    right: auto !important;
+    top: 44px !important;
+    bottom: 0 !important;
+    width: 250px !important;
+    height: calc(100vh - 44px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    background: var(--light) !important;
+    border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border-bottom: none !important;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.04) !important;
+    padding: 1.2rem 1rem 2.4rem !important;
+    z-index: 500 !important;
+    transition: none !important;
+  }
+  /* 左栏里原有整站导航树收起，只留我们注入的章节目录 */
+  html body.cs-page .left.sidebar .explorer {
+    display: none !important;
+  }
+  html body.cs-page .page > #quartz-body {
+    margin-left: 250px !important;
+  }
+  /* CS 页：正文 + 右侧文章内目录 */
+  html body.cs-page #quartz-body {
+    grid-template-columns: minmax(0, 1fr) 320px !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-center grid-sidebar-right"
+      "grid-footer grid-sidebar-right" !important;
+  }
+  /* CS 页即使没有文章内目录，也固定保留右侧 320px 栏位，保证全专栏一致 */
+  html body.cs-page[data-slug]:not([data-slug="index"])
+    #quartz-body:has(.right.sidebar:empty) {
+    grid-template-columns: minmax(0, 1fr) 320px !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-center grid-sidebar-right"
+      "grid-footer grid-sidebar-right" !important;
+  }
+}
+
+.cs-nav {
+  font-size: 0.9rem;
+}
+.cs-nav a.cs-nav-head {
+  display: block;
+  margin: 0 0 0.95rem;
+  padding: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--dark);
+  text-decoration: none;
+}
+.cs-nav a.cs-nav-head:hover {
+  background: transparent;
+  color: var(--secondary);
+}
+.cs-nav-group {
+  margin-bottom: 1.15rem;
+}
+.cs-nav a.cs-nav-group-title {
+  display: block;
+  margin: 0 0 0.35rem 0.5rem;
+  padding: 0;
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  color: var(--secondary);
+  opacity: 0.9;
+  text-decoration: none;
+}
+.cs-nav a.cs-nav-group-title:hover {
+  background: transparent;
+  opacity: 1;
+  text-decoration: underline;
+}
+.cs-nav a.cs-nav-group-title.active {
+  opacity: 1;
+  font-weight: 600;
+  background: transparent;
+}
+.cs-nav a {
+  display: block;
+  padding: 0.34rem 0.5rem;
+  border-radius: 6px;
+  line-height: 1.45;
+  color: var(--darkgray);
+  text-decoration: none;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+.cs-nav a:hover {
+  background: rgba(17, 24, 39, 0.05);
+  color: var(--secondary);
+}
+.cs-nav a.active {
+  background: rgba(17, 24, 39, 0.06);
+  color: var(--secondary);
+  font-weight: 600;
+}
+html[data-theme="dark"] .cs-nav-head,
+html[saved-theme="dark"] .cs-nav-head {
+  color: #e6e6e8;
+}
+html[data-theme="dark"] .cs-nav a,
+html[saved-theme="dark"] .cs-nav a {
+  color: #b8b8b8;
+}
+html[data-theme="dark"] .cs-nav a:hover,
+html[saved-theme="dark"] .cs-nav a:hover,
+html[data-theme="dark"] .cs-nav a.active,
+html[saved-theme="dark"] .cs-nav a.active {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* CS 页左栏里只保留章节目录，隐藏标题/搜索按钮/暗色按钮等 */
+@media (min-width: 801px) {
+  html body.cs-page .left.sidebar .page-title,
+  html body.cs-page .left.sidebar .search-button,
+  html body.cs-page .left.sidebar .darkmode,
+  html body.cs-page .left.sidebar .mobile-only,
+  html body.cs-page .left.sidebar .home-link,
+  html body.cs-page .left.sidebar .sidebar-close-btn,
+  html body.cs-page .left.sidebar .spacer {
+    display: none !important;
+  }
+}
+
+/* 移动端抽屉里不重复注入章节目录（沿用整站导航树） */
+@media (max-width: 800px) {
+  html body.cs-page .left.sidebar .cs-nav {
+    display: none !important;
+  }
+}
+
+/* ==================================================================
+   Banner 衬线：子集化 Noto Serif SC（与正文黑体形成反差）
+   ================================================================== */
+@font-face {
+  font-family: "HB-NotoSerifSC";
+  src: url("/static/fonts/NotoSerifSC-subset.woff2?v=1") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+html body[data-slug="index"] .home-hero h1.site-title {
+  font-family:
+    "HB-NotoSerifSC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif !important;
+  font-weight: 300 !important;
+  font-size: clamp(2.1rem, 5.4vw, 3.4rem) !important;
+  letter-spacing: 0.24em !important;
+  text-indent: 0.24em;
+}
+html body[data-slug="index"] .home-hero .random-quote {
+  font-family:
+    "HB-NotoSerifSC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif !important;
+  font-weight: 300 !important;
+  font-size: clamp(0.92rem, 1.5vw, 1.08rem) !important;
+  letter-spacing: 0.14em !important;
+  text-indent: 0.14em;
+  opacity: 0.96;
+}
+
+
+/* 隐藏 frontmatter 生成的属性框（description 等），文章顶部不再出现元数据表格 */
+.note-properties {
+  display: none !important;
 }

@@ -6,10 +6,10 @@
   var FONT_FAMILY_KEY = "fontFamily"
   var FONT_CACHE_NAME = "homewardbird-fonts-v1"
   var BG_KEY = "bgColor"
+  var BG_KEY_HOME = "bgColorHome"
+  var BG_KEY_CONTENT = "bgColorContent"
   var FONT_COLOR_KEY = "fontColor"
   var LOCK_KEY = "bgLocked"
-  var SEASON_KEY = "seasonParticles"
-  var SEASON_SUB_KEY = "seasonParticlesSub"
   var RECENT_QUOTES_KEY = "homewardbird-recent-quotes"
   var RECENT_QUOTES_LIMIT = 5
 
@@ -853,15 +853,8 @@
     var tbT = document.querySelector("#top-bar .top-bar-title")
     if (tbT) tbT.textContent = document.title || "羽栖"
     restoreLock()
-    restoreSeasonParticles()
-    var cur = getSlug()
-    if (localStorage.getItem(LOCK_KEY) !== "true") {
-      // 首页恢复图片背景；子页面自动切纯色（无条件，任何导航来源均生效）
-      if (cur === "index") setBg("default")
-      else setBg(isDark() ? "dark" : "cream")
-    }
-    // SPA reconstructs <body>, 重写当前背景的内联样式
-    setBg(localStorage.getItem(BG_KEY) || "default")
+    // 首页恢复图片背景；子页面自动纯色；用户手动选过的颜色则全站沿用
+    applyAutoBg(getSlug())
     loadDailyQuote()
   })
 
@@ -1051,20 +1044,30 @@
   function currentBgOpts() {
     return isDark()
       ? [
-          { id: "default", label: "图片" },
           { id: "dark", label: "深灰" },
           { id: "black", label: "纯黑" },
         ]
       : [
-          { id: "default", label: "图片" },
           { id: "white", label: "纯白" },
           { id: "cream", label: "米白" },
           { id: "gray", label: "浅灰" },
           { id: "blue", label: "雾蓝" },
         ]
   }
-  function setBg(id) {
-    localStorage.setItem(BG_KEY, id)
+  function isHomeSlug(slug) {
+    return !slug || slug === "index" || slug === "index.html"
+  }
+  function bgKeyFor(scope) {
+    return scope === "home" ? BG_KEY_HOME : BG_KEY_CONTENT
+  }
+  function currentBgScope() {
+    return isHomeSlug(getSlug()) ? "home" : "content"
+  }
+  function bgDefault(scope) {
+    if (isDark()) return "dark"
+    return scope === "home" ? "white" : "cream"
+  }
+  function applyBgVisual(id) {
     document.body.dataset.bgColor = id
     var ov = document.getElementById("bg-overlay")
     if (!ov) return
@@ -1102,13 +1105,56 @@
       ov.style.backdropFilter = ""
       ov.style.webkitBackdropFilter = ""
     }
+  }
+  function syncBgActive() {
+    var opts = currentBgOpts()
     document.querySelectorAll(".hb-bg-btn").forEach(function (b) {
-      b.classList.toggle("active", b.dataset.bg === id)
+      var scope = b.dataset.bgScope || "content"
+      var saved = localStorage.getItem(bgKeyFor(scope))
+      var valid = opts.some(function (o) {
+        return o.id === saved
+      })
+      var active = valid ? saved : bgDefault(scope)
+      b.classList.toggle("active", b.dataset.bg === active)
     })
   }
+  function bindBgButton(b) {
+    if (b.dataset.bgBound === "1") return
+    b.dataset.bgBound = "1"
+    b.addEventListener("click", function () {
+      var scope = this.dataset.bgScope || "content"
+      localStorage.setItem(bgKeyFor(scope), this.dataset.bg)
+      if (scope === currentBgScope()) applyBgVisual(this.dataset.bg)
+      syncBgActive()
+    })
+  }
+  function setBg(id, persist, scope) {
+    scope = scope || currentBgScope()
+    if (persist !== false) localStorage.setItem(bgKeyFor(scope), id)
+    if (scope === currentBgScope()) applyBgVisual(id)
+    syncBgActive()
+  }
   function restoreBg() {
-    var s = localStorage.getItem(BG_KEY)
-    if (s) setBg(s)
+    var scope = currentBgScope()
+    var saved = localStorage.getItem(bgKeyFor(scope))
+    var ids = currentBgOpts().map(function (o) {
+      return o.id
+    })
+    if (saved && ids.indexOf(saved) !== -1) setBg(saved, false, scope)
+    else setBg(bgDefault(scope), false, scope)
+  }
+
+  // 主页与阅读页各自记住背景色：
+  // 有保存值就沿用；否则 主页=纯白、阅读页=米白（夜间统一深灰）。
+  function applyAutoBg(slug) {
+    var scope = isHomeSlug(slug) ? "home" : "content"
+    var saved = localStorage.getItem(bgKeyFor(scope))
+    var ids = currentBgOpts().map(function (o) {
+      return o.id
+    })
+    if (!saved || ids.indexOf(saved) === -1) saved = bgDefault(scope)
+    applyBgVisual(saved)
+    syncBgActive()
   }
 
   // ====================================================================
@@ -1250,165 +1296,6 @@
     if (md < 807) return "summer" // 立夏 ~ 立秋
     return "autumn" // 立秋 ~ 立冬
   }
-  function seasonParticlesKey() {
-    // 首页与子页面偏好分开存，避免在首页开过一次后子页面也飘
-    return getSlug() === "index" ? SEASON_KEY : SEASON_SUB_KEY
-  }
-  function seasonParticlesOn() {
-    var saved = localStorage.getItem(seasonParticlesKey())
-    if (saved === "1") return true
-    if (saved === "0") return false
-    // 未做过选择：仅首页默认开启，进入子页面默认关闭
-    return getSlug() === "index"
-  }
-  function seasonReducedMotion() {
-    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  }
-  // 景深分层：远（小、淡、慢）/ 中 / 近（少量、稍大、稍快）
-  var DEPTH_LAYERS = {
-    far: { size: 0.62, op: 0.5, dur: 1.32, sway: 0.6, wind: 0.7 },
-    mid: { size: 1, op: 0.82, dur: 1, sway: 1, wind: 1 },
-    near: { size: 1.3, op: 1, dur: 0.85, sway: 1.15, wind: 1.35 },
-  }
-  function pickDepth() {
-    var r = Math.random()
-    return r < 0.5 ? "far" : r < 0.85 ? "mid" : "near"
-  }
-  function buildSeasonParticles() {
-    var season = seasonNow()
-    var mobile = window.innerWidth < 720
-    var windDir = Math.random() < 0.5 ? -1 : 1 // 全局风向：整页粒子同向缓漂
-    var rnd = function (min, max) {
-      return min + Math.random() * (max - min)
-    }
-    // 每季配方：粒子类名 / 数量 / 尺寸 / 坠落（流萤为上升）时长 /
-    // 风漂里程 / 摆幅 / 横移周期 / 翻转幅度 / 翻转周期 / 透明度 / 纵向起伏
-    var cfg =
-      season === "spring"
-        ? {
-            kinds: ["sp-petal", "sp-petal", "sp-petal", "sp-petal-light"],
-            n: mobile ? 5 : 7,
-            size: [7, 13],
-            dur: [13, 23],
-            wind: [2, 6],
-            sway: [2.5, 6.5],
-            swayDur: [3.5, 6.5],
-            roll: [40, 110],
-            rollDur: [4, 9],
-            op: [0.3, 0.5],
-            bob: [1.5, 4],
-            motion: "petal",
-          }
-        : season === "summer"
-          ? {
-              kinds: ["sp-firefly", "sp-firefly", "sp-firefly-dim"],
-              n: mobile ? 5 : 8,
-              size: [4, 9],
-              dur: [45, 90],
-              wind: [0.5, 2.5],
-              sway: [1.5, 3.5],
-              swayDur: [3, 6],
-              roll: [0, 0],
-              rollDur: [1.6, 3.2],
-              op: [0.5, 0.95],
-              bob: [0.8, 2.4],
-              motion: "firefly",
-            }
-          : season === "autumn"
-            ? {
-                kinds: ["sp-leaf", "sp-leaf", "sp-leaf-red"],
-                n: mobile ? 4 : 7,
-                size: [9, 15],
-                dur: [11, 20],
-                wind: [1.5, 5],
-                sway: [2.5, 6],
-                swayDur: [3, 5.5],
-                roll: [60, 150],
-                rollDur: [2.5, 5.5],
-                op: [0.32, 0.52],
-                bob: [2.5, 6],
-                motion: "leaf",
-              }
-            : {
-                kinds: ["sp-snow", "sp-snow", "sp-snow-soft"],
-                n: mobile ? 6 : 9,
-                size: [3.5, 9],
-                dur: [17, 32],
-                wind: [0.3, 1.5],
-                sway: [0.3, 1.2],
-                swayDur: [7, 14],
-                roll: [0, 0],
-                rollDur: [0, 0],
-                op: [0.28, 0.55],
-                bob: [0, 0],
-                motion: "snow",
-              }
-    var html = ""
-    for (var i = 0; i < cfg.n; i++) {
-      var k = DEPTH_LAYERS[pickDepth()]
-      var dur = rnd(cfg.dur[0], cfg.dur[1]) * k.dur
-      var op = Math.min(0.95, rnd(cfg.op[0], cfg.op[1]) * k.op)
-      var vars = [
-        "--x:" + rnd(2, 98).toFixed(1) + "vw",
-        "--dur:" + dur.toFixed(1) + "s",
-        "--delay:-" + rnd(0, dur).toFixed(1) + "s",
-        "--wind:" + (windDir * rnd(cfg.wind[0], cfg.wind[1]) * k.wind).toFixed(2) + "vw",
-        "--sway:" + (rnd(cfg.sway[0], cfg.sway[1]) * k.sway).toFixed(1) + "vw",
-        "--bob:" + rnd(cfg.bob[0], cfg.bob[1]).toFixed(1) + "vh",
-        "--swaydur:" + rnd(cfg.swayDur[0], cfg.swayDur[1]).toFixed(1) + "s",
-        "--roll:" + rnd(cfg.roll[0], cfg.roll[1]).toFixed(0) + "deg",
-        "--rolldur:" + rnd(cfg.rollDur[0], cfg.rollDur[1]).toFixed(1) + "s",
-        "--delay2:-" + rnd(0, 9).toFixed(1) + "s",
-        "--size:" + (rnd(cfg.size[0], cfg.size[1]) * k.size).toFixed(1) + "px",
-        "--op:" + op.toFixed(2),
-      ].join(";")
-      html +=
-        '<span class="sp sp-m-' +
-        cfg.motion +
-        '" style="' +
-        vars +
-        '"><span class="sp-in ' +
-        cfg.kinds[i % cfg.kinds.length] +
-        '"></span></span>'
-    }
-    var layer = document.createElement("div")
-    layer.id = "season-particles"
-    layer.setAttribute("aria-hidden", "true")
-    layer.setAttribute("data-season", season)
-    layer.innerHTML = html
-    return layer
-  }
-  function ensureSeasonParticles() {
-    var old = document.getElementById("season-particles")
-    if (old && old.parentNode) old.parentNode.removeChild(old)
-    if (!seasonParticlesOn() || seasonReducedMotion()) return
-    document.body.appendChild(buildSeasonParticles())
-  }
-  function syncSeasonSwitch() {
-    var on = seasonParticlesOn() ? "true" : "false"
-    document.querySelectorAll("[data-season-toggle]").forEach(function (b) {
-      b.setAttribute("aria-checked", on)
-    })
-  }
-  function setSeasonParticles(on) {
-    localStorage.setItem(seasonParticlesKey(), on ? "1" : "0")
-    syncSeasonSwitch()
-    ensureSeasonParticles()
-  }
-  function restoreSeasonParticles() {
-    syncSeasonSwitch()
-    ensureSeasonParticles()
-  }
-  // 系统「减少动效」偏好变化时同步粒子层（运行时切换也生效）
-  if (window.matchMedia) {
-    var _spMq = window.matchMedia("(prefers-reduced-motion: reduce)")
-    var _spMqChange = function () {
-      ensureSeasonParticles()
-    }
-    if (_spMq.addEventListener) _spMq.addEventListener("change", _spMqChange)
-    else if (_spMq.addListener) _spMq.addListener(_spMqChange)
-  }
-
   // ====================================================================
   //  Top bar + hamburger menu
   // ====================================================================
@@ -1458,19 +1345,31 @@
       })
       .join("")
 
-    // Background (theme-aware)
-    var bHtml = currentBgOpts()
-      .map(function (o) {
-        return '<button class="hb-bg-btn" data-bg="' + o.id + '">' + o.label + "</button>"
-      })
-      .join("")
-
     // Font colour
     var fcHtml = getFontColorOpts()
       .map(function (o) {
         return '<button class="hb-fc-btn" data-fc="' + o.id + '">' + o.label + "</button>"
       })
       .join("")
+
+    // Background colour (主页 / 阅读页 分开)
+    function bgButtons(scope) {
+      return currentBgOpts()
+        .map(function (o) {
+          return (
+            '<button class="hb-bg-btn" data-bg="' +
+            o.id +
+            '" data-bg-scope="' +
+            scope +
+            '">' +
+            o.label +
+            "</button>"
+          )
+        })
+        .join("")
+    }
+    var bgHtmlHome = bgButtons("home")
+    var bgHtmlContent = bgButtons("content")
 
     return [
       '<div class="hb-header">',
@@ -1489,19 +1388,19 @@
       '<div class="hb-sub">字体大小</div><div class="hb-row">',
       fHtml,
       "</div>",
-      '<div class="hb-sub">背景颜色</div><div class="hb-row hb-bg-row">',
-      bHtml,
-      "</div>",
       '<div class="hb-sub">文字颜色</div><div class="hb-row hb-fc-row">',
       fcHtml,
+      "</div>",
+      '<div class="hb-sub">主页背景</div><div class="hb-row hb-bg-row" data-bg-scope="home">',
+      bgHtmlHome,
+      "</div>",
+      '<div class="hb-sub">阅读页背景</div><div class="hb-row hb-bg-row" data-bg-scope="content">',
+      bgHtmlContent,
       "</div>",
       '<div class="hb-inline-row">',
       '<button class="hb-lock-btn" title="锁定背景不变">🔒 锁定</button>',
       "</div>",
-      '<div class="hb-inline-row hb-season-row">',
-      '<span class="hb-row-label">季节粒子效果</span>',
-      '<button class="hb-switch" type="button" role="switch" aria-checked="true" aria-label="季节粒子效果" data-season-toggle><span class="hb-switch-knob"></span></button>',
-      "</div></div>",
+      "</div>",
       '<div class="hb-section hb-font-manager"><button class="hb-title hb-font-manager-toggle" type="button" aria-expanded="false">字体管理<span aria-hidden="true">⌄</span></button>',
       '<div class="hb-font-manager-list" hidden>',
       fontOptions
@@ -1562,25 +1461,14 @@
         setFontSize(this.dataset.sz)
       })
     })
-    document.querySelectorAll(".hb-bg-btn").forEach(function (b) {
-      b.addEventListener("click", function () {
-        setBg(this.dataset.bg)
-      })
-    })
     document.querySelectorAll(".hb-fc-btn").forEach(function (b) {
       b.addEventListener("click", function () {
         setFontColor(this.dataset.fc)
       })
     })
+    document.querySelectorAll(".hb-bg-btn").forEach(bindBgButton)
     document.querySelectorAll(".hb-lock-btn").forEach(function (b) {
       b.addEventListener("click", toggleLock)
-    })
-    document.querySelectorAll("[data-season-toggle]").forEach(function (b) {
-      if (_handlerSet.has(b)) return
-      _handlerSet.add(b)
-      b.addEventListener("click", function () {
-        setSeasonParticles(b.getAttribute("aria-checked") !== "true")
-      })
     })
     var fontToggle = document.querySelector(".hb-font-manager-toggle")
     var fontList = document.querySelector(".hb-font-manager-list")
@@ -1886,49 +1774,12 @@
     if (open) {
       saveFocus()
       focusPanel(m)
-      refreshBgButtons()
       refreshFcButtons()
+      refreshBgButtons()
     } else {
       restoreFocus()
     }
     updateScrollLock()
-  }
-  var _bgButtonsKey = null
-  function refreshBgButtons() {
-    var row = document.querySelector(".hb-bg-row")
-    if (!row) return
-    var opts = currentBgOpts()
-    // 选项未变化时跳过 DOM 重建（避免每次开面板都重建 + 重绑）
-    var key = opts
-      .map(function (o) {
-        return o.id
-      })
-      .join(",")
-    if (_bgButtonsKey === key) {
-      var saved = localStorage.getItem(BG_KEY)
-      row.querySelectorAll(".hb-bg-btn").forEach(function (b) {
-        b.classList.toggle("active", b.dataset.bg === saved)
-      })
-      return
-    }
-    _bgButtonsKey = key
-    row.innerHTML = opts
-      .map(function (o) {
-        return '<button class="hb-bg-btn" data-bg="' + o.id + '">' + o.label + "</button>"
-      })
-      .join("")
-    // Re-attach handlers
-    row.querySelectorAll(".hb-bg-btn").forEach(function (b) {
-      b.addEventListener("click", function () {
-        setBg(this.dataset.bg)
-      })
-    })
-    // Restore active state
-    var saved = localStorage.getItem(BG_KEY)
-    if (saved)
-      row.querySelectorAll(".hb-bg-btn").forEach(function (b) {
-        b.classList.toggle("active", b.dataset.bg === saved)
-      })
   }
 
   // 文字颜色选项随主题增减（白天无「浅色」、夜间无「深色」）
@@ -1965,6 +1816,39 @@
       row.querySelectorAll(".hb-fc-btn").forEach(function (b) {
         b.classList.toggle("active", b.dataset.fc === fc)
       })
+  }
+  // 背景颜色选项随主题增减（白天浅色、夜间深色），主页/阅读页各自高亮
+  var _bgButtonsKey = null
+  function refreshBgButtons() {
+    var rows = document.querySelectorAll(".hb-bg-row")
+    if (!rows.length) return
+    var opts = currentBgOpts()
+    var key = opts
+      .map(function (o) {
+        return o.id
+      })
+      .join(",")
+    if (_bgButtonsKey !== key) {
+      _bgButtonsKey = key
+      rows.forEach(function (row) {
+        var scope = row.dataset.bgScope || "content"
+        row.innerHTML = opts
+          .map(function (o) {
+            return (
+              '<button class="hb-bg-btn" data-bg="' +
+              o.id +
+              '" data-bg-scope="' +
+              scope +
+              '">' +
+              o.label +
+              "</button>"
+            )
+          })
+          .join("")
+      })
+    }
+    document.querySelectorAll(".hb-bg-btn").forEach(bindBgButton)
+    syncBgActive()
   }
   function closeHamburger() {
     var m = document.getElementById("hamburger-menu")
@@ -3501,7 +3385,6 @@
     restoreBg()
     restoreFontColor()
     restoreLock()
-    restoreSeasonParticles()
     initFontManager()
 
     /* 首页自动锁定滚动已停用，保持浏览器默认滚动行为。 */
@@ -3515,10 +3398,7 @@
       }
     rq(preloadOtherThemeBg, { timeout: 2500 })
 
-    var slug = getSlug()
-    if (localStorage.getItem(LOCK_KEY) !== "true" && slug !== "index") {
-      setBg(isDark() ? "dark" : "cream")
-    }
+    applyAutoBg(getSlug())
 
     // Restore music volume & loop
     var savedVol = localStorage.getItem("musicVolume")
@@ -3682,25 +3562,9 @@
   //  Watch theme changes → refresh bg buttons
   // ====================================================================
   var themeObserver = new MutationObserver(function () {
-    refreshBgButtons()
     refreshFcButtons()
-    var bg = localStorage.getItem(BG_KEY)
-    if (bg && bg !== "default") {
-      var opts = currentBgOpts().filter(function (o) {
-        return o.id !== "default"
-      })
-      if (opts.length) setBg(opts[0].id)
-    } else {
-      var dark = isDark()
-      var li = document.getElementById("bg-image-light"),
-        di = document.getElementById("bg-image-dark")
-      var liP = document.getElementById("bg-image-light-pc"),
-        diP = document.getElementById("bg-image-dark-pc")
-      if (li) li.style.opacity = dark ? "0" : "1"
-      if (di) di.style.opacity = dark ? "1" : "0"
-      if (liP) liP.style.opacity = dark ? "0" : "1"
-      if (diP) diP.style.opacity = dark ? "1" : "0"
-    }
+    refreshBgButtons()
+    applyAutoBg(getSlug())
     var fc = localStorage.getItem(FONT_COLOR_KEY)
     if (fc === "auto" || !fc) setFontColor("auto")
   })
@@ -3718,4 +3582,218 @@
     init()
     startObserver()
   }
+})()
+
+/* ==================================================================
+   顶部导航高亮 + 首页文章列表
+   ================================================================== */
+;(function () {
+  function boot() {
+    var bp = (document.body && document.body.getAttribute("data-basepath")) || ""
+
+    /* --- 顶部导航当前页高亮 --- */
+    var path = decodeURIComponent(location.pathname)
+    var navKey = ""
+    if (path === "/" || path === "/index.html") navKey = "home"
+    else if (path.indexOf("/留言") === 0) navKey = "guest"
+    else if (path.indexOf("/关于") === 0) navKey = "about"
+    if (navKey) {
+      var links = document.querySelectorAll(".top-nav a[data-nav]")
+      for (var i = 0; i < links.length; i++) {
+        if (links[i].getAttribute("data-nav") === navKey)
+          links[i].setAttribute("aria-current", "page")
+      }
+    }
+
+    /* --- 文章卡片列表（首页抓随笔+杂谈；分区页抓本区） --- */
+    function esc(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+      })
+    }
+    function sectionLabel(seg) {
+      if (seg === "计算机入门指南") return "计算机专栏"
+      if (seg === "随笔") return "随笔"
+      if (seg === "杂谈") return "杂谈"
+      return ""
+    }
+    function excerpt(s) {
+      var t = String(s == null ? "" : s)
+        .replace(/<[^>]*>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+      if (t.length > 110) t = t.slice(0, 110) + "…"
+      return t
+    }
+    function fmtDate(d) {
+      if (!d) return ""
+      var dt = new Date(d)
+      if (isNaN(dt.getTime())) return ""
+      var m = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+      return m[dt.getMonth()] + " " + ("0" + dt.getDate()).slice(-2) + ", " + dt.getFullYear()
+    }
+    function wordCount(s) {
+      return String(s == null ? "" : s).replace(/\s+/g, "").length
+    }
+    function renderInto(el, ci, sections) {
+      var posts = []
+      Object.keys(ci).forEach(function (k) {
+        var segs = k.split("/")
+        if (segs[segs.length - 1] === "index") return
+        var section = segs.length > 1 ? segs[0] : ""
+        if (sections && sections.indexOf(section) === -1) return
+        var item = ci[k] || {}
+        posts.push({
+          title: item.title || segs[segs.length - 1],
+          url: "/" + k,
+          section: section,
+          text: item.content || "",
+          date: item.date || "",
+          desc: item.description || "",
+        })
+      })
+      posts.sort(function (a, b) {
+        var ta = a.date ? new Date(a.date).getTime() : 0
+        var tb = b.date ? new Date(b.date).getTime() : 0
+        if (ta !== tb) return tb - ta
+        return a.url.localeCompare(b.url, undefined, { numeric: true })
+      })
+      if (!posts.length) {
+        el.innerHTML = '<p class="latest-empty">暂无文章</p>'
+        return
+      }
+      var html = '<div class="post-cards">'
+      posts.forEach(function (p) {
+        var desc = p.desc ? String(p.desc).replace(/\s+/g, " ").trim() : excerpt(p.text)
+        var meta = fmtDate(p.date)
+        var wc = wordCount(p.text)
+        if (wc) meta += (meta ? " · " : "") + wc + " 字"
+        html +=
+          '<a class="post-card" href="' +
+          esc(p.url) +
+          '">' +
+          '<span class="post-card-meta">' +
+          esc(meta) +
+          "</span>" +
+          '<span class="post-card-title">' +
+          esc(p.title) +
+          "</span>" +
+          (desc ? '<span class="post-card-desc">' + esc(desc) + "</span>" : "") +
+          "</a>"
+      })
+      html += "</div>"
+      el.innerHTML = html
+    }
+    // 计算机专栏页：在左栏注入“本章节目录”，只列该专栏章节
+    function buildCsNav() {
+      var slug = (document.body && document.body.getAttribute("data-slug")) || ""
+      document.body.classList.remove("cs-page")
+      var old = document.querySelector(".left.sidebar .cs-nav")
+      if (old && old.parentNode) old.parentNode.removeChild(old)
+      if (slug.indexOf("计算机入门指南") !== 0) return
+      var side = document.querySelector(".left.sidebar")
+      if (!side) return
+      document.body.classList.add("cs-page")
+      fetch(bp + "/static/contentIndex.json", { cache: "no-cache" })
+        .then(function (r) {
+          if (!r.ok) throw new Error()
+          return r.json()
+        })
+        .then(function (d) {
+          var ci = (d && d.content) || d || {}
+          var rootPrefix = "计算机入门指南/"
+          var rootTitle = "计算机入门指南"
+          var groups = {}
+          var groupOrder = []
+          Object.keys(ci).forEach(function (k) {
+            if (k.indexOf(rootPrefix) !== 0) return
+            var rest = k.slice(rootPrefix.length)
+            if (rest === "index") {
+              rootTitle = ci[k].title || rootTitle
+              return
+            }
+            var parts = rest.split("/")
+            if (parts.length !== 2) return
+            var sub = parts[0]
+            if (!groups[sub]) {
+              groups[sub] = { title: sub, posts: [] }
+              groupOrder.push(sub)
+            }
+            if (parts[1] === "index") {
+              groups[sub].title = ci[k].title || groups[sub].title
+            } else {
+              groups[sub].posts.push({ url: "/" + k, title: ci[k].title || parts[1] })
+            }
+          })
+          groupOrder.sort(function (a, b) {
+            return a.localeCompare(b, undefined, { numeric: true })
+          })
+          var here = decodeURIComponent(location.pathname).replace(/\/+$/, "")
+          var rootUrl = "/" + rootPrefix.slice(0, -1)
+          var html =
+            '<div class="cs-nav"><a class="cs-nav-head" href="' + esc(rootUrl) + '">' + esc(rootTitle) + "</a>"
+          groupOrder.forEach(function (sub) {
+            var g = groups[sub]
+            var gUrl = "/" + rootPrefix + sub
+            var gActive = here === gUrl ? ' class="cs-nav-group-title active"' : ' class="cs-nav-group-title"'
+            html +=
+              '<div class="cs-nav-group"><a' + gActive + ' href="' + esc(gUrl) + '">' + esc(g.title) + "</a>"
+            g.posts.sort(function (a, b) {
+              return a.url.localeCompare(b.url, undefined, { numeric: true })
+            })
+            g.posts.forEach(function (p) {
+              var active = here === p.url ? ' class="active"' : ""
+              html +=
+                "<a" + active + ' href="' + esc(p.url) + '">' + esc(p.title) + "</a>"
+            })
+            html += "</div>"
+          })
+          html += "</div>"
+          var prev = side.querySelectorAll(".cs-nav")
+          for (var q = 0; q < prev.length; q++) prev[q].parentNode.removeChild(prev[q])
+          side.insertAdjacentHTML("afterbegin", html)
+        })
+        .catch(function () {})
+    }
+
+    function loadCards() {
+      var boxes = []
+      var home = document.getElementById("latest-posts")
+      if (home) boxes.push({ el: home, sections: ["随笔", "杂谈"] })
+      var list = document.querySelectorAll(".section-posts[data-section]")
+      for (var i = 0; i < list.length; i++)
+        boxes.push({ el: list[i], sections: [list[i].getAttribute("data-section")] })
+      if (!boxes.length) return
+      fetch(bp + "/static/contentIndex.json", { cache: "no-cache" })
+        .then(function (r) {
+          if (!r.ok) throw new Error()
+          return r.json()
+        })
+        .then(function (d) {
+          var ci = (d && d.content) || d || {}
+          boxes.forEach(function (b) {
+            renderInto(b.el, ci, b.sections)
+          })
+        })
+        .catch(function () {
+          boxes.forEach(function (b) {
+            b.el.innerHTML = '<p class="latest-empty">文章列表加载失败</p>'
+          })
+        })
+    }
+    loadCards()
+    buildCsNav()
+  }
+
+  var _cardTimer = null
+  function schedule() {
+    clearTimeout(_cardTimer)
+    _cardTimer = setTimeout(boot, 0)
+  }
+  document.addEventListener("nav", schedule)
+  document.addEventListener("render", schedule)
+  window.addEventListener("pageshow", schedule)
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", schedule)
+  else schedule()
 })()

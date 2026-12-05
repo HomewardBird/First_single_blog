@@ -185,8 +185,6 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<Options>> = (opts) => {
     const fp = joinSegments("static", "contentIndex") as unknown as FullSlug;
     const simplifiedIndex = Object.fromEntries(
       Array.from(linkIndex).map(([slug, content]) => {
-        delete content.description;
-        delete content.date;
         return [slug, content];
       }),
     );
