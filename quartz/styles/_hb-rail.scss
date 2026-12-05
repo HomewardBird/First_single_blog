@@ -6,13 +6,13 @@
 /* 左栏回到 Grid 流（桌面三列布局，左右各 320px 对称） */
 @media (min-width: 801px) {
   .left.sidebar {
-    width: auto !important;
-    max-width: none !important;
-    z-index: auto !important;
-    border-right: none !important;
+    width: auto;
+    max-width: none;
+    z-index: auto;
+    border-right: none;
   }
   .left.sidebar.open {
-    position: static !important;
+    position: static;
   }
 }
 
@@ -20,24 +20,24 @@
 @media (min-width: 801px) and (max-width: 1199px) {
   .left.sidebar,
   .right.sidebar {
-    background: rgba(255, 255, 255, 0.78) !important;
-    border: 1px solid rgba(255, 255, 255, 0.5) !important;
-    border-radius: 16px !important;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08) !important;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: 16px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
     @include dark {
-      background: rgba(22, 22, 24, 0.5) !important;
-      border-color: rgba(255, 255, 255, 0.12) !important;
+      background: rgba(22, 22, 24, 0.5);
+      border-color: rgba(255, 255, 255, 0.12);
     }
   }
   .left.sidebar {
-    padding: 0.65rem 0.6rem !important;
+    padding: 0.65rem 0.6rem;
   }
   .right.sidebar {
-    padding: 0.9rem 0.8rem !important;
+    padding: 0.9rem 0.8rem;
   }
   /* 空右栏（无目录/回链）不显示，避免出现悬浮玻璃长条 */
   .right.sidebar:empty {
-    display: none !important;
+    display: none;
   }
 }
 
@@ -77,7 +77,7 @@ html[saved-theme="dark"] .home-link {
   background: rgba(128, 128, 128, 0.1);
 }
 .explorer .fold {
-  opacity: 1 !important;
+  opacity: 1;
   width: 16px;
   height: 16px;
   color: var(--secondary);
@@ -89,7 +89,7 @@ html[saved-theme="dark"] .home-link {
 /* 移动端目录面板：显示标题栏作为折叠 / 关闭入口 */
 @media (max-width: 800px) {
   .sidebar.left:has(.explorer:not(.collapsed)) .explorer .desktop-explorer {
-    display: flex !important;
+    display: flex;
     width: 100%;
     justify-content: space-between;
     padding: 0.5rem 0.7rem;
@@ -124,7 +124,7 @@ html[saved-theme="dark"] .home-link {
 /* 移动端插件默认 4rem 顶部内边距，覆盖为紧凑 */
 @media (max-width: 800px) {
   .explorer .explorer-content {
-    padding: 0.6rem 0 1rem 0 !important;
+    padding: 0.6rem 0 1rem 0;
   }
 }
 
@@ -142,17 +142,17 @@ html[saved-theme="dark"] .home-link {
 
 /* 顶栏标题：PC 与移动端均隐藏 */
 .top-bar-title {
-  display: none !important;
+  display: none;
 }
 
 /* ====== 右栏：仅首页为空时隐藏（文章页常显，保持正文宽度稳定） ====== */
 @media (min-width: 1200px) {
   [data-slug="index"] .right.sidebar:empty {
-    display: none !important;
+    display: none;
   }
   [data-slug="index"] .page > #quartz-body:has(.right.sidebar:empty) {
-    grid-template-columns: 1fr !important;
-    grid-template-areas: "grid-center" "grid-footer" !important;
+    grid-template-columns: 1fr;
+    grid-template-areas: "grid-center" "grid-footer";
   }
 }
 
@@ -160,50 +160,50 @@ html[saved-theme="dark"] .home-link {
 @media (min-width: 1200px) {
   /* PC 顶栏左侧按钮 = 折叠 / 展开侧栏（与移动端目录开关共用同一按钮） */
   #top-bar #nav-toggle-btn {
-    display: flex !important;
+    display: flex;
   }
 
   /* 主布局呼吸间距（Quartz 默认 gap 仅 5px） */
   #quartz-body {
-    gap: 1.5rem !important;
+    gap: 1.5rem;
   }
 
   /* 左栏 fixed 后内容区让位 320px，去掉左列（所有页面） */
   .page > #quartz-body {
-    margin-left: 320px !important;
+    margin-left: 320px;
   }
   #quartz-body,
   [data-slug="index"] #quartz-body {
-    grid-template-columns: 1fr 320px !important;
-    grid-template-areas: "grid-center grid-sidebar-right" "grid-footer grid-sidebar-right" !important;
+    grid-template-columns: 1fr 320px;
+    grid-template-areas: "grid-center grid-sidebar-right" "grid-footer grid-sidebar-right";
   }
 
   .left.sidebar {
-    position: fixed !important;
-    left: 0 !important;
-    top: 44px !important;
-    bottom: 0 !important;
-    width: 320px !important;
-    height: auto !important;
-    overflow-y: auto !important;
-    scrollbar-width: none !important;
-    background: var(--light) !important;
-    border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.06) !important;
-    padding: 0.65rem 0.6rem 0.8rem !important;
-    z-index: 500 !important;
+    position: fixed;
+    left: 0;
+    top: 44px;
+    bottom: 0;
+    width: 320px;
+    height: auto;
+    overflow-y: auto;
+    scrollbar-width: none;
+    background: var(--light);
+    border-right: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.06);
+    padding: 0.65rem 0.6rem 0.8rem;
+    z-index: 500;
     @include dark {
-      background: var(--light) !important;
-      border-right-color: rgba(255, 255, 255, 0.12) !important;
+      background: var(--light);
+      border-right-color: rgba(255, 255, 255, 0.12);
     }
   }
   .left.sidebar::-webkit-scrollbar,
   .explorer-content::-webkit-scrollbar {
-    display: none !important;
+    display: none;
   }
   .explorer-content {
     margin-top: 0.2rem;
-    scrollbar-width: none !important;
+    scrollbar-width: none;
   }
 
   /* 折叠：整栏滑出屏幕（left 位移），正文接管原 320px 留白。
@@ -214,15 +214,15 @@ html[saved-theme="dark"] .home-link {
     transition: left 0.25s ease;
   }
   .left.sidebar:has(.explorer.collapsed) {
-    left: -330px !important;
-    box-shadow: none !important;
-    border-right-color: transparent !important;
+    left: -330px;
+    box-shadow: none;
+    border-right-color: transparent;
   }
   #quartz-body {
     transition: margin-left 0.25s ease;
   }
   .page:has(.left.sidebar .explorer.collapsed) > #quartz-body {
-    margin-left: 0 !important;
+    margin-left: 0;
   }
 }
 
@@ -230,11 +230,11 @@ html[saved-theme="dark"] .home-link {
 .sidebar .darkmode,
 .sidebar .spacer,
 .sidebar .page-title {
-  display: none !important;
+  display: none;
 }
 @media (min-width: 1200px) {
   .sidebar .readermode {
-    display: none !important;
+    display: none;
   }
 }
 
