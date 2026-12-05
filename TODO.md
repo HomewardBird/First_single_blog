@@ -35,7 +35,7 @@
   把 5400+ 行拆成 `tokens / layout / components / themes / motion`，用 `@use`，并用 `@layer` 压低 `!important`。
   - [x] 安全网：Playwright 视觉回归基线（4 页 × 浅/深，`tests/visual`）
   - [x] 第 1 步：抽出 `@mixin dark` / `@mixin fc-override` 到 `_hb-mixins.scss`，整体包 `@layer quartz-custom`（视觉 8/8 通过）
-  - [ ] 第 2 步：按连续区块拆 partials（`tokens / layout / components / themes / motion`）
+  - [x] 第 2 步：按连续区块拆 partials（`tokens / layout / components / themes / motion`）
     - [x] `_hb-vars`（字体变量）、`_hb-mixins`（dark / fc-override）
     - [x] `_hb-base`（基础排版）、`_hb-bg`（加载/背景/遮罩）
     - [x] `_hb-home`（侧栏/首页布局）、`_hb-shell`（毛玻璃/暗黑/音乐/响应式）
@@ -49,8 +49,9 @@
     - [x] `_hb-details`（键盘焦点环/灯箱/spinner/GPU 降级/回到顶部/锚点/阅读进度/reduced-motion/移动端最终覆盖）
     - [x] `_hb-egg`（面包屑 hover/提示气泡/彩蛋入口/鸟诗等）、`_hb-sections`（上下篇/公式/公告/焦点/首页头图/卡片）
     - [x] `_hb-nav-content`（C 方案顶部导航/文章列表/CS 页/置顶卡/友链/翻页/封面卡）
+    - [x] `_hb-ui`（进度条/页面转场/手机端抽屉）、`_hb-polish`（PREMIUM POLISH 全部打磨）
     - [x] 视觉测试隐藏 giscus 消除偶发抖动
-    - [ ] 其余区块按“自顶向下”顺序继续拆，保持级联顺序（当前起点：UI 统一 & 体验优化）
+    - [x] 拆分完成：`custom.scss` 现仅为 `@use` 入口 + 空 `@layer`（约 25 行）
   - [ ] 第 3 步：分批去掉 `!important`
 
 - [ ] **P1-6 JS 模块化**

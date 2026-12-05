@@ -1,0 +1,159 @@
+@use "hb-mixins" as *;
+@use "hb-vars" as *;
+
+@layer quartz-custom {
+/* ==================================================================
+   UI 统一 & 体验优化
+   - 顶部细进度条（替代全屏遮挡转圈）
+   - SPA 页面淡出 / 淡入转场
+   - 手机端抽屉：完整文件树，可自由选页
+   ================================================================== */
+
+:root {
+  --ui-radius: 12px;
+  --ui-radius-sm: 9px;
+  --ui-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ui-border: rgba(128, 128, 128, 0.16);
+  --ui-hover: rgba(128, 128, 128, 0.08);
+}
+
+/* ---- 顶部进度条 ---- */
+.navigation-progress {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  height: 2px !important;
+  width: 0;
+  z-index: 100000 !important;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(90deg, var(--tertiary), var(--secondary));
+  box-shadow: 0 0 8px rgba(40, 75, 99, 0.4);
+  transition:
+    width 0.25s ease,
+    opacity 0.3s ease !important;
+  pointer-events: none;
+}
+html[data-theme="dark"] .navigation-progress,
+html[saved-theme="dark"] .navigation-progress {
+  box-shadow: 0 0 8px rgba(123, 151, 170, 0.5);
+}
+
+/* ---- 页面转场：首次淡入；SPA 切换时淡出→替换→淡入 ---- */
+#quartz-root {
+  animation: page-enter 0.28s var(--ui-ease) backwards;
+  transition: opacity 0.16s ease;
+}
+html.is-navigating #quartz-root {
+  opacity: 0;
+}
+@keyframes page-enter {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #quartz-root {
+    animation: none !important;
+    transition: none !important;
+  }
+  html.is-navigating #quartz-root {
+    opacity: 1 !important;
+  }
+}
+
+/* ---- 手机端抽屉：显示整站文件树，任意页面可选 ---- */
+@media (max-width: 800px) {
+  /* 不再隐藏目录树；让它在抽屉里占据自然高度，由抽屉整体滚动 */
+  html body .left.sidebar .explorer,
+  html body .left.sidebar .explorer.collapsed {
+    display: block !important;
+    flex: 0 0 auto !important;
+    order: 2 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  /* 插件在移动端会把内容 fixed 成整屏浮层；这里保持普通文档流 */
+  html body .left.sidebar .explorer > .explorer-content,
+  html body .left.sidebar .explorer.collapsed > .explorer-content {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    visibility: visible !important;
+    transform: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    z-index: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  /* 目录默认折叠：只自动展开当前页面所在的分支（插件已按当前 slug 处理） */
+  /* 隐藏插件自带的顶部开关按钮，抽屉里用我们自己的标题 */
+  html body .left.sidebar .explorer .mobile-explorer,
+  html body .left.sidebar .explorer .desktop-explorer {
+    display: none !important;
+  }
+  /* 保留折叠箭头：点它可展开/收起文件夹 */
+  html body .left.sidebar .explorer-content .folder-icon {
+    width: 0.85rem;
+    height: 0.85rem;
+    margin-right: 0.35rem;
+    flex-shrink: 0;
+  }
+  /* 没有子页面的文件夹（如「随笔」）不显示折叠箭头 */
+  html body .left.sidebar .explorer-content
+    li:has(> .folder-outer > ul:empty)
+    > .folder-container
+    .folder-icon {
+    visibility: hidden;
+  }
+
+  /* 抽屉内的顺序：品牌 → 页面树（入口即树） */
+  html body .left.sidebar .mobile-drawer-head {
+    order: 0 !important;
+  }
+  html body .left.sidebar .mobile-nav-menu {
+    order: 1 !important;
+  }
+  /* 专栏页不再单列章节导航，统一用页面树 */
+  html body.cs-page .left.sidebar .cs-nav {
+    display: none !important;
+  }
+
+  /* 目录条目：统一圆角与点击区 */
+  html body .left.sidebar .explorer-content ul.explorer-ul {
+    padding: 0;
+  }
+  html body .left.sidebar .explorer-content ul li > a {
+    display: block;
+    padding: 0.55rem 0.7rem !important;
+    border-radius: var(--ui-radius-sm);
+    transition: background 0.15s ease;
+  }
+  html body .left.sidebar .explorer-content .folder-container {
+    display: flex;
+    align-items: center;
+    padding: 0.45rem 0.7rem !important;
+    border-radius: var(--ui-radius-sm);
+    transition: background 0.15s ease;
+    cursor: pointer;
+  }
+  html body .left.sidebar .explorer-content .folder-button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 !important;
+    text-align: left;
+  }
+  html body .left.sidebar .explorer-content ul li > a:hover,
+  html body .left.sidebar .explorer-content .folder-container:hover {
+    background: var(--ui-hover);
+  }
+  html body .left.sidebar .explorer-content .folder-outer > ul {
+    border-left: 1px solid var(--ui-border);
+    margin-left: 9px;
+    padding-left: 0.7rem;
+  }
+}
+}
