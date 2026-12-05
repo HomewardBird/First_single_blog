@@ -6,7 +6,7 @@
 body:not([data-slug="index"]) .center {
   background: rgba(255, 255, 255, 0.6);
   border-radius: 16px;
-  padding: 1.5rem 2rem !important;
+  padding: 1.5rem 2rem;
   margin: 1rem 0;
   border: 1px solid rgba(255, 255, 255, 0.22);
   max-width: 100%;
@@ -26,7 +26,7 @@ body:not([data-slug="index"]) .center {
 
 .giscus {
   @include dark {
-    background: rgba(22, 22, 24, 0.58) !important;
+    background: rgba(22, 22, 24, 0.58);
     border-radius: 12px;
     padding: 1rem;
     margin-top: 1rem;
@@ -40,13 +40,13 @@ p,
 li,
 span:not(.card-icon) {
   @include dark {
-    color: #d4d4d4 !important;
+    color: #d4d4d4;
   }
 }
 
 a {
   @include dark {
-    color: #a4c8f0 !important;
+    color: #a4c8f0;
   }
 }
 
@@ -99,11 +99,11 @@ html[saved-theme="dark"] .hb-music-btn {
 @media (max-width: 800px) {
   /* --- 移动端弹性布局 --- */
   .page > #quartz-body {
-    display: flex !important;
-    flex-direction: column !important;
+    display: flex;
+    flex-direction: column;
   }
   [data-slug="index"] .page > #quartz-body {
-    gap: 0 !important;
+    gap: 0;
   }
 
   /* --- 极窄屏 padding 压缩 --- */
@@ -114,19 +114,19 @@ html[saved-theme="dark"] .hb-music-btn {
 
   /* --- 顶部导航栏：全宽半透明 --- */
   .sidebar.left {
-    background: rgba(255, 255, 255, 0.88) !important;
-    margin: 0 !important;
+    background: rgba(255, 255, 255, 0.88);
+    margin: 0;
     border-radius: 0;
     border: none;
     border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-    width: 100% !important;
-    max-width: 100% !important;
-    padding: 0.5rem 1rem !important;
+    width: 100%;
+    max-width: 100%;
+    padding: 0.5rem 1rem;
     /* sticky 会创建层叠上下文，抽屉的 z-index 被关在里面；
        提升侧栏本身层级，保证全屏抽屉盖在正文之上（低于顶栏 10010） */
     z-index: 10005;
     @include dark {
-      background: rgba(22, 22, 24, 0.92) !important;
+      background: rgba(22, 22, 24, 0.92);
       border-bottom-color: rgba(255, 255, 255, 0.06);
     }
   }
@@ -134,11 +134,11 @@ html[saved-theme="dark"] .hb-music-btn {
   /* Explorer 抽屉（插件原生全屏滑入面板）：接近不透明的底色，
      背景图不穿透，弱机不做 backdrop-filter */
   .explorer .explorer-content {
-    background: var(--light) !important;
+    background: var(--light);
   }
   html[data-theme="dark"] .explorer .explorer-content,
   html[saved-theme="dark"] .explorer .explorer-content {
-    background: var(--light) !important;
+    background: var(--light);
   }
 
   .page-title a {

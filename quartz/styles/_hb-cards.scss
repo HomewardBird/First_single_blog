@@ -4,7 +4,7 @@
 @layer quartz-custom {
 /* 首页标题不显示悬浮锚点链接 */
 html body[data-slug="index"] h1.site-title > a[href^="#"] {
-  display: none !important;
+  display: none ;
 }
 
 .friend-link {
@@ -180,7 +180,7 @@ html[saved-theme="dark"] .notice-contact a {
     0 18px 40px -12px rgba(31, 45, 61, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     inset 0 0 18px rgba(255, 255, 255, 0.3);
-  text-decoration: none !important;
+  text-decoration: none ;
   color: inherit;
   overflow: hidden;
   cursor: pointer;
@@ -268,30 +268,30 @@ html[saved-theme="dark"] .card-accent-violet .card-icon {
 
 /* 三卡各自的彩色描边（--card-ring 驱动外环颜色，border 驱动实色描边） */
 .card-accent-blue {
-  border-color: rgba(47, 109, 179, 0.4) !important;
+  border-color: rgba(47, 109, 179, 0.4) ;
   --card-ring: 47, 109, 179;
 }
 .card-accent-teal {
-  border-color: rgba(13, 148, 136, 0.4) !important;
+  border-color: rgba(13, 148, 136, 0.4) ;
   --card-ring: 13, 148, 136;
 }
 .card-accent-violet {
-  border-color: rgba(124, 58, 237, 0.4) !important;
+  border-color: rgba(124, 58, 237, 0.4) ;
   --card-ring: 124, 58, 237;
 }
 html[data-theme="dark"] .card-accent-blue,
 html[saved-theme="dark"] .card-accent-blue {
-  border-color: rgba(109, 155, 208, 0.45) !important;
+  border-color: rgba(109, 155, 208, 0.45) ;
   --card-ring: 109, 155, 208;
 }
 html[data-theme="dark"] .card-accent-teal,
 html[saved-theme="dark"] .card-accent-teal {
-  border-color: rgba(94, 199, 184, 0.45) !important;
+  border-color: rgba(94, 199, 184, 0.45) ;
   --card-ring: 94, 199, 184;
 }
 html[data-theme="dark"] .card-accent-violet,
 html[saved-theme="dark"] .card-accent-violet {
-  border-color: rgba(161, 143, 214, 0.45) !important;
+  border-color: rgba(161, 143, 214, 0.45) ;
   --card-ring: 161, 143, 214;
 }
 
@@ -584,7 +584,7 @@ html[saved-theme="dark"] .card-spot {
   box-shadow:
     0 6px 16px -4px rgba(0, 0, 0, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  text-decoration: none !important;
+  text-decoration: none ;
   color: inherit;
   overflow: hidden;
   cursor: pointer;

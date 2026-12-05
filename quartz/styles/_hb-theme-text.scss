@@ -4,90 +4,90 @@
 /* 字体颜色模式 (深色/浅色/灰色/复古/蓝调) */
 html body[data-font-dark="true"] {
   @include fc-override {
-    color: #2b2b2b !important;
+    color: #2b2b2b ;
   }
 }
 html body[data-font-dark="true"] a {
-  color: #284b63 !important;
+  color: #284b63 ;
 }
 html body[data-font-dark="true"] .card-desc,
 html body[data-font-dark="true"] .shelf-desc,
 html body[data-font-dark="true"] .shelf-header h2,
 html body[data-font-dark="true"] .content-meta {
-  color: #4e4e4e !important;
+  color: #4e4e4e ;
 }
 
 html body[data-font-light="true"] {
   @include fc-override {
-    color: #ebebec !important;
+    color: #ebebec ;
   }
 }
 html body[data-font-light="true"] a {
-  color: #a4c8f0 !important;
+  color: #a4c8f0 ;
 }
 html body[data-font-light="true"] .card-desc,
 html body[data-font-light="true"] .shelf-desc,
 html body[data-font-light="true"] .shelf-header h2,
 html body[data-font-light="true"] .content-meta {
-  color: #b8b8b8 !important;
+  color: #b8b8b8 ;
 }
 
 html body[data-font-gray="true"] {
   @include fc-override {
-    color: #4e4e4e !important;
+    color: #4e4e4e ;
   }
 }
 html body[data-font-gray="true"] a {
-  color: #4e4e4e !important;
+  color: #4e4e4e ;
 }
 
 html body[data-font-sepia="true"] {
   @include fc-override {
-    color: #8b6914 !important;
+    color: #8b6914 ;
   }
 }
 html body[data-font-sepia="true"] a {
-  color: #7b5900 !important;
+  color: #7b5900 ;
 }
 
 html body[data-font-blue="true"] {
   @include fc-override {
-    color: #88aacc !important;
+    color: #88aacc ;
   }
 }
 html body[data-font-blue="true"] a {
-  color: #6699cc !important;
+  color: #6699cc ;
 }
 
 /* 背景自适应字体颜色 */
 html body[data-bg-light="true"] {
   @include fc-override {
-    color: #2b2b2b !important;
+    color: #2b2b2b ;
   }
 }
 html body[data-bg-light="true"] a {
-  color: #284b63 !important;
+  color: #284b63 ;
 }
 html body[data-bg-light="true"] .card-desc,
 html body[data-bg-light="true"] .shelf-desc,
 html body[data-bg-light="true"] .shelf-header h2,
 html body[data-bg-light="true"] .content-meta {
-  color: #4e4e4e !important;
+  color: #4e4e4e ;
 }
 
 html body[data-bg-dark="true"] {
   @include fc-override {
-    color: #ebebec !important;
+    color: #ebebec ;
   }
 }
 html body[data-bg-dark="true"] a {
-  color: #a4c8f0 !important;
+  color: #a4c8f0 ;
 }
 html body[data-bg-dark="true"] .card-desc,
 html body[data-bg-dark="true"] .shelf-desc,
 html body[data-bg-dark="true"] .shelf-header h2,
 html body[data-bg-dark="true"] .content-meta {
-  color: #b8b8b8 !important;
+  color: #b8b8b8 ;
 }
 
 }

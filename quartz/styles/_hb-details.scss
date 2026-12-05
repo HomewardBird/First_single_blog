@@ -196,8 +196,8 @@ html.lb-lock body {
   #hamburger-menu,
   .search > .search-container,
   .sidebar.left:has(.explorer:not(.collapsed)) {
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none ;
+    backdrop-filter: none ;
   }
 
   .glass-card,
@@ -210,9 +210,9 @@ html.lb-lock body {
   }
 
   .sidebar.left:has(.explorer:not(.collapsed)) {
-    background: rgba(255, 255, 255, 0.92) !important;
+    background: rgba(255, 255, 255, 0.92) ;
     @include dark {
-      background: rgba(22, 22, 24, 0.88) !important;
+      background: rgba(22, 22, 24, 0.88) ;
     }
   }
 
@@ -286,8 +286,8 @@ html.lb-lock body {
     height: 38px;
     right: max(0.9rem, env(safe-area-inset-right, 0px));
     bottom: calc(0.9rem + env(safe-area-inset-bottom, 0px));
-    -webkit-backdrop-filter: none !important;
-    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none ;
+    backdrop-filter: none ;
     background: rgba(255, 255, 255, 0.9);
     @include dark {
       background: rgba(22, 22, 24, 0.85);
@@ -332,12 +332,12 @@ h6[id] {
 /* 移动端最终覆盖：目录抽屉只显示列表，颜色统一使用主题底色。 */
 @media (max-width: 800px) {
   html body .page > #quartz-body .sidebar.left .explorer .desktop-explorer {
-    display: none !important;
+    display: none ;
   }
 
   html body .page > #quartz-body .sidebar.left,
   html body .page > #quartz-body .sidebar.left:has(.explorer:not(.collapsed)) {
-    background: var(--light) !important;
+    background: var(--light) ;
   }
 }
 

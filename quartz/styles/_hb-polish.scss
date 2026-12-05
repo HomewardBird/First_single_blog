@@ -130,11 +130,11 @@ html body[data-slug="index"] .friend-link {
   margin: 0 auto 1.5rem;
   font-size: 0.86rem;
   letter-spacing: 0.02em;
-  color: var(--darkgray) !important;
+  color: var(--darkgray) ;
   opacity: 0.9;
 }
 html body[data-slug="index"] .friend-link a {
-  color: var(--hb-accent) !important;
+  color: var(--hb-accent) ;
   text-decoration: none;
   background-image: linear-gradient(var(--hb-accent), var(--hb-accent));
   background-size: 100% 1px;
@@ -305,8 +305,8 @@ html body .page article table {
   html body[data-slug="index"] .home-main .pinned-card,
   html body[data-slug="index"] .home-main .post-cards,
   html body[data-slug="index"] .home-main .latest-posts {
-    max-width: 100% !important;
-    box-sizing: border-box !important;
+    max-width: 100% ;
+    box-sizing: border-box ;
   }
   html body .page article > p,
   html body .page article > ul,

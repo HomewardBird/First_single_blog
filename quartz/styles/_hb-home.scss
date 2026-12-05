@@ -18,21 +18,21 @@
 [data-slug="index"] .note-properties,
 [data-slug="index"] .backlinks,
 [data-slug="index"] footer {
-  display: none !important;
+  display: none ;
 }
 
 /* 首页：去掉侧边栏巨大的 6rem 顶边距 */
 [data-slug="index"] .left.sidebar {
-  padding-top: 0.5rem !important;
+  padding-top: 0.5rem ;
 }
 
 /* ====== 首页 Grid 重排：移除 page-header 行 ====== */
 @media (min-width: 1200px) {
   [data-slug="index"] #quartz-body {
-    grid-template-rows: auto auto !important;
+    grid-template-rows: auto auto ;
     grid-template-areas:
       "grid-sidebar-left grid-center grid-sidebar-right"
-      "grid-sidebar-left grid-footer grid-sidebar-right" !important;
+      "grid-sidebar-left grid-footer grid-sidebar-right" ;
   }
 }
 
@@ -40,41 +40,41 @@
   /* 平板区间：折叠 = 左栏整栏消失，正文改为单列堆叠（右栏下移、页脚收尾），
      不再残留一列白色/玻璃空白 */
   html body #quartz-body:has(.sidebar.left .explorer.collapsed) {
-    grid-template-columns: auto !important;
-    grid-template-rows: auto auto auto auto !important;
+    grid-template-columns: auto ;
+    grid-template-rows: auto auto auto auto ;
     grid-template-areas:
       "grid-header"
       "grid-center"
       "grid-sidebar-right"
-      "grid-footer" !important;
+      "grid-footer" ;
   }
   html body[data-slug="index"] #quartz-body:has(.explorer.collapsed) {
-    grid-template-rows: auto auto auto !important;
+    grid-template-rows: auto auto auto ;
     grid-template-areas:
       "grid-center"
       "grid-sidebar-right"
-      "grid-footer" !important;
+      "grid-footer" ;
   }
   html body #quartz-body:has(.sidebar.left .explorer.collapsed) .sidebar.left {
-    display: none !important;
+    display: none ;
   }
   [data-slug="index"] #quartz-body {
-    grid-template-rows: auto auto auto !important;
+    grid-template-rows: auto auto auto ;
     grid-template-areas:
       "grid-sidebar-left grid-center"
       "grid-sidebar-left grid-sidebar-right"
-      "grid-sidebar-left grid-footer" !important;
+      "grid-sidebar-left grid-footer" ;
   }
 }
 
 @media (max-width: 799px) {
   [data-slug="index"] #quartz-body {
-    grid-template-rows: auto auto auto auto !important;
+    grid-template-rows: auto auto auto auto ;
     grid-template-areas:
       "grid-sidebar-left"
       "grid-center"
       "grid-sidebar-right"
-      "grid-footer" !important;
+      "grid-footer" ;
   }
 }
 
