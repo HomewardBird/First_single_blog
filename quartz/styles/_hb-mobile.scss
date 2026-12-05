@@ -1,0 +1,116 @@
+@use "hb-mixins" as *;
+@use "hb-vars" as *;
+
+@layer quartz-custom {
+
+/* ====== 移动端适配 ====== */
+@media (max-width: 800px) {
+  #top-bar {
+    height: 44px;
+  }
+  #top-bar .top-bar-inner {
+    /* no pointer-events hack: mobile-explorer is above top-bar via z-index */
+  }
+  .page > #quartz-body {
+    margin-top: 44px;
+  }
+  #hamburger-menu {
+    top: 44px;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: none;
+    height: calc(100vh - 44px);
+    height: calc(100dvh - 44px);
+    max-height: calc(100vh - 44px);
+    max-height: calc(100dvh - 44px);
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+    background: rgba(255, 255, 255, 0.97);
+    /* content-box 下 width:100% + padding 会让菜单超出视口右边缘，
+       音量标签被挤出屏幕（只能看到 1.）；必须 border-box */
+    box-sizing: border-box !important;
+  }
+  html[data-theme="dark"] #hamburger-menu,
+  html[saved-theme="dark"] #hamburger-menu {
+    background: rgba(22, 22, 24, 0.97);
+  }
+  .top-bar-title {
+    font-size: 0.88rem;
+  }
+  /* restore sidebar to natural position */
+  .sidebar.left {
+    top: 0 !important;
+    margin-top: 0 !important;
+  }
+}
+
+@media (max-width: 480px) {
+  #top-bar {
+    height: 44px;
+  }
+  .page > #quartz-body {
+    margin-top: 44px;
+  }
+  .sidebar.left:has(.explorer:not(.collapsed)) {
+    top: 44px !important;
+    height: calc(100vh - 44px) !important;
+    height: calc(100dvh - 44px) !important;
+  }
+  #hamburger-menu {
+    top: 44px;
+    height: calc(100vh - 44px);
+    height: calc(100dvh - 44px);
+    max-height: calc(100vh - 44px);
+    max-height: calc(100dvh - 44px);
+    padding: 0.6rem;
+  }
+  .top-bar-title {
+    font-size: 0.82rem;
+  }
+  .hamburger-btn {
+    padding: 4px;
+  }
+  .hamburger-line {
+    width: 18px;
+    height: 2px;
+    gap: 3px;
+  }
+}
+
+/* ====== 平板（801-1199px）：汉堡菜单改为右侧全高抽屉 ======
+ * 面板高度=可见视口高度，滚动区即整块面板；vh 地址栏偏差不再导致
+ * 面板底部落到屏幕外、功能永远滚不出来的问题。 */
+@media (min-width: 801px) and (max-width: 1199px) {
+  #hamburger-menu {
+    top: 44px;
+    bottom: auto;
+    right: 0;
+    left: auto;
+    width: min(21rem, 88vw);
+    height: calc(100vh - 44px);
+    height: calc(100dvh - 44px);
+    max-height: none;
+    max-width: none;
+    border-radius: 0;
+    border: none;
+    border-left: 1px solid rgba(128, 128, 128, 0.18);
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.16);
+    padding: 0.8rem 0.9rem;
+    transform: translateX(100%);
+    transition:
+      opacity 0.25s ease,
+      transform 0.25s ease;
+  }
+  html[data-theme="dark"] #hamburger-menu,
+  html[saved-theme="dark"] #hamburger-menu {
+    border-left-color: rgba(255, 255, 255, 0.1);
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.5);
+  }
+  #hamburger-menu.open {
+    transform: translateX(0);
+  }
+}
+
+}
