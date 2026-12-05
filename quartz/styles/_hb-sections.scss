@@ -36,7 +36,7 @@
   box-shadow:
     0 1px 2px rgba(31, 45, 61, 0.05),
     0 6px 18px -8px rgba(31, 45, 61, 0.12);
-  text-decoration: none !important;
+  text-decoration: none ;
   transition:
     transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.25s ease,
@@ -83,7 +83,7 @@
   }
   .page-pagination .pagination-item:hover .pagination-label {
     opacity: 1;
-    color: var(--secondary) !important;
+    color: var(--secondary) ;
   }
 }
 
@@ -215,8 +215,8 @@ article p.math-scroll > .katex {
    避免 callout / 引用块里的表格溢出气泡边框） */
 @media (max-width: 800px) {
   .scroll-hint.sh-top {
-    margin-left: -2rem !important;
-    margin-right: -2rem !important;
+    margin-left: -2rem ;
+    margin-right: -2rem ;
   }
 
   /* 表格：列保底宽度，宁可整体横向滑动，也不把每列挤成两三个字；
@@ -339,7 +339,7 @@ html body[data-slug="index"] #bg-image-light,
 html body[data-slug="index"] #bg-image-dark,
 html body[data-slug="index"] #bg-image-light-pc,
 html body[data-slug="index"] #bg-image-dark-pc {
-  display: none !important;
+  display: none ;
 }
 
 /* 首页未选颜色时遮罩透明，选色后由内联背景色覆盖（头图下方即变色） */
@@ -447,18 +447,18 @@ html[saved-theme="dark"] .home-hero {
   );
 }
 html body[data-slug="index"] .home-hero .site-title {
-  color: #fff !important;
-  background: none !important;
-  -webkit-background-clip: border-box !important;
-  background-clip: border-box !important;
-  -webkit-text-fill-color: #fff !important;
-  font-size: clamp(2rem, 5vw, 3.1rem) !important;
-  letter-spacing: 0.12em !important;
-  margin: 0 0 0.7rem !important;
+  color: #fff ;
+  background: none ;
+  -webkit-background-clip: border-box ;
+  background-clip: border-box ;
+  -webkit-text-fill-color: #fff ;
+  font-size: clamp(2rem, 5vw, 3.1rem) ;
+  letter-spacing: 0.12em ;
+  margin: 0 0 0.7rem ;
   text-shadow: 0 2px 22px rgba(0, 0, 0, 0.5);
 }
 html body[data-slug="index"] .home-hero .random-quote {
-  color: rgba(255, 255, 255, 0.96) !important;
+  color: rgba(255, 255, 255, 0.96) ;
   text-shadow:
     0 1px 2px rgba(0, 0, 0, 0.85),
     0 2px 10px rgba(0, 0, 0, 0.7),
@@ -476,33 +476,33 @@ html body[data-slug="index"] .home-main {
 
 /* 卡片：去三色、去光环，实色细边 + 单层柔和投影 */
 html body[data-slug="index"] .glass-card {
-  background: #ffffff !important;
-  border: 1px solid rgba(17, 24, 39, 0.08) !important;
-  border-radius: 16px !important;
+  background: #ffffff ;
+  border: 1px solid rgba(17, 24, 39, 0.08) ;
+  border-radius: 16px ;
   box-shadow:
     0 1px 2px rgba(17, 24, 39, 0.04),
-    0 14px 30px -20px rgba(17, 24, 39, 0.28) !important;
-  margin-top: 0 !important;
-  opacity: 1 !important;
+    0 14px 30px -20px rgba(17, 24, 39, 0.28) ;
+  margin-top: 0 ;
+  opacity: 1 ;
 }
 html[data-theme="dark"] body[data-slug="index"] .glass-card,
 html[saved-theme="dark"] body[data-slug="index"] .glass-card {
-  background: #1d1e22 !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+  background: #1d1e22 ;
+  border-color: rgba(255, 255, 255, 0.08) ;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) ;
 }
 @media (hover: hover) {
   html body[data-slug="index"] .glass-card:hover {
     transform: translateY(-4px);
-    border-color: rgba(17, 24, 39, 0.14) !important;
+    border-color: rgba(17, 24, 39, 0.14) ;
     box-shadow:
       0 1px 2px rgba(17, 24, 39, 0.04),
-      0 22px 44px -22px rgba(17, 24, 39, 0.34) !important;
+      0 22px 44px -22px rgba(17, 24, 39, 0.34) ;
   }
   html[data-theme="dark"] body[data-slug="index"] .glass-card:hover,
   html[saved-theme="dark"] body[data-slug="index"] .glass-card:hover {
-    border-color: rgba(255, 255, 255, 0.14) !important;
-    box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.6) !important;
+    border-color: rgba(255, 255, 255, 0.14) ;
+    box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.6) ;
   }
 }
 
@@ -510,57 +510,57 @@ html[saved-theme="dark"] body[data-slug="index"] .glass-card {
 html body[data-slug="index"] .card-accent-blue,
 html body[data-slug="index"] .card-accent-teal,
 html body[data-slug="index"] .card-accent-violet {
-  border-color: rgba(17, 24, 39, 0.08) !important;
+  border-color: rgba(17, 24, 39, 0.08) ;
   --card-ring: 17, 24, 39;
 }
 
 /* 图标统一为单一主色，不再蓝/青/紫三色 */
 html body[data-slug="index"] .glass-card .card-icon {
-  background: rgba(40, 75, 99, 0.08) !important;
-  color: var(--secondary) !important;
+  background: rgba(40, 75, 99, 0.08) ;
+  color: var(--secondary) ;
 }
 html[data-theme="dark"] body[data-slug="index"] .glass-card .card-icon,
 html[saved-theme="dark"] body[data-slug="index"] .glass-card .card-icon {
-  background: rgba(123, 151, 170, 0.16) !important;
-  color: #8ab0d9 !important;
+  background: rgba(123, 151, 170, 0.16) ;
+  color: #8ab0d9 ;
 }
 
 /* 公告：收窄居中的紧凑卡片 */
 html body[data-slug="index"] .welcome-pill {
-  width: 100% !important;
-  max-width: 600px !important;
-  margin: 0 auto 2.25rem !important;
-  padding: 1.1rem 1.5rem 1.2rem !important;
-  background: #ffffff !important;
-  border: 1px solid rgba(17, 24, 39, 0.08) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 12px 30px -20px rgba(17, 24, 39, 0.3) !important;
+  width: 100% ;
+  max-width: 600px ;
+  margin: 0 auto 2.25rem ;
+  padding: 1.1rem 1.5rem 1.2rem ;
+  background: #ffffff ;
+  border: 1px solid rgba(17, 24, 39, 0.08) ;
+  border-radius: 14px ;
+  box-shadow: 0 12px 30px -20px rgba(17, 24, 39, 0.3) ;
   text-align: left;
 }
 html body[data-slug="index"] .welcome-pill .notice-header {
-  margin: 0 0 0.55rem !important;
+  margin: 0 0 0.55rem ;
 }
 html body[data-slug="index"] .welcome-pill .notice-title {
-  font-size: 0.75rem !important;
+  font-size: 0.75rem ;
   font-weight: 700;
   letter-spacing: 0.2em;
-  color: var(--secondary) !important;
+  color: var(--secondary) ;
   text-transform: none;
 }
 html body[data-slug="index"] .welcome-pill .notice-list {
-  margin: 0 !important;
-  padding: 0 !important;
-  list-style: none !important;
+  margin: 0 ;
+  padding: 0 ;
+  list-style: none ;
   font-size: 0.9rem;
   line-height: 1.72;
   color: var(--darkgray);
 }
 html body[data-slug="index"] .welcome-pill .notice-list li {
-  margin: 0 !important;
-  padding: 0 !important;
+  margin: 0 ;
+  padding: 0 ;
 }
 html body[data-slug="index"] .welcome-pill .notice-list li + li {
-  margin-top: 0.16rem !important;
+  margin-top: 0.16rem ;
 }
 html body[data-slug="index"] .welcome-pill .notice-list .notice-lead {
   font-size: 0.94rem;
@@ -569,18 +569,18 @@ html body[data-slug="index"] .welcome-pill .notice-list .notice-lead {
 }
 html[data-theme="dark"] body[data-slug="index"] .welcome-pill,
 html[saved-theme="dark"] body[data-slug="index"] .welcome-pill {
-  background: #1d1e22 !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-  box-shadow: 0 12px 30px -20px rgba(0, 0, 0, 0.7) !important;
+  background: #1d1e22 ;
+  border-color: rgba(255, 255, 255, 0.08) ;
+  box-shadow: 0 12px 30px -20px rgba(0, 0, 0, 0.7) ;
   color: #d6d6d6;
 }
 
 /* 友链：去掉胶囊卡片，回归一行文字 */
 html body[data-slug="index"] .friend-link {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  color: var(--gray) !important;
+  background: transparent ;
+  border: none ;
+  box-shadow: none ;
+  color: var(--gray) ;
 }
 
 /* 中文标题字距收紧，层级更利落 */
@@ -600,68 +600,68 @@ h3 {
 
   /* 解除 .home-wrapper 的定位，让 hero 相对视口（初始包含块）定位 */
   html body[data-slug="index"] .home-wrapper {
-    position: static !important;
-    z-index: auto !important;
+    position: static ;
+    z-index: auto ;
   }
 
   /* 头图：贴顶满宽，紧接固定顶栏下方 */
   html body[data-slug="index"] .home-hero {
-    position: absolute !important;
-    top: 44px !important;
-    left: 0 !important;
-    width: 100% !important;
-    height: var(--hero-h) !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    margin: 0 !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-    z-index: 0 !important;
-    background-position: center 38% !important;
+    position: absolute ;
+    top: 44px ;
+    left: 0 ;
+    width: 100% ;
+    height: var(--hero-h) ;
+    min-height: 0 ;
+    max-height: none ;
+    margin: 0 ;
+    border-radius: 0 ;
+    box-shadow: none ;
+    z-index: 0 ;
+    background-position: center 38% ;
   }
 
   /* 首页取消"固定左栏 + 内容让位"，恢复三栏网格，
      这样侧栏会自然流到头图下方，而不是盖在头图上 */
   html body[data-slug="index"] .page > #quartz-body {
-    margin-left: 0 !important;
+    margin-left: 0 ;
   }
   /* 右栏在首页为空，原规则会退化成单列并把左栏挤出网格；
      这里显式改成"左栏 + 正文"两栏，让左栏留在正文左侧 */
   html body[data-slug="index"] #quartz-body {
-    grid-template-columns: 320px minmax(0, 1fr) !important;
-    grid-template-rows: auto auto !important;
+    grid-template-columns: 320px minmax(0, 1fr) ;
+    grid-template-rows: auto auto ;
     grid-template-areas:
       "grid-sidebar-left grid-center"
-      "grid-sidebar-left grid-footer" !important;
+      "grid-sidebar-left grid-footer" ;
     /* 把网格整体下移到头图底部，侧栏与正文从图下开始 */
-    padding-top: calc(44px + var(--hero-h)) !important;
+    padding-top: calc(44px + var(--hero-h)) ;
   }
   html body[data-slug="index"] .page > #quartz-body:has(.right.sidebar:empty) {
-    grid-template-columns: 320px minmax(0, 1fr) !important;
-    grid-template-rows: auto auto !important;
+    grid-template-columns: 320px minmax(0, 1fr) ;
+    grid-template-rows: auto auto ;
     grid-template-areas:
       "grid-sidebar-left grid-center"
-      "grid-sidebar-left grid-footer" !important;
+      "grid-sidebar-left grid-footer" ;
   }
   html body[data-slug="index"] #quartz-body:has(.explorer.collapsed) {
-    grid-template-columns: 320px minmax(0, 1fr) !important;
-    grid-template-rows: auto auto !important;
+    grid-template-columns: 320px minmax(0, 1fr) ;
+    grid-template-rows: auto auto ;
     grid-template-areas:
       "grid-sidebar-left grid-center"
-      "grid-sidebar-left grid-footer" !important;
+      "grid-sidebar-left grid-footer" ;
   }
   html body[data-slug="index"] .left.sidebar {
-    position: sticky !important;
-    top: 44px !important;
-    left: auto !important;
-    bottom: auto !important;
-    width: auto !important;
-    height: 100vh !important;
-    overflow: visible !important;
-    background: transparent !important;
-    border-right: none !important;
-    box-shadow: none !important;
-    padding-top: 0.75rem !important;
+    position: sticky ;
+    top: 44px ;
+    left: auto ;
+    bottom: auto ;
+    width: auto ;
+    height: 100vh ;
+    overflow: visible ;
+    background: transparent ;
+    border-right: none ;
+    box-shadow: none ;
+    padding-top: 0.75rem ;
   }
 
   /* 头图下方留一点呼吸，正文不再紧贴 */
