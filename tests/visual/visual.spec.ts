@@ -13,16 +13,25 @@ const stabilize = `
 #random-quote { visibility: hidden !important; }
 `
 
-for (const p of pages) {
-  test(`visual: ${p.name}`, async ({ page }) => {
-    await page.clock.setFixedTime(new Date("2026-01-01T08:00:00Z"))
-    await page.goto(p.path, { waitUntil: "networkidle" })
-    await page.addStyleTag({ content: stabilize })
-    await page.evaluate(() => document.fonts.ready)
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
-    await page.waitForTimeout(400)
-    await page.evaluate(() => window.scrollTo(0, 0))
-    await page.waitForTimeout(400)
-    await expect(page).toHaveScreenshot(`${p.name}.png`, { fullPage: true })
-  })
+for (const theme of ["light", "dark"] as const) {
+  for (const p of pages) {
+    const suffix = theme === "light" ? "" : "-dark"
+    test(`visual: ${p.name} (${theme})`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-01-01T08:00:00Z"))
+      await page.goto(p.path, { waitUntil: "networkidle" })
+      if (theme === "dark") {
+        await page.evaluate(() => {
+          document.documentElement.setAttribute("saved-theme", "dark")
+          document.documentElement.setAttribute("data-theme", "dark")
+        })
+      }
+      await page.addStyleTag({ content: stabilize })
+      await page.evaluate(() => document.fonts.ready)
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await page.waitForTimeout(400)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.waitForTimeout(400)
+      await expect(page).toHaveScreenshot(`${p.name}${suffix}.png`, { fullPage: true })
+    })
+  }
 }
