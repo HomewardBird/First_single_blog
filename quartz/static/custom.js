@@ -834,6 +834,7 @@
     lazyLoadImages()
     setupBgBlurUp()
     injectHomeLink()
+    injectMobileNavMenu()
     hideNavItem("个人博客")
     // SPA 导航会 micromorph 整个 <body>，重建被清掉的回到顶部按钮
     initBackToTop()
@@ -928,7 +929,13 @@
     button.classList.toggle("ready", state === "ready")
     button.classList.toggle("active", state === "applied")
     button.textContent =
-      state === "downloading" ? "下载中..." : state === "ready" ? "应用" : state === "applied" ? "已应用" : "下载"
+      state === "downloading"
+        ? "下载中..."
+        : state === "ready"
+          ? "应用"
+          : state === "applied"
+            ? "取消应用"
+            : "下载"
     progress.value = detail || (state === "ready" || state === "applied" ? 100 : 0)
     progress.hidden = state !== "downloading"
     status.textContent =
@@ -1007,6 +1014,22 @@
       fontOptions.map(function (item) {
         return fontIsCached(item).then(function (cached) {
           fontButtonState(item.id, item.id === option.id ? "applied" : cached ? "ready" : "idle")
+        })
+      }),
+    )
+  }
+
+  function unapplyFont() {
+    document.documentElement.removeAttribute("data-font-family")
+    document.documentElement.style.removeProperty("--hb-selected-font")
+    localStorage.removeItem(FONT_FAMILY_KEY)
+    document.fonts.forEach(function (face) {
+      if (face.family && face.family.indexOf("HB-") === 0) document.fonts.delete(face)
+    })
+    Promise.all(
+      fontOptions.map(function (item) {
+        return fontIsCached(item).then(function (cached) {
+          fontButtonState(item.id, cached ? "ready" : "idle")
         })
       }),
     )
@@ -1378,7 +1401,7 @@
       "</div>",
       '<div class="hb-section hb-install-section">',
       '<div class="hb-install-card">',
-      '<img class="hb-install-icon" src="' + getBp() + '/static/pwa-icon-192-v18.png" alt="" aria-hidden="true">',
+      '<img class="hb-install-icon" src="' + getBp() + '/static/pwa-icon-192-v19.png" alt="" aria-hidden="true">',
       '<div class="hb-install-copy"><strong>羽栖</strong><span>安装到桌面</span></div>',
       '<button id="pwa-install-btn" class="hb-install-btn" type="button">安装</button>',
       '</div>',
@@ -1488,6 +1511,10 @@
           return item.id === button.dataset.font
         })
         if (!option) return
+        if (document.documentElement.getAttribute("data-font-family") === option.id) {
+          unapplyFont()
+          return
+        }
         var cached = await fontIsCached(option)
         if (!cached) {
           fontButtonState(option.id, "downloading", 0)
@@ -1762,6 +1789,24 @@
     return true
   }
 
+  // 移动端统一抽屉：普通页 = 主导航菜单；专栏页 = 主导航 + 本章节目录
+  function toggleMobileDrawer(forceOpen) {
+    var s = document.querySelector(".left.sidebar")
+    if (!s) return
+    var open = typeof forceOpen === "boolean" ? forceOpen : !s.classList.contains("open")
+    s.classList.toggle("open", open)
+    setNavToggleIcon(open)
+    setSidebarBackdrop(open)
+    document.documentElement.classList.toggle("mobile-no-scroll", open)
+    if (open) {
+      saveFocus()
+      focusPanel(s.querySelector(".mobile-nav-menu, .cs-nav") || s)
+    } else {
+      restoreFocus()
+    }
+    updateScrollLock()
+  }
+
   function toggleHamburger() {
     // 顶栏最右侧汉堡按钮 = 设置面板（外观/音乐）
     var m = document.getElementById("hamburger-menu")
@@ -1884,6 +1929,40 @@
     s.insertBefore(a, s.firstChild)
   }
 
+  // 移动端抽屉：品牌「羽栖」（首页）+ 主导航；进入专栏后只留品牌 + 章节目录
+  function injectMobileNavMenu() {
+    var s = document.querySelector(".left.sidebar")
+    if (!s || s.querySelector(".mobile-nav-menu")) return
+    var bp = getBp()
+    var head = document.createElement("div")
+    head.className = "mobile-drawer-head"
+    head.innerHTML =
+      '<a class="mobile-drawer-brand" data-nav="home" href="' + bp + '/">羽栖</a>'
+    var items = [
+      ["/计算机入门指南", "计算机专栏", "cs"],
+      ["/随笔", "随笔", "essay"],
+      ["/杂谈", "杂谈", "misc"],
+      ["/留言", "留言", "guest"],
+      ["/关于", "关于", "about"],
+    ]
+    var nav = document.createElement("nav")
+    nav.className = "mobile-nav-menu"
+    nav.setAttribute("aria-label", "主导航")
+    nav.innerHTML = items
+      .map(function (it) {
+        return '<a href="' + bp + it[0] + '" data-nav="' + it[2] + '">' + it[1] + "</a>"
+      })
+      .join("")
+    var exp = s.querySelector(".explorer")
+    if (exp) {
+      s.insertBefore(nav, exp)
+      s.insertBefore(head, nav)
+    } else {
+      s.appendChild(head)
+      s.appendChild(nav)
+    }
+  }
+
   function hideNavItem(name) {
     document.querySelectorAll(".left.sidebar .explorer .tree-item-self").forEach(function (el) {
       var t = el.matches(".nav-file-title, .folder-title")
@@ -1902,10 +1981,10 @@
   function toggleSidebar() {
     var s = document.querySelector(".left.sidebar")
     if (!s) return
-    // 移动端：导航按钮 = 目录开关（与汉堡按钮一致，直达 explorer 目录）
+    // 移动端：顶栏 ☰ = 打开/关闭抽屉（普通页显示主导航，专栏页附带章节目录）
     if (isMobileUI()) {
-      var exp = document.querySelector(".explorer")
-      if (exp && toggleMobileExplorer(exp.classList.contains("collapsed"))) return
+      toggleMobileDrawer()
+      return
     }
     // PC 端：顶栏左侧按钮 = 折叠 / 展开左栏（复用 explorer 原生标题栏折叠）
     var tb = document.querySelector(".explorer .desktop-explorer")
@@ -3376,6 +3455,7 @@
     document.addEventListener("themechange", syncThemeColor)
     rebuildUI()
     injectHomeLink()
+    injectMobileNavMenu()
     hideNavItem("个人博客")
     initMobilePanel()
     bindHamburgerDelegate()
@@ -3606,7 +3686,9 @@
     else if (path.indexOf("/留言") === 0) navKey = "guest"
     else if (path.indexOf("/关于") === 0) navKey = "about"
     if (navKey) {
-      var links = document.querySelectorAll(".top-nav a[data-nav]")
+      var links = document.querySelectorAll(
+        ".top-nav a[data-nav], .mobile-nav-menu a[data-nav], .mobile-drawer-brand[data-nav]",
+      )
       for (var i = 0; i < links.length; i++) {
         if (links[i].getAttribute("data-nav") === navKey)
           links[i].setAttribute("aria-current", "page")

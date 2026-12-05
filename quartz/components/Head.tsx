@@ -30,7 +30,7 @@ export default (() => {
     const path = url.pathname as FullSlug
     const baseDir = fileData.slug === "404" ? path : pathToRoot(fileData.slug!)
     const iconPath = joinSegments(baseDir, "static/icon.png")
-    const appleIconPath = joinSegments(baseDir, "static/pwa-icon-192-v18.png")
+    const appleIconPath = joinSegments(baseDir, "static/pwa-icon-192-v19.png")
 
     // Url of current page
     const socialUrl =

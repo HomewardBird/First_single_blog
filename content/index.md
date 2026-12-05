@@ -21,7 +21,7 @@ description: 鸟落羽而栖，念落笔而安。「羽栖」是安巢鸟的个�
 <span class="pinned-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="1.6"/><path d="M8 20.5h8M12 17v3.5"/></svg></span>
 <span class="pinned-body">
 <span class="post-card-title">计算机专栏</span>
-<span class="post-card-desc">用最直白的话带你认识电脑，从硬件到软件的一整套入门指南。</span>
+<span class="post-card-desc">用最直白，最不绕弯子，最一针见血的话教会你电脑基本操作。</span>
 </span>
 <span class="pinned-arrow" aria-hidden="true">→</span>
 </a>
