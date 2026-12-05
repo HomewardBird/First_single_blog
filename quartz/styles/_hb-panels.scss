@@ -1,0 +1,139 @@
+@layer quartz-custom {
+/* ====== Quartz 专用：图片对齐语法 (#pic_center / #pic_left / #pic_right) ====== */
+
+/* 图片居中 (支持 #pic_center 或 #center) */
+article img[src*="#pic_center"],
+article img[src*="#center"] {
+  display: block !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+/* 让居中图片的图注/下方文字也跟着居中 */
+article p:has(> img[src*="#pic_center"]),
+article p:has(> img[src*="#center"]) {
+  text-align: center;
+}
+
+/* 图片靠左 (支持 #pic_left 或 #left) */
+article img[src*="#pic_left"],
+article img[src*="#left"] {
+  display: block !important;
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+
+/* 图片靠右 (支持 #pic_right 或 #right) */
+article img[src*="#pic_right"],
+article img[src*="#right"] {
+  display: block !important;
+  margin-left: auto !important;
+  margin-right: 0 !important;
+}
+
+/* ====== 搜索弹窗毛玻璃背景 ====== */
+.search > .search-container {
+  background: rgba(248, 246, 244, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+html[data-theme="dark"] .search > .search-container,
+html[saved-theme="dark"] .search > .search-container {
+  background: rgba(22, 22, 24, 0.6);
+}
+
+/* ====== 汉堡菜单：音量滑条 ====== */
+.hb-volume-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.4rem 0;
+}
+.hb-vol-icon {
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
+.hb-vol-slider {
+  flex: 1;
+  height: 8px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: rgba(128, 128, 128, 0.25);
+  border-radius: 4px;
+  outline: none;
+  cursor: pointer;
+}
+.hb-vol-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--secondary);
+  border: none;
+  cursor: pointer;
+}
+.hb-vol-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--secondary);
+  border: none;
+  cursor: pointer;
+}
+.hb-vol-label {
+  font-size: 0.72rem;
+  color: var(--gray);
+  display: inline-block;
+  min-width: 3.4em;
+  width: 3.4em;
+  text-align: right;
+  white-space: nowrap;
+  overflow: visible !important;
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Segoe UI", monospace;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="dark"] .hb-vol-slider,
+html[saved-theme="dark"] .hb-vol-slider {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* ====== 汉堡菜单：循环按钮 ====== */
+.hb-loop-row {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.2rem 0;
+}
+.hb-loop-btn {
+  flex: 1;
+  padding: 0.35rem 0;
+  text-align: center;
+  border: 1px solid rgba(128, 128, 128, 0.18);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--dark);
+  transition: all 0.2s ease;
+}
+.hb-loop-btn:hover {
+  border-color: var(--secondary);
+}
+.hb-loop-btn.active {
+  border-color: var(--secondary);
+  background: var(--secondary);
+  color: #fff;
+}
+html[data-theme="dark"] .hb-loop-btn,
+html[saved-theme="dark"] .hb-loop-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4d4d4;
+}
+html[data-theme="dark"] .hb-loop-btn.active,
+html[saved-theme="dark"] .hb-loop-btn.active {
+  background: var(--secondary);
+  color: #fff;
+}
+
+}
