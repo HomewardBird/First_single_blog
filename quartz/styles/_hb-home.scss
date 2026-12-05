@@ -1,0 +1,138 @@
+@use "hb-mixins" as *;
+
+@layer quartz-custom {
+/* ====== 侧边栏文字可读性增强 ====== */
+.sidebar,
+.explorer {
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.7);
+  @include dark {
+    text-shadow: 0 0 2px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* ====== 首页：隐藏 Quartz 默认标题/日期/页脚 ====== */
+[data-slug="index"] .page-header,
+[data-slug="index"] .page-title,
+[data-slug="index"] .article-title,
+[data-slug="index"] .content-meta,
+[data-slug="index"] .note-properties,
+[data-slug="index"] .backlinks,
+[data-slug="index"] footer {
+  display: none !important;
+}
+
+/* 首页：去掉侧边栏巨大的 6rem 顶边距 */
+[data-slug="index"] .left.sidebar {
+  padding-top: 0.5rem !important;
+}
+
+/* ====== 首页 Grid 重排：移除 page-header 行 ====== */
+@media (min-width: 1200px) {
+  [data-slug="index"] #quartz-body {
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-sidebar-left grid-center grid-sidebar-right"
+      "grid-sidebar-left grid-footer grid-sidebar-right" !important;
+  }
+}
+
+@media (min-width: 800px) and (max-width: 1199px) {
+  /* 平板区间：折叠 = 左栏整栏消失，正文改为单列堆叠（右栏下移、页脚收尾），
+     不再残留一列白色/玻璃空白 */
+  html body #quartz-body:has(.sidebar.left .explorer.collapsed) {
+    grid-template-columns: auto !important;
+    grid-template-rows: auto auto auto auto !important;
+    grid-template-areas:
+      "grid-header"
+      "grid-center"
+      "grid-sidebar-right"
+      "grid-footer" !important;
+  }
+  html body[data-slug="index"] #quartz-body:has(.explorer.collapsed) {
+    grid-template-rows: auto auto auto !important;
+    grid-template-areas:
+      "grid-center"
+      "grid-sidebar-right"
+      "grid-footer" !important;
+  }
+  html body #quartz-body:has(.sidebar.left .explorer.collapsed) .sidebar.left {
+    display: none !important;
+  }
+  [data-slug="index"] #quartz-body {
+    grid-template-rows: auto auto auto !important;
+    grid-template-areas:
+      "grid-sidebar-left grid-center"
+      "grid-sidebar-left grid-sidebar-right"
+      "grid-sidebar-left grid-footer" !important;
+  }
+}
+
+@media (max-width: 799px) {
+  [data-slug="index"] #quartz-body {
+    grid-template-rows: auto auto auto auto !important;
+    grid-template-areas:
+      "grid-sidebar-left"
+      "grid-center"
+      "grid-sidebar-right"
+      "grid-footer" !important;
+  }
+}
+
+/* ====== 首页矮屏适配：窗口高度不足时压缩留白、卡片改双列，保证一屏放下不被切割 ====== */
+@media (min-width: 800px) and (max-height: 900px) {
+  html body[data-slug="index"] .home-wrapper {
+    padding: 0.75rem 1.5rem 1.5rem;
+  }
+  html body[data-slug="index"] .home-header {
+    margin-bottom: 1.2rem;
+  }
+  html body[data-slug="index"] h1.site-title {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+  }
+  html body[data-slug="index"] .random-quote {
+    font-size: 1rem;
+  }
+  html body[data-slug="index"] .welcome-pill {
+    padding: 0.75rem 1.2rem;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  html body[data-slug="index"] .notice-header {
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.35rem;
+  }
+  html body[data-slug="index"] .section-eyebrow {
+    margin-bottom: 1rem;
+  }
+  html body[data-slug="index"] .card-grid {
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  html body[data-slug="index"] .glass-card {
+    min-height: 120px;
+    padding: 1rem 0.9rem;
+  }
+  html body[data-slug="index"] .card-icon {
+    width: 52px;
+    height: 52px;
+    margin-bottom: 0.7rem;
+  }
+  html body[data-slug="index"] .card-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  html body[data-slug="index"] .friend-link {
+    margin-top: 1.5rem;
+    padding: 0.5rem 1.2rem;
+  }
+}
+/* 平板窄栏（801-1199）在矮屏时卡片单列放不下，改双列 */
+@media (min-width: 800px) and (max-width: 1199px) and (max-height: 900px) {
+  html body[data-slug="index"] .card-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+}
