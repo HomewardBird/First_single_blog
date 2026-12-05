@@ -29,43 +29,43 @@
   }
 
   .sidebar.left .search {
-    display: contents !important;
+    display: contents ;
   }
 
   .sidebar.left .search-button {
-    display: none !important;
+    display: none ;
   }
 
   .sidebar.left .readermode {
-    display: none !important;
+    display: none ;
   }
 
   /* 移动端不提供目录标题折叠，始终显示完整目录。 */
   .sidebar.left .desktop-explorer {
-    display: none !important;
+    display: none ;
   }
 
   .left.sidebar .search-container {
-    z-index: 10020 !important;
+    z-index: 10020 ;
   }
 
   /* collapsed 仅表示抽屉关闭；目录内容不再被原生规则移出视口。 */
   .explorer.collapsed > .explorer-content {
-    transform: none !important;
-    visibility: visible !important;
+    transform: none ;
+    visibility: visible ;
   }
 
   .explorer.collapsed {
-    flex: 1 1 auto !important;
+    flex: 1 1 auto ;
   }
 
   .explorer.collapsed > .explorer-content {
-    transform: none !important;
-    visibility: visible !important;
+    transform: none ;
+    visibility: visible ;
   }
 
   .sidebar-close-btn {
-    display: inline-flex !important;
+    display: inline-flex ;
     align-self: flex-end;
     align-items: center;
     justify-content: center;
@@ -88,29 +88,29 @@
     transform: translateY(-1px);
   }
   .left.sidebar {
-    position: fixed !important;
-    top: 44px !important;
-    left: -100vw !important;
-    width: 100vw !important;
-    max-width: 100vw !important;
+    position: fixed ;
+    top: 44px ;
+    left: -100vw ;
+    width: 100vw ;
+    max-width: 100vw ;
     /* dvh 不支持时退化为 vh，保证抽屉始终盖满全屏（否则高度失效=内容高度，下方主页露出可点） */
-    height: calc(100vh - 44px) !important;
-    height: calc(100dvh - 44px) !important;
-    border-right: none !important;
+    height: calc(100vh - 44px) ;
+    height: calc(100dvh - 44px) ;
+    border-right: none ;
     /* 阻止抽屉内滚动穿透到下方主页（滚动链终止于本元素） */
-    overscroll-behavior: contain !important;
+    overscroll-behavior: contain ;
     /* 框架的移动端规则把侧栏改成横向排列（flex-direction:row），
        导致抽屉打开后标题/目录乱窜；抽屉必须竖排、可滚动 */
-    flex-direction: column !important;
-    align-items: stretch !important;
-    justify-content: flex-start !important;
-    gap: 0.6rem !important;
-    overflow-y: auto !important;
-    padding: 0.8rem 1.2rem 2rem !important;
-    z-index: 10005 !important;
+    flex-direction: column ;
+    align-items: stretch ;
+    justify-content: flex-start ;
+    gap: 0.6rem ;
+    overflow-y: auto ;
+    padding: 0.8rem 1.2rem 2rem ;
+    z-index: 10005 ;
   }
   .left.sidebar.open {
-    left: 0 !important;
+    left: 0 ;
   }
   html[data-theme="dark"] .sidebar-close-btn,
   html[saved-theme="dark"] .sidebar-close-btn {
@@ -125,14 +125,14 @@
 }
 @media (max-width: 480px) {
   .left.sidebar {
-    position: fixed !important;
-    top: 44px !important;
-    left: -100vw !important;
-    height: calc(100vh - 44px) !important;
-    height: calc(100dvh - 44px) !important;
+    position: fixed ;
+    top: 44px ;
+    left: -100vw ;
+    height: calc(100vh - 44px) ;
+    height: calc(100dvh - 44px) ;
   }
   .left.sidebar.open {
-    left: 0 !important;
+    left: 0 ;
   }
 }
 
@@ -142,70 +142,70 @@
  * 这里把插件抽屉改为普通文档流，只保留侧栏抽屉一个全屏导航层。 */
 @media (max-width: 800px) {
   .explorer .explorer-content {
-    position: static !important;
-    inset: auto !important;
-    z-index: auto !important;
-    transform: none !important;
-    visibility: visible !important;
-    overflow-y: auto !important;
-    margin-top: 0 !important;
-    padding: 0.5rem 0 1rem !important;
+    position: static ;
+    inset: auto ;
+    z-index: auto ;
+    transform: none ;
+    visibility: visible ;
+    overflow-y: auto ;
+    margin-top: 0 ;
+    padding: 0.5rem 0 1rem ;
   }
   /* 侧栏抽屉本身：接近不透明底色，背景图不穿透 */
   .left.sidebar {
-    background: var(--light) !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.5) !important;
-    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12) !important;
-    z-index: 10005 !important;
+    background: var(--light) ;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.5) ;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12) ;
+    z-index: 10005 ;
   }
 
   html[data-theme="dark"] .left.sidebar,
   html[saved-theme="dark"] .left.sidebar {
-    background: var(--light) !important;
+    background: var(--light) ;
   }
 }
 
 /* ====== 移除 OverflowList 底部渐隐遮罩（滚动提示效果） ====== */
 ul.overflow.gradient-active,
 ol.overflow.gradient-active {
-  -webkit-mask-image: none !important;
-  mask-image: none !important;
+  -webkit-mask-image: none ;
+  mask-image: none ;
 }
 
 /* ====== 移动端面板：恢复内容顺序（插件 order:-1 / margin:auto 干扰布局） ====== */
 @media (max-width: 800px) {
   .explorer {
-    order: 0 !important;
-    margin-top: 0 !important;
-    margin-bottom: 0 !important;
+    order: 0 ;
+    margin-top: 0 ;
+    margin-bottom: 0 ;
     /* 插件移动端规则把 explorer 压成 ~50px 并裁剪内容（overflow:hidden +
        align-self:flex-start），目录只显示“半行字”；必须占满宽度并完整展开 */
-    align-self: stretch !important;
-    flex: none !important;
-    flex-shrink: 0 !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-    height: auto !important;
-    width: 100% !important;
+    align-self: stretch ;
+    flex: none ;
+    flex-shrink: 0 ;
+    overflow-y: auto ;
+    overflow-x: hidden ;
+    height: auto ;
+    width: 100% ;
   }
 }
 
 /* ====== 移动端 800px 以下（右栏隐藏） ====== */
 @media (max-width: 800px) {
   .right.sidebar {
-    display: none !important;
+    display: none ;
   }
 }
 
 /* ====== 隐藏 Quartz 自带移动端目录按钮（顶栏左侧按钮已覆盖此功能） ====== */
 .explorer .mobile-explorer {
-  display: none !important;
+  display: none ;
 }
 
 /* 移动端目录由顶栏导航按钮控制，抽屉内不显示可折叠的目录标题。 */
 @media (max-width: 800px) {
   .sidebar.left .explorer .desktop-explorer {
-    display: none !important;
+    display: none ;
   }
 }
 
