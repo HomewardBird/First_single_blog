@@ -5959,3 +5959,19 @@ html body .page article table {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---- 顶栏跟随滚动：桌面端下滑收起、上滑露出 ---- */
+@media (min-width: 801px) {
+  html body #top-bar {
+    transition:
+      transform 0.28s var(--ui-ease),
+      background 0.2s ease,
+      box-shadow 0.2s ease,
+      opacity 0.2s ease;
+    will-change: transform;
+  }
+  html body #top-bar.tb-hidden {
+    transform: translateY(-105%);
+  }
+}
+

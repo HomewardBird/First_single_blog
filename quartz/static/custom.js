@@ -3468,11 +3468,25 @@
   var reduce =
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
+  var _tbLastY = 0
   function topbarScroll() {
     var bar = document.getElementById("top-bar")
     if (!bar) return
     var y = window.scrollY || document.documentElement.scrollTop || 0
     bar.classList.toggle("scrolled", y > 6)
+
+    // 桌面端：下滑收起顶栏、上滑露出（手机端顶栏承载抽屉按钮，不做隐藏）
+    var desktop = window.matchMedia && window.matchMedia("(min-width: 801px)").matches
+    if (!desktop) {
+      bar.classList.remove("tb-hidden")
+      _tbLastY = y
+      return
+    }
+    var dy = y - _tbLastY
+    if (y <= 120) bar.classList.remove("tb-hidden")
+    else if (dy > 4) bar.classList.add("tb-hidden")
+    else if (dy < -4) bar.classList.remove("tb-hidden")
+    _tbLastY = y
   }
 
   var io = null
