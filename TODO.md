@@ -33,9 +33,16 @@
 
 - [ ] **P1-5 SCSS 分层**
   把 5400+ 行拆成 `tokens / layout / components / themes / motion`，用 `@use`，并用 `@layer` 压低 `!important`。
+  - [x] 安全网：Playwright 视觉回归基线（4 页，`tests/visual`）
+  - [ ] 第 1 步：抽出 `@mixin dark` / `@mixin fc-override` 到 partial，再整体包 `@layer quartz-custom`
+  - [ ] 第 2 步：按连续区块拆 partials（`tokens / layout / components / themes / motion`）
+  - [ ] 第 3 步：分批去掉 `!important`
 
 - [ ] **P1-6 JS 模块化**
   拆成 8–10 个模块，统一 `nav` 事件 + cleanup，停止各处零散 `querySelector` 绑定，做幂等初始化。
+  - [x] 第 1 步：源码移到 `quartz/static-src/custom/index.js`，用 esbuild 打包回 `quartz/static/custom.js`（行为不变，测试+视觉 4/4 通过）
+  - [ ] 第 2 步：逐个抽出独立模块（顶栏/进场/阅读进度/音乐/设置面板/特效），每次提交单独验证
+  - [ ] 第 3 步：统一 `nav` 事件与 cleanup，幂等初始化
 
 - [ ] **P1-7 自定义 UI 插件化**
   顶栏、抽屉、背景层从核心 `CustomElements.tsx` / `renderPage.tsx` 挪到本地 component plugin，不再改 core。

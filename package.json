@@ -19,6 +19,8 @@
     "test": "tsx --test \"quartz/**/*.test.ts\" \"quartz/**/*.test.js\"",
     "profile": "0x -D prof ./quartz/bootstrap-cli.mjs build --concurrency=1",
     "install-plugins": "npx tsx ./quartz/plugins/loader/install-plugins.ts",
+    "custom-js:build": "esbuild quartz/static-src/custom/index.js --bundle --format=iife --target=es2020 --platform=browser --charset=utf8 --legal-comments=none --outfile=quartz/static/custom.js --log-level=warning",
+    "site:build": "npm run custom-js:build && node quartz/bootstrap-cli.mjs build",
     "visual:baseline": "playwright test --update-snapshots",
     "visual:test": "playwright test",
     "prebuild": "npm run install-plugins"
