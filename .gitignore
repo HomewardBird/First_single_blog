@@ -33,4 +33,9 @@ plugins/*/node_modules/
 # TypeScript build cache
 tsconfig.tsbuildinfo
 
+# Playwright 视觉测试产物
+test-results/
+playwright-report/
+blob-report/
+
 content/.obsidian/
