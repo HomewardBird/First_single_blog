@@ -4,9 +4,9 @@
 
 /* ====== 全局字体族：系统 UI 无衬线（标题正文统一） ====== */
 :root {
-  --bodyFont: #{$sys-sans} !important;
-  --headerFont: #{$sys-sans} !important;
-  --codeFont: #{$sys-mono} !important;
+  --bodyFont: #{$sys-sans} ;
+  --headerFont: #{$sys-sans} ;
+  --codeFont: #{$sys-mono} ;
 }
 
 html,
@@ -21,13 +21,13 @@ code,
 pre,
 kbd,
 samp {
-  font-family: #{$sys-sans} !important;
+  font-family: #{$sys-sans} ;
 }
 code,
 pre,
 kbd,
 samp {
-  font-family: #{$sys-mono} !important;
+  font-family: #{$sys-mono} ;
 }
 
 html[data-font-family="lxgw"] body,
@@ -50,7 +50,7 @@ html[data-font-family="noto"] h6,
 html[data-font-family="noto"] p,
 html[data-font-family="noto"] li,
 html[data-font-family="noto"] a {
-  font-family: var(--hb-selected-font), #{$sys-sans} !important;
+  font-family: var(--hb-selected-font), #{$sys-sans} ;
 }
 
 html {
@@ -85,10 +85,10 @@ h4 {
 
 /* ====== 全局隐藏滚动条（滚轮滚动不受影响） ====== */
 * {
-  scrollbar-width: none !important;
+  scrollbar-width: none ;
 }
 *::-webkit-scrollbar {
-  display: none !important;
+  display: none ;
 }
 
 /* ====== 防止移动端双击缩放 ====== */
