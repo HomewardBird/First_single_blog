@@ -1,0 +1,261 @@
+@use "hb-mixins" as *;
+
+@layer quartz-custom {
+
+/* ====== 加载等待界面 ====== */
+#page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--light);
+  transition: opacity 0.6s ease;
+  pointer-events: all;
+  opacity: 1;
+}
+
+#page-loader.show {
+  display: flex;
+}
+
+#page-loader.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#page-loader .loader-glass {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 1.5rem;
+}
+
+#page-loader .loader-orb {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: 50%;
+  background: var(--secondary);
+  animation: loader-float 2s ease-in-out infinite;
+}
+
+#page-loader .loader-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--secondary);
+  border-right-color: var(--tertiary);
+  animation: loader-spin 1.2s linear infinite;
+}
+
+#page-loader .loader-text {
+  color: var(--darkgray);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  opacity: 0;
+  animation: loader-fadein 0.6s ease forwards 0.3s;
+}
+
+@keyframes loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes loader-float {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 1;
+  }
+}
+
+@keyframes loader-fadein {
+  to {
+    opacity: 1;
+  }
+}
+
+#page-loader {
+  @include dark {
+    background: #161618;
+  }
+}
+
+#page-loader .loader-text {
+  @include dark {
+    color: #d4d4d4;
+  }
+}
+
+/* ====== 全屏图片背景（Blur-up 渐进加载） ====== */
+#bg-image-light,
+#bg-image-dark,
+#bg-image-light-pc,
+#bg-image-dark-pc {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  /* 平板/移动浏览器：地址栏随滚动收起/展开会让 100%（动态视口）高度实时变化，
+     object-fit:cover 因此反复缩放，背景忽大忽小；改用大视口高度固定尺寸 */
+  height: 100vh;
+  height: 100lvh;
+  /* 提升为独立合成层：滚动时背景不再参与重排重绘 */
+  transform: translateZ(0);
+  z-index: -2;
+  pointer-events: none;
+  display: none; /* 非当前主题的图直接不渲染 = 不下载（配合 loading=lazy 节省近一半带宽） */
+}
+.bg-layer img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* 极小模糊占位图（~1KB）：先渲染，高清图就绪后淡入覆盖 */
+.bg-layer .bg-thumb {
+  transform: scale(1.12);
+  filter: blur(6px) contrast(0.98) saturate(0.85);
+}
+.bg-layer .bg-full {
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  filter: blur(3px) contrast(0.98) saturate(0.85);
+}
+.bg-layer .bg-full.loaded {
+  opacity: 1;
+}
+
+/* 白天模式：提亮 + 降饱和，避免插画上盖白蒙版导致的“蒙灰感” */
+#bg-image-light .bg-full,
+#bg-image-light-pc .bg-full {
+  filter: blur(3px) brightness(1.1) contrast(0.98) saturate(0.72);
+}
+
+/* 背景图层图片：不受正文 img 全局 margin 影响（否则顶部露出 16px 白条） */
+.bg-layer img {
+  margin: 0 !important;
+  border-radius: 0;
+}
+
+/* 移动端：亮/暗切换（light_bg / dark_bg） */
+#bg-image-light {
+  display: block;
+}
+#bg-image-dark {
+  display: none;
+}
+html[data-theme="dark"] #bg-image-light,
+html[saved-theme="dark"] #bg-image-light {
+  display: none;
+}
+html[data-theme="dark"] #bg-image-dark,
+html[saved-theme="dark"] #bg-image-dark {
+  display: block;
+}
+
+/* PC：亮/暗切换（light.jpg / dark.webp） */
+#bg-image-light-pc {
+  display: block;
+}
+#bg-image-dark-pc {
+  display: none;
+}
+html[data-theme="dark"] #bg-image-light-pc,
+html[saved-theme="dark"] #bg-image-light-pc {
+  display: none;
+}
+html[data-theme="dark"] #bg-image-dark-pc,
+html[saved-theme="dark"] #bg-image-dark-pc {
+  display: block;
+}
+
+@media (max-width: 768px) {
+  #bg-image-light-pc,
+  #bg-image-dark-pc {
+    display: none !important;
+  }
+}
+
+@media (min-width: 769px) {
+  #bg-image-light,
+  #bg-image-dark {
+    display: none !important;
+  }
+}
+
+/* ====== 磨砂玻璃遮罩 ====== */
+/* 背景图自带静态 filter: blur，此处只做着色，不加 backdrop-filter（全屏动态模糊极耗性能） */
+#bg-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+  /* 中央径向压暗：让高亮插画中心退后，白卡自然凸显 */
+  background:
+    radial-gradient(ellipse 55% 45% at 50% 42%, rgba(31, 45, 61, 0.1), transparent 70%),
+    rgba(250, 248, 248, 0.45);
+  /* 切换页面时背景色需瞬间切换，避免米白→白色出现渐变 */
+  transition: none;
+}
+
+#bg-overlay {
+  @include dark {
+    background:
+      radial-gradient(ellipse 55% 45% at 50% 42%, rgba(0, 0, 0, 0.22), transparent 70%),
+      rgba(22, 22, 24, 0.45);
+  }
+}
+
+/* 移动端遮罩略浓保证可读 */
+@media (max-width: 768px) {
+  #bg-overlay {
+    background: rgba(250, 248, 248, 0.48);
+  }
+  #bg-overlay {
+    @include dark {
+      background: rgba(22, 22, 24, 0.48);
+    }
+  }
+}
+
+/* ====== 透明化 Quartz 默认背景 ====== */
+body,
+.page,
+main,
+article,
+.sidebar,
+.left-sidebar,
+.right-sidebar,
+.toc,
+.backlinks,
+header,
+nav,
+footer {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+}
