@@ -1,0 +1,672 @@
+@use "hb-mixins" as *;
+@use "hb-vars" as *;
+
+@layer quartz-custom {
+/* ================================================================
+   上一篇 / 下一篇：两个等宽矩形卡片，整块可点
+   （覆盖 folder-page 插件里那条较窄的行内布局）
+   ================================================================ */
+.page-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 1rem;
+  margin-top: 2.75rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid rgba(128, 128, 128, 0.16);
+  @include dark {
+    border-top-color: rgba(255, 255, 255, 0.09);
+  }
+}
+
+.page-pagination .pagination-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.32rem;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: calc(50% - 0.5rem);
+  min-height: 4.4rem;
+  padding: 1rem 1.25rem;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(31, 45, 61, 0.05),
+    0 6px 18px -8px rgba(31, 45, 61, 0.12);
+  text-decoration: none !important;
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    background 0.25s ease;
+  @include dark {
+    background: rgba(22, 22, 24, 0.35);
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.5);
+  }
+}
+
+.page-pagination .pagination-next {
+  margin-left: auto;
+  text-align: right;
+}
+
+.page-pagination .pagination-label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  opacity: 0.62;
+  transition: opacity 0.25s ease;
+}
+
+.page-pagination .pagination-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+  .page-pagination .pagination-item:hover {
+    transform: translateY(-3px);
+    border-color: var(--secondary);
+    box-shadow:
+      0 2px 4px rgba(31, 45, 61, 0.06),
+      0 14px 30px -12px rgba(31, 45, 61, 0.22);
+    @include dark {
+      border-color: var(--secondary);
+      box-shadow: 0 16px 34px -14px rgba(0, 0, 0, 0.65);
+    }
+  }
+  .page-pagination .pagination-item:hover .pagination-label {
+    opacity: 1;
+    color: var(--secondary) !important;
+  }
+}
+
+.page-pagination .pagination-item:active {
+  transform: translateY(0) scale(0.985);
+  transition: transform 0.06s ease;
+}
+
+.page-pagination .pagination-item:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+/* 窄屏：两张卡片改上下堆叠，避免文字被挤成一两个字 */
+@media (max-width: 600px) {
+  .page-pagination {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  /* 纵向排列时 flex: 1 1 0 会按剩余空间压缩卡片高度，
+     导致长标题溢出圆角框（min-height:0 会解除内容最小高度保护），
+     改为按内容撑开 */
+  .page-pagination .pagination-item {
+    flex: 0 0 auto;
+    max-width: 100%;
+    min-height: 3.5rem;
+    padding: 0.85rem 1rem;
+  }
+  /* 纵向排列时 margin-left:auto 属于交叉轴 auto margin，会取消 stretch，
+     使“下一篇”卡片缩成内容宽度，这里恢复整行宽度 */
+  .page-pagination .pagination-next {
+    margin-left: 0;
+  }
+}
+
+/* 触屏没有 hover，但浏览器点按后会把 :hover 粘在元素上：
+   base.scss 里的 a:hover 会让卡片文字变绿且不复原，这里覆盖回正常配色 */
+@media (hover: none) {
+  .page-pagination .pagination-item:hover,
+  .page-pagination .pagination-item:active {
+    color: var(--secondary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-pagination .pagination-item {
+    transition: none;
+  }
+}
+
+/* ================================================================
+   长公式 / 宽表格：手机端横向滑动阅读优化
+   （全局隐藏了滚动条，用两端渐隐提示“还能滑”，并尽量占满屏幕宽度）
+   ================================================================ */
+
+/* --- 块级公式：真正的块级 + 横向滚动 ---
+   base.scss 的 `.katex-display { display: initial }` 会把公式打回 inline，
+   长公式无法滚动，只能被卡片裁掉；而 KaTeX 自带 CSS 是运行时后注入的
+   （同优先级、更靠后），所以这里用 `article .katex-display` 提高优先级。 */
+article .katex-display {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain; /* 滑到头不再触发浏览器返回手势 */
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 公式窄时撑满容器居中，宽时按内容宽度滚动：
+   居中溢出会裁掉左端，width: max-content + min-width: 100% 保证左右都能滑到底 */
+article .katex-display > .katex {
+  width: max-content;
+  min-width: 100%;
+}
+
+/* 单行 $$…$$ 兜底：整段只有一个公式且被折行/超宽时，段落自身横滑
+   （类名由 custom.js 检测后添加，短公式段落不受影响） */
+article p.math-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+article p.math-scroll > .katex {
+  white-space: nowrap; /* 公式保持一行，靠段落横向滑动阅读 */
+}
+
+/* --- 横向滑动渐隐提示 ---
+   由 custom.js 给溢出容器套上 .scroll-hint，并按滚动位置切换 sh-left / sh-right */
+.scroll-hint {
+  position: relative;
+}
+.scroll-hint::before,
+.scroll-hint::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  z-index: 2;
+}
+.scroll-hint::before {
+  left: 0;
+  background: linear-gradient(to right, rgba(31, 45, 61, 0.2), transparent);
+}
+.scroll-hint::after {
+  right: 0;
+  background: linear-gradient(to left, rgba(31, 45, 61, 0.2), transparent);
+}
+.scroll-hint.sh-left::before,
+.scroll-hint.sh-right::after {
+  opacity: 1;
+}
+.scroll-hint {
+  @include dark {
+    &::before {
+      background: linear-gradient(to right, rgba(0, 0, 0, 0.55), transparent);
+    }
+    &::after {
+      background: linear-gradient(to left, rgba(0, 0, 0, 0.55), transparent);
+    }
+  }
+}
+
+/* --- 移动端：顶层滚动区域破出卡片左右内边距，占满可用宽度 ---
+   （.sh-top 由 custom.js 只加在直接位于正文顶层的滚动块上，
+   避免 callout / 引用块里的表格溢出气泡边框） */
+@media (max-width: 800px) {
+  .scroll-hint.sh-top {
+    margin-left: -2rem !important;
+    margin-right: -2rem !important;
+  }
+
+  /* 表格：列保底宽度，宁可整体横向滑动，也不把每列挤成两三个字；
+     配合 JS 的两端渐隐提示，横滑才发现得了 */
+  .table-container th,
+  .table-container td {
+    min-width: 7em;
+    padding: 0.35rem 0.55rem;
+    font-size: 0.92rem;
+  }
+  .table-container > table {
+    margin: 0.75rem 1rem;
+  }
+
+  /* 块级公式在手机上略微缩小，减少滑动次数 */
+  article .katex-display > .katex {
+    font-size: 1.08em;
+  }
+}
+
+/* ================================================================
+   2026-10 精修：首页可读性、移动端密度、键盘可达性
+   ================================================================ */
+
+/* 公告卡：提高不透明度与文字对比，联系方式单独成行 */
+html body[data-slug="index"] .welcome-pill {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(255, 255, 255, 0.6);
+  color: #374151;
+  box-shadow: 0 10px 30px rgba(31, 45, 61, 0.1);
+}
+
+html body[data-slug="index"] .notice-list li + li {
+  margin-top: 0.18rem;
+}
+
+html body[data-slug="index"] .notice-list .notice-contact {
+  margin-top: 0.55rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed rgba(128, 128, 128, 0.28);
+}
+
+html[data-theme="dark"] body[data-slug="index"] .welcome-pill,
+html[saved-theme="dark"] body[data-slug="index"] .welcome-pill {
+  background: rgba(22, 22, 24, 0.6);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #d6d6d6;
+}
+
+/* 移动端：压缩卡片高度与留白，让三张卡与友链更快进入视野 */
+@media (max-width: 800px) {
+  html body[data-slug="index"] .home-header {
+    margin-bottom: 1.8rem;
+  }
+
+  html body[data-slug="index"] .welcome-pill {
+    padding: 1rem 1.1rem;
+    font-size: 0.88rem;
+    line-height: 1.75;
+  }
+
+  html body[data-slug="index"] .card-grid {
+    gap: 0.85rem;
+    margin-bottom: 2rem;
+  }
+
+  html body[data-slug="index"] .glass-card {
+    min-height: 0;
+    padding: 1.15rem 1rem;
+  }
+
+  html body[data-slug="index"] .card-icon {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 0.55rem;
+  }
+
+  html body[data-slug="index"] .card-icon svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  html body[data-slug="index"] .card-desc {
+    line-height: 1.6;
+  }
+
+  html body[data-slug="index"] .friend-link {
+    margin-top: 2rem;
+  }
+}
+
+/* 键盘焦点：顶栏按钮、卡片与正文链接都给出清晰轮廓 */
+#top-bar button:focus-visible,
+#hamburger-menu button:focus-visible,
+html body[data-slug="index"] .glass-card:focus-visible,
+html body[data-slug="index"] .friend-link:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 3px;
+}
+
+/* 顶栏设置按钮已改为滑杆图标，保留 18px 视觉尺寸 */
+.hamburger-btn > svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* 菜单遮罩从顶栏下方开始：顶栏的设置/主题/搜索按钮保持可点，
+   也兑现“再次点击设置按钮关闭面板”的交互 */
+#hamburger-backdrop {
+  top: 44px;
+}
+
+/* ================================================================
+   B 方案：首页头图 hero + 干净内容（图像做主角）
+   ================================================================ */
+
+/* 首页不再使用全屏模糊壁纸，改用顶部清晰头图；
+   保留 #bg-overlay 以便背景色在头图下方生效 */
+html body[data-slug="index"] #bg-image-light,
+html body[data-slug="index"] #bg-image-dark,
+html body[data-slug="index"] #bg-image-light-pc,
+html body[data-slug="index"] #bg-image-dark-pc {
+  display: none !important;
+}
+
+/* 首页未选颜色时遮罩透明，选色后由内联背景色覆盖（头图下方即变色） */
+html body[data-slug="index"][data-bg-color="default"] #bg-overlay {
+  background: transparent;
+}
+
+/* 头图：清晰、电影感、顶部标题叠加 */
+.home-hero {
+  position: relative;
+  width: 100%;
+  height: 38vh;
+  min-height: 260px;
+  max-height: 380px;
+  margin: 0.25rem 0 2.25rem;
+  border-radius: 20px;
+  overflow: hidden;
+  background-color: #1b2430;
+  background-image: url("/static/light.webp?v=hero1");
+  background-size: cover;
+  background-position: center 30%;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  box-shadow: 0 24px 60px -28px rgba(31, 45, 61, 0.4);
+}
+.home-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.32) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.16) 0%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.3) 70%, rgba(0, 0, 0, 0.55) 100%);
+}
+html[data-theme="dark"] .home-hero,
+html[saved-theme="dark"] .home-hero {
+  background-image: url("/static/dark.webp?v=hero1");
+}
+@media (max-width: 768px) {
+  html body[data-slug="index"] .home-wrapper {
+    padding-top: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  html body[data-slug="index"] .home-main {
+    padding-left: 1.2rem;
+    padding-right: 1.2rem;
+  }
+  .home-hero {
+    /* 顶格满宽：100vw + 居中偏移，绕开 #quartz-body 在移动端自带的 1rem 左右内边距 */
+    position: relative;
+    left: 50%;
+    width: 100vw;
+    max-width: 100vw;
+    transform: translateX(-50%);
+    height: clamp(170px, 26vh, 220px);
+    min-height: 0;
+    max-height: none;
+    margin: 0 0 1.6rem;
+    border-radius: 0;
+    box-shadow: none;
+    /* 改用横图：横图在宽扁的横幅里按高度铺满，纵向不裁切，人物头不会被切 */
+    background-image: url("/static/light.webp?v=hero1");
+    background-position: center center;
+  }
+  html[data-theme="dark"] .home-hero,
+  html[saved-theme="dark"] .home-hero {
+    background-image: url("/static/dark.webp?v=hero1");
+    background-position: center center;
+  }
+  .home-hero::after {
+    background:
+      radial-gradient(ellipse at 50% 32%, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0.34) 100%),
+      linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0) 28%, rgba(0, 0, 0, 0.36) 66%, rgba(0, 0, 0, 0.62) 100%);
+  }
+}
+@media (max-width: 480px) {
+  html body[data-slug="index"] .home-main {
+    padding-left: 0.8rem;
+    padding-right: 0.8rem;
+  }
+}
+.hero-inner {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 0 1.2rem;
+}
+.hero-inner::before {
+  content: "";
+  position: absolute;
+  inset: -1.6rem -3rem;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(0, 0, 0, 0.46) 0%,
+    rgba(0, 0, 0, 0.28) 45%,
+    rgba(0, 0, 0, 0) 72%
+  );
+}
+html body[data-slug="index"] .home-hero .site-title {
+  color: #fff !important;
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: #fff !important;
+  font-size: clamp(2rem, 5vw, 3.1rem) !important;
+  letter-spacing: 0.12em !important;
+  margin: 0 0 0.7rem !important;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.5);
+}
+html body[data-slug="index"] .home-hero .random-quote {
+  color: rgba(255, 255, 255, 0.96) !important;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.85),
+    0 2px 10px rgba(0, 0, 0, 0.7),
+    0 0 28px rgba(0, 0, 0, 0.55);
+  font-size: 1rem;
+  opacity: 1;
+  margin: 0;
+}
+
+/* 头图下方内容走干净底色 */
+html body[data-slug="index"] .home-main {
+  position: relative;
+  z-index: 1;
+}
+
+/* 卡片：去三色、去光环，实色细边 + 单层柔和投影 */
+html body[data-slug="index"] .glass-card {
+  background: #ffffff !important;
+  border: 1px solid rgba(17, 24, 39, 0.08) !important;
+  border-radius: 16px !important;
+  box-shadow:
+    0 1px 2px rgba(17, 24, 39, 0.04),
+    0 14px 30px -20px rgba(17, 24, 39, 0.28) !important;
+  margin-top: 0 !important;
+  opacity: 1 !important;
+}
+html[data-theme="dark"] body[data-slug="index"] .glass-card,
+html[saved-theme="dark"] body[data-slug="index"] .glass-card {
+  background: #1d1e22 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+@media (hover: hover) {
+  html body[data-slug="index"] .glass-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(17, 24, 39, 0.14) !important;
+    box-shadow:
+      0 1px 2px rgba(17, 24, 39, 0.04),
+      0 22px 44px -22px rgba(17, 24, 39, 0.34) !important;
+  }
+  html[data-theme="dark"] body[data-slug="index"] .glass-card:hover,
+  html[saved-theme="dark"] body[data-slug="index"] .glass-card:hover {
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.6) !important;
+  }
+}
+
+/* 三张卡统一：去掉彩色描边与光环变量 */
+html body[data-slug="index"] .card-accent-blue,
+html body[data-slug="index"] .card-accent-teal,
+html body[data-slug="index"] .card-accent-violet {
+  border-color: rgba(17, 24, 39, 0.08) !important;
+  --card-ring: 17, 24, 39;
+}
+
+/* 图标统一为单一主色，不再蓝/青/紫三色 */
+html body[data-slug="index"] .glass-card .card-icon {
+  background: rgba(40, 75, 99, 0.08) !important;
+  color: var(--secondary) !important;
+}
+html[data-theme="dark"] body[data-slug="index"] .glass-card .card-icon,
+html[saved-theme="dark"] body[data-slug="index"] .glass-card .card-icon {
+  background: rgba(123, 151, 170, 0.16) !important;
+  color: #8ab0d9 !important;
+}
+
+/* 公告：收窄居中的紧凑卡片 */
+html body[data-slug="index"] .welcome-pill {
+  width: 100% !important;
+  max-width: 600px !important;
+  margin: 0 auto 2.25rem !important;
+  padding: 1.1rem 1.5rem 1.2rem !important;
+  background: #ffffff !important;
+  border: 1px solid rgba(17, 24, 39, 0.08) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 12px 30px -20px rgba(17, 24, 39, 0.3) !important;
+  text-align: left;
+}
+html body[data-slug="index"] .welcome-pill .notice-header {
+  margin: 0 0 0.55rem !important;
+}
+html body[data-slug="index"] .welcome-pill .notice-title {
+  font-size: 0.75rem !important;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--secondary) !important;
+  text-transform: none;
+}
+html body[data-slug="index"] .welcome-pill .notice-list {
+  margin: 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+  font-size: 0.9rem;
+  line-height: 1.72;
+  color: var(--darkgray);
+}
+html body[data-slug="index"] .welcome-pill .notice-list li {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+html body[data-slug="index"] .welcome-pill .notice-list li + li {
+  margin-top: 0.16rem !important;
+}
+html body[data-slug="index"] .welcome-pill .notice-list .notice-lead {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--dark);
+}
+html[data-theme="dark"] body[data-slug="index"] .welcome-pill,
+html[saved-theme="dark"] body[data-slug="index"] .welcome-pill {
+  background: #1d1e22 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 12px 30px -20px rgba(0, 0, 0, 0.7) !important;
+  color: #d6d6d6;
+}
+
+/* 友链：去掉胶囊卡片，回归一行文字 */
+html body[data-slug="index"] .friend-link {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--gray) !important;
+}
+
+/* 中文标题字距收紧，层级更利落 */
+h1,
+h2,
+h3 {
+  letter-spacing: 0.02em;
+}
+
+/* ================================================================
+   A 方案：桌面端头图满宽（横跨整个视口），侧栏与内容下移到头图之下
+   ================================================================ */
+@media (min-width: 1200px) {
+  html body[data-slug="index"] {
+    --hero-h: clamp(300px, 40vh, 460px);
+  }
+
+  /* 解除 .home-wrapper 的定位，让 hero 相对视口（初始包含块）定位 */
+  html body[data-slug="index"] .home-wrapper {
+    position: static !important;
+    z-index: auto !important;
+  }
+
+  /* 头图：贴顶满宽，紧接固定顶栏下方 */
+  html body[data-slug="index"] .home-hero {
+    position: absolute !important;
+    top: 44px !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: var(--hero-h) !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    z-index: 0 !important;
+    background-position: center 38% !important;
+  }
+
+  /* 首页取消"固定左栏 + 内容让位"，恢复三栏网格，
+     这样侧栏会自然流到头图下方，而不是盖在头图上 */
+  html body[data-slug="index"] .page > #quartz-body {
+    margin-left: 0 !important;
+  }
+  /* 右栏在首页为空，原规则会退化成单列并把左栏挤出网格；
+     这里显式改成"左栏 + 正文"两栏，让左栏留在正文左侧 */
+  html body[data-slug="index"] #quartz-body {
+    grid-template-columns: 320px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-sidebar-left grid-center"
+      "grid-sidebar-left grid-footer" !important;
+    /* 把网格整体下移到头图底部，侧栏与正文从图下开始 */
+    padding-top: calc(44px + var(--hero-h)) !important;
+  }
+  html body[data-slug="index"] .page > #quartz-body:has(.right.sidebar:empty) {
+    grid-template-columns: 320px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-sidebar-left grid-center"
+      "grid-sidebar-left grid-footer" !important;
+  }
+  html body[data-slug="index"] #quartz-body:has(.explorer.collapsed) {
+    grid-template-columns: 320px minmax(0, 1fr) !important;
+    grid-template-rows: auto auto !important;
+    grid-template-areas:
+      "grid-sidebar-left grid-center"
+      "grid-sidebar-left grid-footer" !important;
+  }
+  html body[data-slug="index"] .left.sidebar {
+    position: sticky !important;
+    top: 44px !important;
+    left: auto !important;
+    bottom: auto !important;
+    width: auto !important;
+    height: 100vh !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border-right: none !important;
+    box-shadow: none !important;
+    padding-top: 0.75rem !important;
+  }
+
+  /* 头图下方留一点呼吸，正文不再紧贴 */
+  html body[data-slug="index"] .home-main {
+    padding-top: 0.5rem;
+  }
+}
+}
