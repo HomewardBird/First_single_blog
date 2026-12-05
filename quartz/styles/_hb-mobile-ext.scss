@@ -1,0 +1,212 @@
+@layer quartz-custom {
+/* ====== 移动端适配 ====== */
+#sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 12, 0.62);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 10004;
+}
+
+#sidebar-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (max-width: 800px) {
+  #hamburger-backdrop,
+  #sidebar-backdrop {
+    background: rgba(15, 23, 42, 0.84);
+  }
+
+  #sidebar-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .sidebar.left .search {
+    display: contents !important;
+  }
+
+  .sidebar.left .search-button {
+    display: none !important;
+  }
+
+  .sidebar.left .readermode {
+    display: none !important;
+  }
+
+  /* 移动端不提供目录标题折叠，始终显示完整目录。 */
+  .sidebar.left .desktop-explorer {
+    display: none !important;
+  }
+
+  .left.sidebar .search-container {
+    z-index: 10020 !important;
+  }
+
+  /* collapsed 仅表示抽屉关闭；目录内容不再被原生规则移出视口。 */
+  .explorer.collapsed > .explorer-content {
+    transform: none !important;
+    visibility: visible !important;
+  }
+
+  .explorer.collapsed {
+    flex: 1 1 auto !important;
+  }
+
+  .explorer.collapsed > .explorer-content {
+    transform: none !important;
+    visibility: visible !important;
+  }
+
+  .sidebar-close-btn {
+    display: inline-flex !important;
+    align-self: flex-end;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    margin: 0 0 0.15rem auto;
+    border: 1px solid rgba(128, 128, 128, 0.16);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    color: var(--dark);
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    z-index: 1;
+  }
+  .sidebar-close-btn:hover {
+    background: rgba(128, 128, 128, 0.08);
+    border-color: rgba(128, 128, 128, 0.2);
+    transform: translateY(-1px);
+  }
+  .left.sidebar {
+    position: fixed !important;
+    top: 44px !important;
+    left: -100vw !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    /* dvh 不支持时退化为 vh，保证抽屉始终盖满全屏（否则高度失效=内容高度，下方主页露出可点） */
+    height: calc(100vh - 44px) !important;
+    height: calc(100dvh - 44px) !important;
+    border-right: none !important;
+    /* 阻止抽屉内滚动穿透到下方主页（滚动链终止于本元素） */
+    overscroll-behavior: contain !important;
+    /* 框架的移动端规则把侧栏改成横向排列（flex-direction:row），
+       导致抽屉打开后标题/目录乱窜；抽屉必须竖排、可滚动 */
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 0.6rem !important;
+    overflow-y: auto !important;
+    padding: 0.8rem 1.2rem 2rem !important;
+    z-index: 10005 !important;
+  }
+  .left.sidebar.open {
+    left: 0 !important;
+  }
+  html[data-theme="dark"] .sidebar-close-btn,
+  html[saved-theme="dark"] .sidebar-close-btn {
+    color: #ebebec;
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  html[data-theme="dark"] .sidebar-close-btn:hover,
+  html[saved-theme="dark"] .sidebar-close-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+  }
+}
+@media (max-width: 480px) {
+  .left.sidebar {
+    position: fixed !important;
+    top: 44px !important;
+    left: -100vw !important;
+    height: calc(100vh - 44px) !important;
+    height: calc(100dvh - 44px) !important;
+  }
+  .left.sidebar.open {
+    left: 0 !important;
+  }
+}
+
+/* ====== 移动端：禁用插件原生 explorer 抽屉，统一使用侧栏抽屉 ======
+ * 插件抽屉（inset:0 全屏滑入）与自定义侧栏抽屉（left:-100vw → 0）
+ * 会同时打开、双层覆盖，产生"标题居中/内容挤顶/难以关闭"的诡异排版。
+ * 这里把插件抽屉改为普通文档流，只保留侧栏抽屉一个全屏导航层。 */
+@media (max-width: 800px) {
+  .explorer .explorer-content {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    transform: none !important;
+    visibility: visible !important;
+    overflow-y: auto !important;
+    margin-top: 0 !important;
+    padding: 0.5rem 0 1rem !important;
+  }
+  /* 侧栏抽屉本身：接近不透明底色，背景图不穿透 */
+  .left.sidebar {
+    background: var(--light) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.5) !important;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12) !important;
+    z-index: 10005 !important;
+  }
+
+  html[data-theme="dark"] .left.sidebar,
+  html[saved-theme="dark"] .left.sidebar {
+    background: var(--light) !important;
+  }
+}
+
+/* ====== 移除 OverflowList 底部渐隐遮罩（滚动提示效果） ====== */
+ul.overflow.gradient-active,
+ol.overflow.gradient-active {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+
+/* ====== 移动端面板：恢复内容顺序（插件 order:-1 / margin:auto 干扰布局） ====== */
+@media (max-width: 800px) {
+  .explorer {
+    order: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    /* 插件移动端规则把 explorer 压成 ~50px 并裁剪内容（overflow:hidden +
+       align-self:flex-start），目录只显示“半行字”；必须占满宽度并完整展开 */
+    align-self: stretch !important;
+    flex: none !important;
+    flex-shrink: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    height: auto !important;
+    width: 100% !important;
+  }
+}
+
+/* ====== 移动端 800px 以下（右栏隐藏） ====== */
+@media (max-width: 800px) {
+  .right.sidebar {
+    display: none !important;
+  }
+}
+
+/* ====== 隐藏 Quartz 自带移动端目录按钮（顶栏左侧按钮已覆盖此功能） ====== */
+.explorer .mobile-explorer {
+  display: none !important;
+}
+
+/* 移动端目录由顶栏导航按钮控制，抽屉内不显示可折叠的目录标题。 */
+@media (max-width: 800px) {
+  .sidebar.left .explorer .desktop-explorer {
+    display: none !important;
+  }
+}
+
+}
