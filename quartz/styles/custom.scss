@@ -4,97 +4,9 @@
 @use "hb-bg" as *;
 @use "hb-home" as *;
 @use "hb-shell" as *;
+@use "hb-theme-text" as *;
 
 @layer quartz-custom {
-
-/* 字体颜色模式 (深色/浅色/灰色/复古/蓝调) */
-html body[data-font-dark="true"] {
-  @include fc-override {
-    color: #2b2b2b !important;
-  }
-}
-html body[data-font-dark="true"] a {
-  color: #284b63 !important;
-}
-html body[data-font-dark="true"] .card-desc,
-html body[data-font-dark="true"] .shelf-desc,
-html body[data-font-dark="true"] .shelf-header h2,
-html body[data-font-dark="true"] .content-meta {
-  color: #4e4e4e !important;
-}
-
-html body[data-font-light="true"] {
-  @include fc-override {
-    color: #ebebec !important;
-  }
-}
-html body[data-font-light="true"] a {
-  color: #a4c8f0 !important;
-}
-html body[data-font-light="true"] .card-desc,
-html body[data-font-light="true"] .shelf-desc,
-html body[data-font-light="true"] .shelf-header h2,
-html body[data-font-light="true"] .content-meta {
-  color: #b8b8b8 !important;
-}
-
-html body[data-font-gray="true"] {
-  @include fc-override {
-    color: #4e4e4e !important;
-  }
-}
-html body[data-font-gray="true"] a {
-  color: #4e4e4e !important;
-}
-
-html body[data-font-sepia="true"] {
-  @include fc-override {
-    color: #8b6914 !important;
-  }
-}
-html body[data-font-sepia="true"] a {
-  color: #7b5900 !important;
-}
-
-html body[data-font-blue="true"] {
-  @include fc-override {
-    color: #88aacc !important;
-  }
-}
-html body[data-font-blue="true"] a {
-  color: #6699cc !important;
-}
-
-/* 背景自适应字体颜色 */
-html body[data-bg-light="true"] {
-  @include fc-override {
-    color: #2b2b2b !important;
-  }
-}
-html body[data-bg-light="true"] a {
-  color: #284b63 !important;
-}
-html body[data-bg-light="true"] .card-desc,
-html body[data-bg-light="true"] .shelf-desc,
-html body[data-bg-light="true"] .shelf-header h2,
-html body[data-bg-light="true"] .content-meta {
-  color: #4e4e4e !important;
-}
-
-html body[data-bg-dark="true"] {
-  @include fc-override {
-    color: #ebebec !important;
-  }
-}
-html body[data-bg-dark="true"] a {
-  color: #a4c8f0 !important;
-}
-html body[data-bg-dark="true"] .card-desc,
-html body[data-bg-dark="true"] .shelf-desc,
-html body[data-bg-dark="true"] .shelf-header h2,
-html body[data-bg-dark="true"] .content-meta {
-  color: #b8b8b8 !important;
-}
 
 /* ================================================================
    首页专属样式
