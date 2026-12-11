@@ -7,7 +7,7 @@ description: 鸟落羽而栖，念落笔而安。「羽栖」是安巢鸟的个�
 <section class="home-hero">
 <div class="hero-inner">
 <h1 class="site-title">羽栖</h1>
-<p class="random-quote" id="random-quote">「 正在加载… 」</p>
+<p class="random-quote" id="random-quote">「 … 」</p>
 </div>
 </section>
 
@@ -26,7 +26,12 @@ description: 鸟落羽而栖，念落笔而安。「羽栖」是安巢鸟的个�
 <span class="pinned-arrow" aria-hidden="true">→</span>
 </a>
 
-<div id="latest-posts" class="latest-posts"><p class="latest-empty">加载中…</p></div>
+<div id="latest-posts" class="latest-posts">
+<div class="post-cards hb-skeleton" aria-hidden="true">
+<span class="hb-skel-card"><span class="hb-skel-line w60"></span><span class="hb-skel-line w90"></span><span class="hb-skel-line w40"></span></span>
+<span class="hb-skel-card"><span class="hb-skel-line w60"></span><span class="hb-skel-line w90"></span><span class="hb-skel-line w40"></span></span>
+</div>
+</div>
 
 </div>
 </div>

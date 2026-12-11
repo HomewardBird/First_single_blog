@@ -122,7 +122,13 @@ export default (() => {
               ? JSResourceToScriptElement({ ...res, src: localizeResource(res.src) }, true)
               : JSResourceToScriptElement(res, true),
           )}
-        {fileData.slug !== "index" && (
+        {fileData.slug === "index" ? (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(){try{var d=document.documentElement.getAttribute('saved-theme')==='dark';var m=window.matchMedia('(max-width:768px)').matches;var l=document.createElement('link');l.rel='preload';l.as='image';l.setAttribute('fetchpriority','high');l.href=m?('/static/'+(d?'dark':'light')+'.webp?v=hero1'):('/static/'+(d?'hero-dark':'hero-light')+'.webp?v=hero2');document.head.appendChild(l);}catch(e){}})();`,
+            }}
+          />
+        ) : (
           <script
             dangerouslySetInnerHTML={{
               __html: `(function(){try{var u=${JSON.stringify(bgUrls)};var d=document.documentElement.getAttribute('saved-theme')==='dark';var m=window.matchMedia('(max-width:768px)').matches;var l=document.createElement('link');l.rel='preload';l.as='image';l.setAttribute('fetchpriority','high');l.href=m?(d?u.darkMobile:u.lightMobile):(d?u.dark:u.light);document.head.appendChild(l);}catch(e){}})();`,

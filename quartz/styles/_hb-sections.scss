@@ -358,7 +358,7 @@ html body[data-slug="index"][data-bg-color="default"] #bg-overlay {
   border-radius: 20px;
   overflow: hidden;
   background-color: #1b2430;
-  background-image: url("/static/light.webp?v=hero1");
+  background-image: url("/static/hero-light.webp?v=hero2");
   background-size: cover;
   background-position: center 30%;
   background-repeat: no-repeat;
@@ -380,7 +380,7 @@ html body[data-slug="index"][data-bg-color="default"] #bg-overlay {
 }
 html[data-theme="dark"] .home-hero,
 html[saved-theme="dark"] .home-hero {
-  background-image: url("/static/dark.webp?v=hero1");
+  background-image: url("/static/hero-dark.webp?v=hero2");
 }
 @media (max-width: 768px) {
   html body[data-slug="index"] .home-wrapper {
@@ -447,15 +447,28 @@ html[saved-theme="dark"] .home-hero {
   );
 }
 html body[data-slug="index"] .home-hero .site-title {
-  color: #fff ;
+  color: #bfb0f7 ;
   background: none ;
   -webkit-background-clip: border-box ;
   background-clip: border-box ;
-  -webkit-text-fill-color: #fff ;
+  -webkit-text-fill-color: #bfb0f7 ;
   font-size: clamp(2rem, 5vw, 3.1rem) ;
   letter-spacing: 0.12em ;
   margin: 0 0 0.7rem ;
-  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.5);
+  /* 深紫窄边(可读性) + 很浅的淡紫光晕(梦幻) */
+  text-shadow:
+    0 1px 2px rgba(40, 14, 90, 0.6),
+    0 0 2px rgba(40, 14, 90, 0.75),
+    0 0 26px rgba(210, 196, 255, 0.5) ;
+}
+/* 黑夜：蓝紫色文字 + 很浅的光晕 */
+html[data-theme="dark"] body[data-slug="index"] .home-hero .site-title,
+html[saved-theme="dark"] body[data-slug="index"] .home-hero .site-title {
+  color: #8f90ff ;
+  -webkit-text-fill-color: #8f90ff ;
+  text-shadow:
+    0 0 12px rgba(150, 150, 255, 0.5),
+    0 2px 18px rgba(0, 0, 0, 0.4) ;
 }
 html body[data-slug="index"] .home-hero .random-quote {
   color: rgba(255, 255, 255, 0.96) ;

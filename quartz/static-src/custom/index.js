@@ -41,24 +41,41 @@
   }
 
   // ====================================================================
-  //  Music Player：拆分到 static/music.js，首帧后按需加载（减少首屏解析）
+  //  SPA 导航事件总线：所有 nav / render 回调集中注册、按序执行
+  //  - 每个回调必须幂等（重复执行安全）
+  //  - 单个回调抛错不影响后续回调（等价于原生多监听器互相隔离的行为）
   // ====================================================================
-  function loadMusicScript() {
-    if (window.__musicLoaded || window.__music) return
-    window.__musicLoaded = true
-    var s = document.createElement("script")
-    s.src = getBp() + "/static/music.js"
-    s.async = true
-    s.onerror = function () {
-      window.__musicLoaded = false
-    }
-    document.body.appendChild(s)
+  var _navHandlers = []
+  var _renderHandlers = []
+  function onNav(fn) {
+    if (typeof fn === "function") _navHandlers.push(fn)
   }
+  function onRender(fn) {
+    if (typeof fn === "function") _renderHandlers.push(fn)
+  }
+  function _flushHandlers(handlers) {
+    for (var i = 0; i < handlers.length; i++) {
+      try {
+        handlers[i]()
+      } catch (e) {
+        console.error("[hb] nav handler failed", e)
+      }
+    }
+  }
+  document.addEventListener("nav", function () {
+    _flushHandlers(_navHandlers)
+  })
+  document.addEventListener("render", function () {
+    _flushHandlers(_renderHandlers)
+  })
+  // 供本文件后续 IIFE 复用同一总线，避免各自再挂 nav/render 监听
+  window.__hbOnNav = onNav
+  window.__hbOnRender = onRender
 
   var _toastTimer = null
   function createToast(text, link, dur, cls) {
     dur = dur || 2000
-    cls = cls || "music-toast"
+    cls = cls || "hb-toast"
     var old = document.querySelector("." + cls)
     if (old) old.remove()
     if (_toastTimer) {
@@ -465,22 +482,6 @@
     }
   }
 
-  function syncMusicUI() {
-    if (!window.__music) return
-    var vol = window.__music.getVolume()
-    var loop = window.__music.getLoop()
-    var vs = document.querySelector(".hb-vol-slider")
-    if (vs) vs.value = vol.toString()
-    var vl = document.querySelector(".hb-vol-label")
-    if (vl) vl.textContent = vol.toFixed(2)
-    var lb = document.querySelector(".hb-loop-btn")
-    if (lb) {
-      lb.textContent = loop ? "🔂" : "🔁"
-      lb.classList.toggle("active", loop)
-    }
-  }
-  window.__hbSyncMusicUI = syncMusicUI
-
   // ====================================================================
   //  Reading progress save / restore
   // ====================================================================
@@ -511,7 +512,7 @@
     })
   }
 
-  document.addEventListener("nav", function () {
+  function handleNav() {
     lazyLoadImages()
     setupBgBlurUp()
     injectHomeLink()
@@ -523,14 +524,12 @@
     setTimeout(function () {
       hideNavItem("个人博客")
     }, 150)
-    // 移动端：导航后强制收起目录面板
-    if (isMobileUI()) closeSidebar()
     if (!document.getElementById("hamburger-menu")) {
       rebuildUI()
-      syncMusicUI()
     } else {
       closeHamburger()
     }
+    // 移动端：导航后强制收起目录面板
     closeSidebar()
     var tbT = document.querySelector("#top-bar .top-bar-title")
     if (tbT) tbT.textContent = document.title || "羽栖"
@@ -538,7 +537,8 @@
     // 首页恢复图片背景；子页面自动纯色；用户手动选过的颜色则全站沿用
     applyAutoBg(getSlug())
     loadDailyQuote()
-  })
+  }
+  onNav(handleNav)
 
   // ====================================================================
   //  Toast
@@ -1030,13 +1030,6 @@
       document.body.appendChild(sidebarBackdrop)
     }
     attachHandlers()
-    if (window.__music) {
-      var st = window.__music.getState()
-      var pb = document.querySelector(".hb-music-play")
-      if (pb) pb.textContent = st.playing ? "\u23F8" : "\u25B6"
-      var tn = document.querySelector(".hb-music-track")
-      if (tn) tn.textContent = st.track || "未播放"
-    }
   }
 
   function buildMenuHTML() {
@@ -1114,22 +1107,6 @@
         })
         .join(""),
       "</div></div>",
-      '<div class="hb-section"><div class="hb-title">🎵 音乐</div>',
-      '<div class="hb-music-row">',
-      '<button class="hb-music-btn hb-music-prev" title="上一首">⏮</button>',
-      '<button class="hb-music-btn hb-music-play" title="播放/暂停">▶</button>',
-      '<button class="hb-music-btn hb-music-next" title="下一首">⏭</button>',
-      "</div>",
-      '<div class="hb-music-track">未播放</div>',
-      '<div class="hb-volume-row">',
-      '<span class="hb-vol-icon">🔊</span>',
-      '<input type="range" class="hb-vol-slider" min="0" max="1" step="0.05" value="1">',
-      '<span class="hb-vol-label">1.00</span>',
-      "</div>",
-      '<div class="hb-loop-row">',
-      '<button class="hb-loop-btn" title="循环模式">🔁</button>',
-      "</div>",
-      "</div>",
     ].join("")
   }
 
@@ -1232,47 +1209,6 @@
     }
     ;[
       [
-        ".hb-music-play",
-        "click",
-        function () {
-          if (window.__music) window.__music.toggle()
-        },
-      ],
-      [
-        ".hb-music-next",
-        "click",
-        function () {
-          if (window.__music) window.__music.next()
-        },
-      ],
-      [
-        ".hb-music-prev",
-        "click",
-        function () {
-          if (window.__music) window.__music.prev()
-        },
-      ],
-      [
-        ".hb-vol-slider",
-        "input",
-        function () {
-          var v = parseFloat(this.value)
-          if (window.__music) window.__music.setVolume(v)
-          var l = document.querySelector(".hb-vol-label")
-          if (l) l.textContent = v.toFixed(2)
-        },
-      ],
-      [
-        ".hb-loop-btn",
-        "click",
-        function () {
-          if (!window.__music) return
-          var loop = window.__music.toggleLoop()
-          this.textContent = loop ? "🔂" : "🔁"
-          this.classList.toggle("active", loop)
-        },
-      ],
-      [
         "#nav-toggle-btn",
         "click",
         function (e) {
@@ -1293,7 +1229,40 @@
         "click",
         function () {
           var b = document.querySelector("button.darkmode")
-          if (b) b.click()
+          if (!b) return
+          var reduce =
+            window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          if (!document.startViewTransition || reduce) {
+            b.click()
+            return
+          }
+          // 以按钮为圆心做圆形揭幕，盖住换主题/换图的瞬间
+          var r = this.getBoundingClientRect()
+          var x = r.left + r.width / 2
+          var y = r.top + r.height / 2
+          var endR = Math.hypot(
+            Math.max(x, window.innerWidth - x),
+            Math.max(y, window.innerHeight - y),
+          )
+          var vt = document.startViewTransition(function () {
+            b.click()
+          })
+          vt.ready.then(function () {
+            document.documentElement.animate(
+              {
+                clipPath: [
+                  "circle(0px at " + x + "px " + y + "px)",
+                  "circle(" + endR + "px at " + x + "px " + y + "px)",
+                ],
+              },
+              {
+                duration: 480,
+                easing: "cubic-bezier(.4,0,.2,1)",
+                pseudoElement: "::view-transition-new(root)",
+              },
+            )
+          })
         },
       ],
     ].forEach(function (a) {
@@ -1499,7 +1468,6 @@
     var bd = document.getElementById("hamburger-backdrop")
     if (bd) bd.classList.toggle("open", open)
     if (open) {
-      loadMusicScript()
       saveFocus()
       focusPanel(m)
       refreshFcButtons()
@@ -1797,67 +1765,8 @@
     document.body.appendChild(sc)
   }
   ensureLightboxScript()
-  document.addEventListener("nav", ensureLightboxScript)
+  onNav(ensureLightboxScript)
 
-
-  // ====================================================================
-  //  Home entrance：首页入场动画（PC + 移动端统一）
-  // ====================================================================
-  // 只在"初次以首页为入口的整页加载"播放一次：init 时若入口不是首页
-  // （子页面/SPA 直达），整个会话都不再播放——从子页面 SPA 返回首页、
-  // 浏览器后退回到首页都保持静态，不重演入场。
-  // 触发方式：给 <html> 加 data-home-cards（CSS 全部动画由它门控），
-  // 遮罩（#page-loader）基本透明后加上、动画播完移除。属性重复设置幂等。
-  function initCardEntrance() {
-    if (getSlug() !== "index") return
-
-    var ANIM_KEEP_MS = 1200
-    var removeTimer = null
-
-    function activate() {
-      document.documentElement.setAttribute("data-home-cards", "on")
-      if (removeTimer) clearTimeout(removeTimer)
-      removeTimer = setTimeout(function () {
-        document.documentElement.removeAttribute("data-home-cards")
-      }, ANIM_KEEP_MS)
-    }
-
-    // 遮罩处于遮挡状态时轮询其实际透明度，降到 ~0.35 以下（基本揭开）再触发。
-    // 不依赖遮罩的 DOM 移除/定时器，冷启动、慢网、后台标签都自适应。
-    var loader = document.getElementById("page-loader")
-    var occluding =
-      loader &&
-      loader.isConnected &&
-      (loader.classList.contains("show") || loader.classList.contains("fade-out"))
-    if (!occluding) {
-      activate()
-      return
-    }
-    var started = Date.now()
-    var check = function () {
-      var l = document.getElementById("page-loader")
-      var still =
-        l &&
-        l.isConnected &&
-        (l.classList.contains("show") || l.classList.contains("fade-out"))
-      if (!still) {
-        activate()
-        return
-      }
-      var opacity = parseFloat(window.getComputedStyle(l).opacity)
-      if (!isNaN(opacity) && opacity <= 0.35) {
-        activate()
-        return
-      }
-      if (Date.now() - started > 5000) {
-        // 极端兜底：遮罩异常不透明也照常触发，避免动画永远不播
-        activate()
-        return
-      }
-      setTimeout(check, 50)
-    }
-    setTimeout(check, 50)
-  }
 
   // ====================================================================
   //  Card spotlight：鼠标跟随光晕（仅桌面 hover + 精确指针设备）
@@ -1876,7 +1785,7 @@
       })
     }
     ensureSpots()
-    document.addEventListener("nav", ensureSpots)
+    onNav(ensureSpots)
     var ticking = false
     document.addEventListener(
       "pointermove",
@@ -1942,7 +1851,7 @@
     })
   }
   window.addEventListener("scroll", bttOnScroll, { passive: true })
-  document.addEventListener("nav", bttOnScroll)
+  onNav(bttOnScroll)
 
   // ====================================================================
   //  阅读进度条：顶部细条显示文章阅读进度
@@ -1983,7 +1892,7 @@
     }
   }
   window.addEventListener("scroll", rpOnScroll, { passive: true })
-  document.addEventListener("nav", ensureReadingProgress)
+  onNav(ensureReadingProgress)
 
   // ====================================================================
   //  背景图空闲预载：首屏只下载当前主题的图（display:none 的图层不下载），
@@ -2007,14 +1916,36 @@
     var full = other.querySelector(".bg-full")
     var thumb = other.querySelector(".bg-thumb")
     ;[full, thumb].forEach(function (img) {
-      if (img && img.getAttribute("src")) {
-        var pre = new Image()
-        pre.fetchPriority = "low"
-        pre.src = img.getAttribute("src")
-      }
+      if (img && img.getAttribute("src")) warmImage(img.getAttribute("src"))
     })
     // 预载后切主题：display 由 CSS 切换，setBg 只改 opacity，
     // 另一主题的图已在浏览器缓存中，无网络等待。
+  }
+
+  // 预热一张图：拉取 + 解码进内存，切主题替换 background-image 时不再现拉现解。
+  function warmImage(src) {
+    if (!src) return
+    try {
+      var pre = new Image()
+      pre.fetchPriority = "low"
+      pre.decoding = "async"
+      pre.src = src
+      if (pre.decode) pre.decode().catch(function () {})
+    } catch (e) {}
+  }
+
+  // 首页头图（light.webp / dark.webp）是按主题用 CSS background-image 切换的：
+  // 手机端背景图层用的是 *_bg.webp，头图那张从不被 preloadOtherThemeBg 覆盖，
+  // 所以手机切黑白时头图要现拉 200–300KB，表现为“卡一下”。这里两张都预热。
+  function primeHeroImages() {
+    // 与 CSS/HTML 保持一致：桌面用高清 hero-*，手机用轻量 light/dark
+    if (window.matchMedia("(max-width:768px)").matches) {
+      warmImage("/static/light.webp?v=hero1")
+      warmImage("/static/dark.webp?v=hero1")
+    } else {
+      warmImage("/static/hero-light.webp?v=hero2")
+      warmImage("/static/hero-dark.webp?v=hero2")
+    }
   }
 
   // ====================================================================
@@ -2092,7 +2023,7 @@
       attach(p)
     })
   }
-  document.addEventListener("nav", initScrollHints)
+  onNav(initScrollHints)
   window.addEventListener("load", initScrollHints)
   // KaTeX 字体较晚载入，字形宽度变化可能改变折行结果，就绪后再校准一次
   if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
@@ -2116,7 +2047,6 @@
     hideNavItem("个人博客")
     initMobilePanel()
     bindHamburgerDelegate()
-    initCardEntrance()
     initCardSpotlight()
     restoreFontSize()
     restoreBg()
@@ -2134,11 +2064,10 @@
         setTimeout(fn, 2000)
       }
     rq(preloadOtherThemeBg, { timeout: 2500 })
+    // 只有首页有头图，别的页不必为切主题白白预拉 light/dark 两张头图
+    if (isHomeSlug(getSlug())) rq(primeHeroImages, { timeout: 2500 })
 
     applyAutoBg(getSlug())
-
-    // 音乐模块较大，首帧后空闲加载；打开设置面板时也会立即加载
-    rq(loadMusicScript, { timeout: 1500 })
 
     // Close sidebar when clicking outside
     // NOTE: 汉堡按钮/目录面板由事件委托统一处理，这里排除，避免与移动端目录开关冲突
@@ -2288,9 +2217,7 @@
   }
 
   // nav 事件触发时 DOM 已完成 morph，直接插入即可（无需 setTimeout 猜测时机）
-  document.addEventListener("nav", function () {
-    insertPrevNext()
-  })
+  onNav(insertPrevNext)
   document.addEventListener("DOMContentLoaded", function () {
     insertPrevNext()
   })
@@ -2583,8 +2510,8 @@
     clearTimeout(_cardTimer)
     _cardTimer = setTimeout(boot, 0)
   }
-  document.addEventListener("nav", schedule)
-  document.addEventListener("render", schedule)
+  window.__hbOnNav(schedule)
+  window.__hbOnRender(schedule)
   window.addEventListener("pageshow", schedule)
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", schedule)
@@ -2679,16 +2606,9 @@
 
   document.addEventListener("scroll", topbarScroll, { passive: true })
   window.addEventListener("resize", topbarScroll, { passive: true })
-  document.addEventListener("nav", onNav)
-  document.addEventListener("render", onNav)
+  window.__hbOnNav(onNav)
+  window.__hbOnRender(onNav)
   window.addEventListener("pageshow", onNav)
-
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape") return
-    if (!document.querySelector(".left.sidebar.open")) return
-    var btn = document.getElementById("nav-toggle-btn")
-    if (btn) btn.click()
-  })
 
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", onNav)

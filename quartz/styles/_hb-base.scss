@@ -2,26 +2,29 @@
 
 @layer quartz-custom {
 
-/* ====== 全局字体族：系统 UI 无衬线（标题正文统一） ====== */
+/* ====== 全局字体族：正文无衬线、标题书卷衬线（B 气质） ====== */
 :root {
   --bodyFont: #{$sys-sans} ;
-  --headerFont: #{$sys-sans} ;
+  --headerFont: #{$sys-serif} ;
   --codeFont: #{$sys-mono} ;
 }
 
 html,
 body,
+code,
+pre,
+kbd,
+samp {
+  font-family: #{$sys-sans} ;
+}
 h1,
 h2,
 h3,
 h4,
 h5,
 h6,
-code,
-pre,
-kbd,
-samp {
-  font-family: #{$sys-sans} ;
+.top-bar-title {
+  font-family: #{$sys-serif} ;
 }
 code,
 pre,
@@ -59,28 +62,35 @@ html {
   text-rendering: optimizeLegibility;
 }
 
-/* ====== 全局呼吸感：行距与段落间距 ====== */
+/* ====== 全局呼吸感：收紧行距、字号与字距 ====== */
 body {
-  line-height: 2.1;
-  letter-spacing: 0.01em;
+  line-height: 1.75;
+  letter-spacing: 0;
 }
 h1,
 h2,
 h3 {
-  line-height: 1.4;
-  letter-spacing: 0.05em;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+}
+h4,
+h5,
+h6 {
+  line-height: 1.3;
+  letter-spacing: 0.01em;
 }
 h2,
 h3,
 h4 {
-  margin-top: 1.5em;
+  margin-top: 1.4em;
 }
 .page article {
-  line-height: 2.1;
-  letter-spacing: 0.02em;
+  font-size: 1.0625rem;
+  line-height: 1.75;
+  letter-spacing: 0;
 }
 .page article p {
-  margin: 1.1em 0;
+  margin: 1em 0;
 }
 
 /* ====== 全局隐藏滚动条（滚轮滚动不受影响） ====== */

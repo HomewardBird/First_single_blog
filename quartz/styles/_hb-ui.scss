@@ -38,21 +38,12 @@ html[saved-theme="dark"] .navigation-progress {
   box-shadow: 0 0 8px rgba(123, 151, 170, 0.5);
 }
 
-/* ---- 页面转场：首次淡入；SPA 切换时淡出→替换→淡入 ---- */
+/* ---- 页面转场：仅 SPA 切换时淡出→替换→淡入（首屏不再做压暗闪动） ---- */
 #quartz-root {
-  animation: page-enter 0.28s var(--ui-ease) backwards;
   transition: opacity 0.16s ease;
 }
 html.is-navigating #quartz-root {
   opacity: 0;
-}
-@keyframes page-enter {
-  from {
-    opacity: 0.35;
-  }
-  to {
-    opacity: 1;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   #quartz-root {

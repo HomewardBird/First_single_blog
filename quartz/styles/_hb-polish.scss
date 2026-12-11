@@ -69,19 +69,22 @@ html[data-theme="dark"] body #top-bar.scrolled,
 html[saved-theme="dark"] body #top-bar.scrolled {
   background: rgba(22, 22, 24, 0.88);
 }
-/* 顶栏图标按钮：圆形悬停 + 按下反馈 */
+/* 顶栏图标按钮：降低常驻存在感，悬停才点亮 */
 html body #top-bar .tb-action-btn,
 html body #top-bar .hamburger-btn {
   border-radius: 999px;
+  opacity: 0.68;
   transition:
     background 0.18s ease,
     color 0.18s ease,
+    opacity 0.18s ease,
     transform 0.12s ease;
 }
 html body #top-bar .tb-action-btn:hover,
 html body #top-bar .hamburger-btn:hover {
   background: var(--hb-accent-soft);
   color: var(--hb-accent);
+  opacity: 1;
 }
 html body #top-bar .tb-action-btn:active,
 html body #top-bar .hamburger-btn:active {
@@ -285,14 +288,13 @@ html body .page article table {
   box-shadow: var(--hb-shadow-sm);
 }
 
-/* ---- 滚动进入动效（由 custom.js 添加 .hb-reveal / .hb-in） ---- */
+/* ---- 滚动揭示已停用 ----
+ * 过去 .hb-reveal 先把元素设为 opacity:0，等 IntersectionObserver 加 .hb-in 才显示。
+ * 在 SPA/慢网/移动端，观察器时序不稳会导致卡片/内容长期不可见（表现为"刷新后才出现"）。
+ * 这里不再隐藏，内容始终可见；类名保留仅为兼容 JS。 */
 .hb-reveal {
-  opacity: 0;
-  transform: translateY(16px);
-  transition:
-    opacity 0.6s var(--ui-ease),
-    transform 0.6s var(--ui-ease);
-  will-change: opacity, transform;
+  opacity: 1;
+  transform: none;
 }
 .hb-reveal.hb-in {
   opacity: 1;
@@ -421,4 +423,11 @@ html body .page article table {
     transform: translateY(-105%);
   }
   }
+}
+
+/* 主题切换圆形揭幕：关掉默认的整页交叉淡入，只留我们脚本驱动的 clip-path 扩张 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }

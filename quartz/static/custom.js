@@ -32,21 +32,35 @@
       }
       return _bp;
     }
-    function loadMusicScript() {
-      if (window.__musicLoaded || window.__music) return;
-      window.__musicLoaded = true;
-      var s = document.createElement("script");
-      s.src = getBp() + "/static/music.js";
-      s.async = true;
-      s.onerror = function() {
-        window.__musicLoaded = false;
-      };
-      document.body.appendChild(s);
+    var _navHandlers = [];
+    var _renderHandlers = [];
+    function onNav(fn) {
+      if (typeof fn === "function") _navHandlers.push(fn);
     }
+    function onRender(fn) {
+      if (typeof fn === "function") _renderHandlers.push(fn);
+    }
+    function _flushHandlers(handlers) {
+      for (var i = 0; i < handlers.length; i++) {
+        try {
+          handlers[i]();
+        } catch (e) {
+          console.error("[hb] nav handler failed", e);
+        }
+      }
+    }
+    document.addEventListener("nav", function() {
+      _flushHandlers(_navHandlers);
+    });
+    document.addEventListener("render", function() {
+      _flushHandlers(_renderHandlers);
+    });
+    window.__hbOnNav = onNav;
+    window.__hbOnRender = onRender;
     var _toastTimer = null;
     function createToast(text, link, dur, cls) {
       dur = dur || 2e3;
-      cls = cls || "music-toast";
+      cls = cls || "hb-toast";
       var old = document.querySelector("." + cls);
       if (old) old.remove();
       if (_toastTimer) {
@@ -599,21 +613,6 @@
         _quoteFetching = false;
       }
     }
-    function syncMusicUI() {
-      if (!window.__music) return;
-      var vol = window.__music.getVolume();
-      var loop = window.__music.getLoop();
-      var vs = document.querySelector(".hb-vol-slider");
-      if (vs) vs.value = vol.toString();
-      var vl = document.querySelector(".hb-vol-label");
-      if (vl) vl.textContent = vol.toFixed(2);
-      var lb = document.querySelector(".hb-loop-btn");
-      if (lb) {
-        lb.textContent = loop ? "🔂" : "🔁";
-        lb.classList.toggle("active", loop);
-      }
-    }
-    window.__hbSyncMusicUI = syncMusicUI;
     function getSlug() {
       return window.location.pathname.replace(/^\/|\/$/g, "") || "index";
     }
@@ -636,7 +635,7 @@
         else full.addEventListener("load", onLoad);
       });
     }
-    document.addEventListener("nav", function() {
+    function handleNav() {
       lazyLoadImages();
       setupBgBlurUp();
       injectHomeLink();
@@ -646,10 +645,8 @@
       setTimeout(function() {
         hideNavItem("个人博客");
       }, 150);
-      if (isMobileUI()) closeSidebar();
       if (!document.getElementById("hamburger-menu")) {
         rebuildUI();
-        syncMusicUI();
       } else {
         closeHamburger();
       }
@@ -659,7 +656,8 @@
       restoreLock();
       applyAutoBg(getSlug());
       loadDailyQuote();
-    });
+    }
+    onNav(handleNav);
     function showToast(text, link, dur) {
       dur = dur || 5e3;
       createToast(text, link, dur, "toast-notification");
@@ -1046,13 +1044,6 @@
         document.body.appendChild(sidebarBackdrop);
       }
       attachHandlers();
-      if (window.__music) {
-        var st = window.__music.getState();
-        var pb = document.querySelector(".hb-music-play");
-        if (pb) pb.textContent = st.playing ? "⏸" : "▶";
-        var tn = document.querySelector(".hb-music-track");
-        if (tn) tn.textContent = st.track || "未播放";
-      }
     }
     function buildMenuHTML() {
       var fHtml = [
@@ -1107,23 +1098,7 @@
         fontOptions.map(function(o) {
           return '<div class="hb-font-item"><div><strong>' + o.label + '</strong><span class="hb-font-status" data-font="' + o.id + '">未下载</span></div><button class="hb-font-manager-btn" type="button" data-font="' + o.id + '">下载</button><progress class="hb-font-progress" data-font="' + o.id + '" max="100" value="0" hidden></progress></div>';
         }).join(""),
-        "</div></div>",
-        '<div class="hb-section"><div class="hb-title">🎵 音乐</div>',
-        '<div class="hb-music-row">',
-        '<button class="hb-music-btn hb-music-prev" title="上一首">⏮</button>',
-        '<button class="hb-music-btn hb-music-play" title="播放/暂停">▶</button>',
-        '<button class="hb-music-btn hb-music-next" title="下一首">⏭</button>',
-        "</div>",
-        '<div class="hb-music-track">未播放</div>',
-        '<div class="hb-volume-row">',
-        '<span class="hb-vol-icon">🔊</span>',
-        '<input type="range" class="hb-vol-slider" min="0" max="1" step="0.05" value="1">',
-        '<span class="hb-vol-label">1.00</span>',
-        "</div>",
-        '<div class="hb-loop-row">',
-        '<button class="hb-loop-btn" title="循环模式">🔁</button>',
-        "</div>",
-        "</div>"
+        "</div></div>"
       ].join("");
     }
     function attachHandlers() {
@@ -1226,47 +1201,6 @@
       ;
       [
         [
-          ".hb-music-play",
-          "click",
-          function() {
-            if (window.__music) window.__music.toggle();
-          }
-        ],
-        [
-          ".hb-music-next",
-          "click",
-          function() {
-            if (window.__music) window.__music.next();
-          }
-        ],
-        [
-          ".hb-music-prev",
-          "click",
-          function() {
-            if (window.__music) window.__music.prev();
-          }
-        ],
-        [
-          ".hb-vol-slider",
-          "input",
-          function() {
-            var v = parseFloat(this.value);
-            if (window.__music) window.__music.setVolume(v);
-            var l = document.querySelector(".hb-vol-label");
-            if (l) l.textContent = v.toFixed(2);
-          }
-        ],
-        [
-          ".hb-loop-btn",
-          "click",
-          function() {
-            if (!window.__music) return;
-            var loop = window.__music.toggleLoop();
-            this.textContent = loop ? "🔂" : "🔁";
-            this.classList.toggle("active", loop);
-          }
-        ],
-        [
           "#nav-toggle-btn",
           "click",
           function(e) {
@@ -1287,7 +1221,37 @@
           "click",
           function() {
             var b = document.querySelector("button.darkmode");
-            if (b) b.click();
+            if (!b) return;
+            var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (!document.startViewTransition || reduce) {
+              b.click();
+              return;
+            }
+            var r = this.getBoundingClientRect();
+            var x = r.left + r.width / 2;
+            var y = r.top + r.height / 2;
+            var endR = Math.hypot(
+              Math.max(x, window.innerWidth - x),
+              Math.max(y, window.innerHeight - y)
+            );
+            var vt = document.startViewTransition(function() {
+              b.click();
+            });
+            vt.ready.then(function() {
+              document.documentElement.animate(
+                {
+                  clipPath: [
+                    "circle(0px at " + x + "px " + y + "px)",
+                    "circle(" + endR + "px at " + x + "px " + y + "px)"
+                  ]
+                },
+                {
+                  duration: 480,
+                  easing: "cubic-bezier(.4,0,.2,1)",
+                  pseudoElement: "::view-transition-new(root)"
+                }
+              );
+            });
           }
         ]
       ].forEach(function(a) {
@@ -1467,7 +1431,6 @@
       var bd = document.getElementById("hamburger-backdrop");
       if (bd) bd.classList.toggle("open", open);
       if (open) {
-        loadMusicScript();
         saveFocus();
         focusPanel(m);
         refreshFcButtons();
@@ -1710,45 +1673,7 @@
       document.body.appendChild(sc);
     }
     ensureLightboxScript();
-    document.addEventListener("nav", ensureLightboxScript);
-    function initCardEntrance() {
-      if (getSlug() !== "index") return;
-      var ANIM_KEEP_MS = 1200;
-      var removeTimer = null;
-      function activate() {
-        document.documentElement.setAttribute("data-home-cards", "on");
-        if (removeTimer) clearTimeout(removeTimer);
-        removeTimer = setTimeout(function() {
-          document.documentElement.removeAttribute("data-home-cards");
-        }, ANIM_KEEP_MS);
-      }
-      var loader = document.getElementById("page-loader");
-      var occluding = loader && loader.isConnected && (loader.classList.contains("show") || loader.classList.contains("fade-out"));
-      if (!occluding) {
-        activate();
-        return;
-      }
-      var started = Date.now();
-      var check = function() {
-        var l = document.getElementById("page-loader");
-        var still = l && l.isConnected && (l.classList.contains("show") || l.classList.contains("fade-out"));
-        if (!still) {
-          activate();
-          return;
-        }
-        var opacity = parseFloat(window.getComputedStyle(l).opacity);
-        if (!isNaN(opacity) && opacity <= 0.35) {
-          activate();
-          return;
-        }
-        if (Date.now() - started > 5e3) {
-          activate();
-          return;
-        }
-        setTimeout(check, 50);
-      };
-      setTimeout(check, 50);
-    }
+    onNav(ensureLightboxScript);
     function initCardSpotlight() {
       var fine = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
       if (!fine) return;
@@ -1762,7 +1687,7 @@
         });
       }
       ensureSpots();
-      document.addEventListener("nav", ensureSpots);
+      onNav(ensureSpots);
       var ticking = false;
       document.addEventListener(
         "pointermove",
@@ -1818,7 +1743,7 @@
       });
     }
     window.addEventListener("scroll", bttOnScroll, { passive: true });
-    document.addEventListener("nav", bttOnScroll);
+    onNav(bttOnScroll);
     var _rpTicking = false;
     function rpOnScroll() {
       if (_rpTicking) return;
@@ -1853,7 +1778,7 @@
       }
     }
     window.addEventListener("scroll", rpOnScroll, { passive: true });
-    document.addEventListener("nav", ensureReadingProgress);
+    onNav(ensureReadingProgress);
     var _bgPreloaded = false;
     function preloadOtherThemeBg() {
       if (_bgPreloaded) return;
@@ -1866,12 +1791,29 @@
       var full = other.querySelector(".bg-full");
       var thumb = other.querySelector(".bg-thumb");
       [full, thumb].forEach(function(img) {
-        if (img && img.getAttribute("src")) {
-          var pre = new Image();
-          pre.fetchPriority = "low";
-          pre.src = img.getAttribute("src");
-        }
+        if (img && img.getAttribute("src")) warmImage(img.getAttribute("src"));
       });
+    }
+    function warmImage(src) {
+      if (!src) return;
+      try {
+        var pre = new Image();
+        pre.fetchPriority = "low";
+        pre.decoding = "async";
+        pre.src = src;
+        if (pre.decode) pre.decode().catch(function() {
+        });
+      } catch (e) {
+      }
+    }
+    function primeHeroImages() {
+      if (window.matchMedia("(max-width:768px)").matches) {
+        warmImage("/static/light.webp?v=hero1");
+        warmImage("/static/dark.webp?v=hero1");
+      } else {
+        warmImage("/static/hero-light.webp?v=hero2");
+        warmImage("/static/hero-dark.webp?v=hero2");
+      }
     }
     function loadEggScript() {
       if (window.__eggLoaded) return;
@@ -1931,7 +1873,7 @@
         attach(p);
       });
     }
-    document.addEventListener("nav", initScrollHints);
+    onNav(initScrollHints);
     window.addEventListener("load", initScrollHints);
     if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
       document.fonts.ready.then(initScrollHints);
@@ -1950,7 +1892,6 @@
       hideNavItem("个人博客");
       initMobilePanel();
       bindHamburgerDelegate();
-      initCardEntrance();
       initCardSpotlight();
       restoreFontSize();
       restoreBg();
@@ -1961,8 +1902,8 @@
         setTimeout(fn, 2e3);
       };
       rq(preloadOtherThemeBg, { timeout: 2500 });
+      if (isHomeSlug(getSlug())) rq(primeHeroImages, { timeout: 2500 });
       applyAutoBg(getSlug());
-      rq(loadMusicScript, { timeout: 1500 });
       document.addEventListener("click", function(e) {
         var sidebar = document.querySelector(".left.sidebar");
         var navT = document.querySelector("#nav-toggle-btn");
@@ -2059,9 +2000,7 @@
         }
       });
     }
-    document.addEventListener("nav", function() {
-      insertPrevNext();
-    });
+    onNav(insertPrevNext);
     document.addEventListener("DOMContentLoaded", function() {
       insertPrevNext();
     });
@@ -2297,8 +2236,8 @@
       clearTimeout(_cardTimer);
       _cardTimer = setTimeout(boot, 0);
     }
-    document.addEventListener("nav", schedule);
-    document.addEventListener("render", schedule);
+    window.__hbOnNav(schedule);
+    window.__hbOnRender(schedule);
     window.addEventListener("pageshow", schedule);
     if (document.readyState === "loading")
       document.addEventListener("DOMContentLoaded", schedule);
@@ -2376,15 +2315,9 @@
     }
     document.addEventListener("scroll", topbarScroll, { passive: true });
     window.addEventListener("resize", topbarScroll, { passive: true });
-    document.addEventListener("nav", onNav);
-    document.addEventListener("render", onNav);
+    window.__hbOnNav(onNav);
+    window.__hbOnRender(onNav);
     window.addEventListener("pageshow", onNav);
-    document.addEventListener("keydown", function(e) {
-      if (e.key !== "Escape") return;
-      if (!document.querySelector(".left.sidebar.open")) return;
-      var btn = document.getElementById("nav-toggle-btn");
-      if (btn) btn.click();
-    });
     if (document.readyState === "loading")
       document.addEventListener("DOMContentLoaded", onNav);
     else onNav();
