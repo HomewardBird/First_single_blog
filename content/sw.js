@@ -12,7 +12,7 @@
  *  - 音频（mp3/m4a 等）与字体（/fonts/）：不拦截
  *  - 背景图 ?v= 由构建时的内容哈希生成，换图后 URL 自动变化，无需手改版本
  */
-var VERSION = "v19"
+var VERSION = "v20"
 var CACHE_NAME = "homewardbird-site-" + VERSION
 
 var PRECACHE_URLS = [
@@ -128,25 +128,50 @@ self.addEventListener("fetch", function (event) {
   // 下载进度也能按真实响应头计算
   if (url.pathname.indexOf("/fonts/") === 0) return
 
-  // 页面：网络优先。发版后第一次打开就是最新页面，断网时回退缓存。
   if (isPageRequest(request, url)) {
+    // 整页导航（地址栏 / 刷新 / 前进后退）：网络优先。
+    // 发版后刷新即最新，断网时回退缓存。
+    if (request.mode === "navigate") {
+      event.respondWith(
+        fetch(request)
+          .then(function (res) {
+            if (res && res.ok) {
+              var copy = res.clone()
+              caches
+                .open(CACHE_NAME)
+                .then(function (cache) {
+                  cache.put(request, copy).catch(function () {})
+                })
+                .catch(function () {})
+            }
+            return res
+          })
+          .catch(function () {
+            return caches.match(request)
+          }),
+      )
+      return
+    }
+    // SPA 切换与悬停/空闲预取（同源 fetch，无扩展名）：缓存优先 + 后台更新。
+    // 命中即秒开，未命中再走网络；后台照常刷新缓存。
+    // 这样每次切文章不再强制一次服务器往返（之前是网络优先，慢的根因之一）。
     event.respondWith(
-      fetch(request)
-        .then(function (res) {
-          if (res && res.ok) {
-            var copy = res.clone()
-            caches
-              .open(CACHE_NAME)
-              .then(function (cache) {
+      caches.open(CACHE_NAME).then(function (cache) {
+        return cache.match(request).then(function (hit) {
+          var update = fetch(request)
+            .then(function (res) {
+              if (res && res.ok) {
+                var copy = res.clone()
                 cache.put(request, copy).catch(function () {})
-              })
-              .catch(function () {})
-          }
-          return res
+              }
+              return res
+            })
+            .catch(function () {
+              return hit
+            })
+          return hit || update
         })
-        .catch(function () {
-          return caches.match(request)
-        }),
+      }),
     )
     return
   }

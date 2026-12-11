@@ -77,12 +77,14 @@ document.addEventListener(
 
 // Aggressive prefetch: warm the cache for every internal link in idle time,
 // so even the very first click navigates instantly.
+// 限量：每次最多预热 MAX_IDLE_PREFETCH 个链接，避免切页后瞬间朝服务器连发几十个请求、挤占带宽。
+const MAX_IDLE_PREFETCH = 12
 function prefetchAllLinks() {
   if (!("requestIdleCallback" in window)) return
-  const links = Array.from(document.querySelectorAll("a[href]"))
+  const links = Array.from(document.querySelectorAll("a[href]")).slice(0, MAX_IDLE_PREFETCH)
   let i = 0
   const worker = () => {
-    const end = Math.min(i + 5, links.length)
+    const end = Math.min(i + 3, links.length)
     for (; i < end; i++) {
       const href = links[i].getAttribute("href")
       if (!href || !isLocalUrl(href)) continue
@@ -136,9 +138,10 @@ async function _navigate(url: URL, isBack: boolean = false) {
   p = p || new DOMParser()
   let contents: string | undefined
   const cached = prefetchCache.get(url.href)
+  const fromCache = !!cached
   if (cached) {
+    // 命中预取缓存时不删除：保留下来，避免下次导航后又把它当"未访问"重新拉一遍。
     contents = cached
-    prefetchCache.delete(url.href)
   } else {
     contents = await fetchCanonical(url)
       .then((res) => {
@@ -182,10 +185,12 @@ async function _navigate(url: URL, isBack: boolean = false) {
   html.body.appendChild(announcer)
 
   // 内容淡出 → 替换 → 淡入，消除视觉跳变（尊重减少动态效果偏好）
+  // 命中预取缓存时内容已经在内存里，不必再等淡出，直接替换 → 切页几乎即时。
+  // 需要走网络时才保留一小段淡出，避免旧页突然消失。
   const fade = !prefersReducedMotion()
   if (fade) {
     document.documentElement.classList.add("is-navigating")
-    await new Promise((resolve) => setTimeout(resolve, 140))
+    if (!fromCache) await new Promise((resolve) => setTimeout(resolve, 90))
   }
   micromorph(document.body, html.body)
   if (fade) {
