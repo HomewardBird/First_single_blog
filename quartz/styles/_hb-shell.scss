@@ -55,6 +55,12 @@ a {
   padding: 1rem 0;
 }
 
+/* ====== 正文阅读宽度：长文限制在约 42 字宽，防止大屏/带目录时过宽 ====== */
+body:not([data-slug="index"]):not(.cs-page) .page article {
+  max-width: 42rem;
+  margin-inline: auto;
+}
+
 /* ====== 移动端响应式（统一 800px 断点） ====== */
 @media (max-width: 800px) {
   /* --- 移动端弹性布局 --- */

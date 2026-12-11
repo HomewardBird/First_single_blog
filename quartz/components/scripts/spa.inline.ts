@@ -44,13 +44,26 @@ function notifyNav(url: FullSlug) {
 //  Hover prefetch: pre-download page HTML so navigation feels instant
 // ====================================================================
 const prefetchCache = new Map<string, string>()
+// 记录正在进行的预取请求，避免「touchstart 预取」和随后的点击导航各发一次、重复占用连接。
+const prefetchInflight = new Map<string, Promise<string>>()
 
-function prefetchLink(url: URL) {
-  if (prefetchCache.has(url.href)) return
-  fetchCanonical(url)
+function prefetchLink(url: URL): Promise<string> {
+  const cached = prefetchCache.get(url.href)
+  if (cached !== undefined) return Promise.resolve(cached)
+  const inflight = prefetchInflight.get(url.href)
+  if (inflight) return inflight
+  const req = fetchCanonical(url)
     .then((res) => res.text())
-    .then((text) => prefetchCache.set(url.href, text))
-    .catch(() => {})
+    .then((text) => {
+      prefetchCache.set(url.href, text)
+      return text
+    })
+    .catch(() => "")
+    .finally(() => {
+      prefetchInflight.delete(url.href)
+    })
+  prefetchInflight.set(url.href, req)
+  return req
 }
 
 document.addEventListener(
@@ -138,10 +151,15 @@ async function _navigate(url: URL, isBack: boolean = false) {
   p = p || new DOMParser()
   let contents: string | undefined
   const cached = prefetchCache.get(url.href)
-  const fromCache = !!cached
+  const inflight = prefetchInflight.get(url.href)
+  let fromCache = !!cached
   if (cached) {
     // 命中预取缓存时不删除：保留下来，避免下次导航后又把它当"未访问"重新拉一遍。
     contents = cached
+  } else if (inflight) {
+    // 预取还在路上（移动端 touchstart 触发的常见情况）：等同一个请求，不再重复发。
+    contents = await inflight
+    fromCache = !!contents
   } else {
     contents = await fetchCanonical(url)
       .then((res) => {

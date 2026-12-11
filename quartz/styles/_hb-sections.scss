@@ -333,20 +333,6 @@ html body[data-slug="index"] .friend-link:focus-visible {
    B 方案：首页头图 hero + 干净内容（图像做主角）
    ================================================================ */
 
-/* 首页不再使用全屏模糊壁纸，改用顶部清晰头图；
-   保留 #bg-overlay 以便背景色在头图下方生效 */
-html body[data-slug="index"] #bg-image-light,
-html body[data-slug="index"] #bg-image-dark,
-html body[data-slug="index"] #bg-image-light-pc,
-html body[data-slug="index"] #bg-image-dark-pc {
-  display: none ;
-}
-
-/* 首页未选颜色时遮罩透明，选色后由内联背景色覆盖（头图下方即变色） */
-html body[data-slug="index"][data-bg-color="default"] #bg-overlay {
-  background: transparent;
-}
-
 /* 头图：清晰、电影感、顶部标题叠加 */
 .home-hero {
   position: relative;
@@ -470,7 +456,11 @@ html[saved-theme="dark"] body[data-slug="index"] .home-hero .site-title {
     0 0 12px rgba(150, 150, 255, 0.5),
     0 2px 18px rgba(0, 0, 0, 0.4) ;
 }
-html body[data-slug="index"] .home-hero .random-quote {
+/* 首页引言（白天/黑夜统一白色 + 深色投影）。
+   注意：这里靠“分层 + 更高优先级”获胜，不要加 !important。
+   如果以后白字又变暗，多半是某个规则掉出了 @layer（无层样式会压过分层样式），
+   去检查 *_hb-*.scss 里是否有 @layer 大括号提前闭合，而不是在这里加 !important。 */
+html body[data-slug="index"] .page article .home-hero .random-quote {
   color: rgba(255, 255, 255, 0.96) ;
   text-shadow:
     0 1px 2px rgba(0, 0, 0, 0.85),

@@ -9,7 +9,6 @@ import { googleFontHref, googleFontSubsetHref } from "../util/theme"
 import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
 import { unescapeHTML } from "../util/escape"
 import { CustomOgImagesEmitterName } from "../../.quartz/plugins"
-import { assetUrl } from "./CustomElements"
 export default (() => {
   const Head: QuartzComponent = ({
     cfg,
@@ -42,19 +41,7 @@ export default (() => {
     )
     const ogImageDefaultPath = `https://${cfg.baseUrl}/static/og-image.png`
 
-    // 背景图在 <head> 就预加载当前主题 + 屏幕尺寸对应的一张全图，
-    // 避免等 custom.js 跑完才把 lazy 图提权，导致首屏背景晚约 1s 才清晰。
-    // 只预加载一张，绝不加载被 CSS 隐藏的其他三张。
-    const basePath =
-      ctx.argv.serve || !cfg.baseUrl
-        ? ""
-        : new URL(`https://${cfg.baseUrl}`).pathname.replace(/\/$/, "")
-    const bgUrls = {
-      light: assetUrl(basePath, "static/light.webp"),
-      dark: assetUrl(basePath, "static/dark.webp"),
-      lightMobile: assetUrl(basePath, "static/light_bg.webp"),
-      darkMobile: assetUrl(basePath, "static/dark_bg.webp"),
-    }
+    // 首页头图在 <head> 就预加载，避免首屏头图晚约 1s 才清晰。
 
     return (
       <head>
@@ -122,16 +109,10 @@ export default (() => {
               ? JSResourceToScriptElement({ ...res, src: localizeResource(res.src) }, true)
               : JSResourceToScriptElement(res, true),
           )}
-        {fileData.slug === "index" ? (
+        {fileData.slug === "index" && (
           <script
             dangerouslySetInnerHTML={{
               __html: `(function(){try{var d=document.documentElement.getAttribute('saved-theme')==='dark';var m=window.matchMedia('(max-width:768px)').matches;var l=document.createElement('link');l.rel='preload';l.as='image';l.setAttribute('fetchpriority','high');l.href=m?('/static/'+(d?'dark':'light')+'.webp?v=hero1'):('/static/'+(d?'hero-dark':'hero-light')+'.webp?v=hero2');document.head.appendChild(l);}catch(e){}})();`,
-            }}
-          />
-        ) : (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `(function(){try{var u=${JSON.stringify(bgUrls)};var d=document.documentElement.getAttribute('saved-theme')==='dark';var m=window.matchMedia('(max-width:768px)').matches;var l=document.createElement('link');l.rel='preload';l.as='image';l.setAttribute('fetchpriority','high');l.href=m?(d?u.darkMobile:u.lightMobile):(d?u.dark:u.light);document.head.appendChild(l);}catch(e){}})();`,
             }}
           />
         )}

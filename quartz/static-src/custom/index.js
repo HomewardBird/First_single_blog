@@ -497,24 +497,8 @@
     })
   }
 
-  // 壁纸 Blur-up：高清背景图加载完成后淡入并隐藏模糊占位
-  function setupBgBlurUp() {
-    document.querySelectorAll(".bg-layer").forEach(function (layer) {
-      var full = layer.querySelector(".bg-full")
-      var thumb = layer.querySelector(".bg-thumb")
-      if (!full || full.classList.contains("loaded")) return
-      var onLoad = function () {
-        full.classList.add("loaded")
-        if (thumb) thumb.style.opacity = "0"
-      }
-      if (full.complete && full.naturalWidth > 0) onLoad()
-      else full.addEventListener("load", onLoad)
-    })
-  }
-
   function handleNav() {
     lazyLoadImages()
-    setupBgBlurUp()
     injectHomeLink()
     injectMobileNavMenu()
     hideNavItem("个人博客")
@@ -777,7 +761,6 @@
     var ov = document.getElementById("bg-overlay")
     if (!ov) return
     var colors = {
-      default: null,
       white: "rgba(250,248,248,0.95)",
       cream: "rgba(252,244,230,0.95)",
       gray: "rgba(200,200,200,0.95)",
@@ -785,31 +768,7 @@
       black: "rgba(10,10,10,0.98)",
       blue: "rgba(210,225,240,0.95)",
     }
-    var c = colors[id]
-    if (c) {
-      document
-        .querySelectorAll("#bg-image-light, #bg-image-dark, #bg-image-light-pc, #bg-image-dark-pc")
-        .forEach(function (v) {
-          v.style.opacity = "0"
-        })
-      ov.style.background = c
-      ov.style.backdropFilter = "none"
-      ov.style.webkitBackdropFilter = "none"
-    } else {
-      var dark = isDark()
-      var li = document.getElementById("bg-image-light"),
-        di = document.getElementById("bg-image-dark")
-      var liP = document.getElementById("bg-image-light-pc"),
-        diP = document.getElementById("bg-image-dark-pc")
-      if (li) li.style.opacity = dark ? "0" : "1"
-      if (di) di.style.opacity = dark ? "1" : "0"
-      // PC：亮/暗各用一张图（light.webp / dark.webp）
-      if (liP) liP.style.opacity = dark ? "0" : "1"
-      if (diP) diP.style.opacity = dark ? "1" : "0"
-      ov.style.background = ""
-      ov.style.backdropFilter = ""
-      ov.style.webkitBackdropFilter = ""
-    }
+    ov.style.background = colors[id] || ""
   }
   function syncBgActive() {
     var opts = currentBgOpts()
@@ -932,23 +891,6 @@
     document.querySelectorAll(".hb-lock-btn").forEach(function (b) {
       b.classList.toggle("locked", locked)
     })
-  }
-
-  // ====================================================================
-  //  首帧提速：把当前主题激活图层的背景大图从 lazy 提升为 eager。
-  //  HTML 里统一 lazy 是为了不让隐藏主题的图下载；这里只提升激活那张，
-  //  让全图下载提前 ~1.2s（懒加载调度延迟），弱网下背景淡入显著提前。
-  // ====================================================================
-  function boostActiveBg() {
-    var dark = isDark()
-    var mobile = window.matchMedia && window.matchMedia("(max-width: 768px)").matches
-    var id = mobile ? (dark ? "bg-image-dark" : "bg-image-light") : (dark ? "bg-image-dark-pc" : "bg-image-light-pc")
-    var layer = document.getElementById(id)
-    if (!layer) return
-    var full = layer.querySelector(".bg-full")
-    if (full && full.getAttribute("loading") === "lazy") {
-      full.loading = "eager"
-    }
   }
 
   // ====================================================================
@@ -1814,7 +1756,18 @@
     _swRegistered = true
     if (!("serviceWorker" in navigator) || !window.isSecureContext) return
     if (location.hostname === "localhost" || location.hostname === "127.0.0.1") return
-    navigator.serviceWorker.register(getBp() + "/sw.js").catch(function () {})
+    // updateViaCache:"none" 让浏览器每次检查 sw.js 都绕过 HTTP 缓存，
+    // 发版后能尽快从旧 SW 换成新版；打开标签页时再主动查一次，避免长期停留在旧缓存策略。
+    navigator.serviceWorker
+      .register(getBp() + "/sw.js", { updateViaCache: "none" })
+      .then(function (reg) {
+        if (reg && reg.update) reg.update().catch(function () {})
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible" && reg && reg.update)
+            reg.update().catch(function () {})
+        })
+      })
+      .catch(function () {})
   }
 
   // ====================================================================
@@ -1894,34 +1847,6 @@
   window.addEventListener("scroll", rpOnScroll, { passive: true })
   onNav(ensureReadingProgress)
 
-  // ====================================================================
-  //  背景图空闲预载：首屏只下载当前主题的图（display:none 的图层不下载），
-  //  尽早用低优先级预载另一主题的图，切主题时直接命中缓存、秒换不卡。
-  // ====================================================================
-  var _bgPreloaded = false
-  function preloadOtherThemeBg() {
-    if (_bgPreloaded) return
-    _bgPreloaded = true
-    var dark = isDark()
-    var isMobile = window.matchMedia && window.matchMedia("(max-width: 768px)").matches
-    var otherId = isMobile
-      ? dark
-        ? "bg-image-light"
-        : "bg-image-dark"
-      : dark
-        ? "bg-image-light-pc"
-        : "bg-image-dark-pc"
-    var other = document.getElementById(otherId)
-    if (!other) return
-    var full = other.querySelector(".bg-full")
-    var thumb = other.querySelector(".bg-thumb")
-    ;[full, thumb].forEach(function (img) {
-      if (img && img.getAttribute("src")) warmImage(img.getAttribute("src"))
-    })
-    // 预载后切主题：display 由 CSS 切换，setBg 只改 opacity，
-    // 另一主题的图已在浏览器缓存中，无网络等待。
-  }
-
   // 预热一张图：拉取 + 解码进内存，切主题替换 background-image 时不再现拉现解。
   function warmImage(src) {
     if (!src) return
@@ -1935,8 +1860,7 @@
   }
 
   // 首页头图（light.webp / dark.webp）是按主题用 CSS background-image 切换的：
-  // 手机端背景图层用的是 *_bg.webp，头图那张从不被 preloadOtherThemeBg 覆盖，
-  // 所以手机切黑白时头图要现拉 200–300KB，表现为“卡一下”。这里两张都预热。
+  // 手机切黑白时头图要现拉 200–300KB，表现为“卡一下”。这里两张都预热。
   function primeHeroImages() {
     // 与 CSS/HTML 保持一致：桌面用高清 hero-*，手机用轻量 light/dark
     if (window.matchMedia("(max-width:768px)").matches) {
@@ -2038,7 +1962,6 @@
     registerSW()
     initBackToTop()
     ensureReadingProgress()
-    boostActiveBg()
     syncThemeColor()
     document.addEventListener("themechange", syncThemeColor)
     rebuildUI()
@@ -2063,8 +1986,6 @@
       function (fn) {
         setTimeout(fn, 2000)
       }
-    rq(preloadOtherThemeBg, { timeout: 2500 })
-    // 只有首页有头图，别的页不必为切主题白白预拉 light/dark 两张头图
     if (isHomeSlug(getSlug())) rq(primeHeroImages, { timeout: 2500 })
 
     applyAutoBg(getSlug())
@@ -2092,7 +2013,6 @@
 
     loadDailyQuote()
     lazyLoadImages()
-    setupBgBlurUp()
     // Easter eggs 较大，首帧后空闲加载；首次交互也立即加载
     rq(loadEggScript, { timeout: 2500 })
     document.addEventListener(
@@ -2404,23 +2324,49 @@
       }
       paint()
     }
-    // 计算机专栏页：在左栏注入“本章节目录”，只列该专栏章节
-    function buildCsNav() {
-      var slug = (document.body && document.body.getAttribute("data-slug")) || ""
-      document.body.classList.remove("cs-page")
-      var old = document.querySelector(".left.sidebar .cs-nav")
-      if (old && old.parentNode) old.parentNode.removeChild(old)
-      if (slug.indexOf("计算机入门指南") !== 0) return
-      var side = document.querySelector(".left.sidebar")
-      if (!side) return
-      document.body.classList.add("cs-page")
-      fetch(bp + "/static/contentIndexSlim.json", { cache: "no-cache" })
+    // 内容索引在整个会话内只拉一次；之前每次切页都用 no-cache 强制回源，白白多一次往返。
+    var _slimPromise = null
+    function getSlim() {
+      if (_slimPromise) return _slimPromise
+      if (typeof fetchData !== "undefined" && typeof fetchData.then === "function") {
+        _slimPromise = fetchData
+          .then(function (d) {
+            return (d && d.content) || d || {}
+          })
+          .catch(function () {
+            _slimPromise = null
+            return {}
+          })
+        return _slimPromise
+      }
+      _slimPromise = fetch(bp + "/static/contentIndexSlim.json")
         .then(function (r) {
           if (!r.ok) throw new Error()
           return r.json()
         })
         .then(function (d) {
-          var ci = (d && d.content) || d || {}
+          return (d && d.content) || d || {}
+        })
+        .catch(function (e) {
+          _slimPromise = null
+          throw e
+        })
+      return _slimPromise
+    }
+
+    // 计算机专栏页：在左栏注入“本章节目录”，只列该专栏章节
+    function buildCsNav() {
+      var slug = (document.body && document.body.getAttribute("data-slug")) || ""
+      var isCs = slug.indexOf("计算机入门指南") === 0
+      // 用 toggle 且一次性设定，避免先 remove 再 add 造成布局闪动（CS 页宽度规则会瞬间切换）
+      document.body.classList.toggle("cs-page", isCs)
+      var old = document.querySelector(".left.sidebar .cs-nav")
+      if (old && old.parentNode) old.parentNode.removeChild(old)
+      if (!isCs) return
+      var side = document.querySelector(".left.sidebar")
+      if (!side) return
+      getSlim()
+        .then(function (ci) {
           var rootPrefix = "计算机入门指南/"
           var rootTitle = "计算机入门指南"
           var groups = {}
@@ -2484,13 +2430,8 @@
       for (var i = 0; i < list.length; i++)
         boxes.push({ el: list[i], sections: [list[i].getAttribute("data-section")] })
       if (!boxes.length) return
-      fetch(bp + "/static/contentIndexSlim.json", { cache: "no-cache" })
-        .then(function (r) {
-          if (!r.ok) throw new Error()
-          return r.json()
-        })
-        .then(function (d) {
-          var ci = (d && d.content) || d || {}
+      getSlim()
+        .then(function (ci) {
           boxes.forEach(function (b) {
             renderInto(b.el, ci, b.sections)
           })

@@ -212,10 +212,15 @@ html body .post-card:hover .post-card-thumb img {
 }
 
 /* ---- 正文阅读质感 ---- */
+html body .page article {
+  text-autospace: normal;
+  text-spacing-trim: normal;
+  line-break: strict;
+}
 html body .page article > p,
 html body .page article > ul,
 html body .page article > ol {
-  font-size: 1.01rem;
+  font-size: clamp(1.0625rem, 0.95rem + 0.35vw, 1.125rem);
   line-height: var(--hb-read);
   letter-spacing: 0.015em;
 }
@@ -235,6 +240,21 @@ html body .page article > h2 {
 }
 html body .page article > h3 {
   margin-top: 1.7em;
+}
+html body .page article > h4 {
+  font-size: 1.12rem;
+  line-height: 1.4;
+}
+html body .page article > h5 {
+  font-size: 1.05rem;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+html body .page article > h6 {
+  font-size: 1rem;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: var(--darkgray);
 }
 html body .page article a:not(.post-card):not(.pinned-card) {
   color: var(--hb-accent);
@@ -313,7 +333,7 @@ html body .page article table {
   html body .page article > p,
   html body .page article > ul,
   html body .page article > ol {
-    font-size: 1rem;
+    font-size: 1.0625rem;
     line-height: 1.85;
   }
   html body #top-bar .top-nav {
@@ -423,11 +443,14 @@ html body .page article table {
     transform: translateY(-105%);
   }
   }
-}
 
 /* 主题切换圆形揭幕：关掉默认的整页交叉淡入，只留我们脚本驱动的 clip-path 扩张 */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+/* 注意：同上，@layer quartz-custom { } 必须包住整个文件，
+   这个大括号不能提前闭合，否则后面的规则会变成无层样式压过一切。 */
 }

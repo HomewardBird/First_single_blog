@@ -622,22 +622,8 @@
         img.setAttribute("decoding", "async");
       });
     }
-    function setupBgBlurUp() {
-      document.querySelectorAll(".bg-layer").forEach(function(layer) {
-        var full = layer.querySelector(".bg-full");
-        var thumb = layer.querySelector(".bg-thumb");
-        if (!full || full.classList.contains("loaded")) return;
-        var onLoad = function() {
-          full.classList.add("loaded");
-          if (thumb) thumb.style.opacity = "0";
-        };
-        if (full.complete && full.naturalWidth > 0) onLoad();
-        else full.addEventListener("load", onLoad);
-      });
-    }
     function handleNav() {
       lazyLoadImages();
-      setupBgBlurUp();
       injectHomeLink();
       injectMobileNavMenu();
       hideNavItem("个人博客");
@@ -844,7 +830,6 @@
       var ov = document.getElementById("bg-overlay");
       if (!ov) return;
       var colors = {
-        default: null,
         white: "rgba(250,248,248,0.95)",
         cream: "rgba(252,244,230,0.95)",
         gray: "rgba(200,200,200,0.95)",
@@ -852,26 +837,7 @@
         black: "rgba(10,10,10,0.98)",
         blue: "rgba(210,225,240,0.95)"
       };
-      var c = colors[id];
-      if (c) {
-        document.querySelectorAll("#bg-image-light, #bg-image-dark, #bg-image-light-pc, #bg-image-dark-pc").forEach(function(v) {
-          v.style.opacity = "0";
-        });
-        ov.style.background = c;
-        ov.style.backdropFilter = "none";
-        ov.style.webkitBackdropFilter = "none";
-      } else {
-        var dark = isDark();
-        var li = document.getElementById("bg-image-light"), di = document.getElementById("bg-image-dark");
-        var liP = document.getElementById("bg-image-light-pc"), diP = document.getElementById("bg-image-dark-pc");
-        if (li) li.style.opacity = dark ? "0" : "1";
-        if (di) di.style.opacity = dark ? "1" : "0";
-        if (liP) liP.style.opacity = dark ? "0" : "1";
-        if (diP) diP.style.opacity = dark ? "1" : "0";
-        ov.style.background = "";
-        ov.style.backdropFilter = "";
-        ov.style.webkitBackdropFilter = "";
-      }
+      ov.style.background = colors[id] || "";
     }
     function syncBgActive() {
       var opts = currentBgOpts();
@@ -975,17 +941,6 @@
       document.querySelectorAll(".hb-lock-btn").forEach(function(b) {
         b.classList.toggle("locked", locked);
       });
-    }
-    function boostActiveBg() {
-      var dark = isDark();
-      var mobile = window.matchMedia && window.matchMedia("(max-width: 768px)").matches;
-      var id = mobile ? dark ? "bg-image-dark" : "bg-image-light" : dark ? "bg-image-dark-pc" : "bg-image-light-pc";
-      var layer = document.getElementById(id);
-      if (!layer) return;
-      var full = layer.querySelector(".bg-full");
-      if (full && full.getAttribute("loading") === "lazy") {
-        full.loading = "eager";
-      }
     }
     var _themeColors = { light: "#faf8f8", dark: "#161618" };
     function syncThemeColor() {
@@ -1712,7 +1667,15 @@
       _swRegistered = true;
       if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
       if (location.hostname === "localhost" || location.hostname === "127.0.0.1") return;
-      navigator.serviceWorker.register(getBp() + "/sw.js").catch(function() {
+      navigator.serviceWorker.register(getBp() + "/sw.js", { updateViaCache: "none" }).then(function(reg) {
+        if (reg && reg.update) reg.update().catch(function() {
+        });
+        document.addEventListener("visibilitychange", function() {
+          if (document.visibilityState === "visible" && reg && reg.update)
+            reg.update().catch(function() {
+            });
+        });
+      }).catch(function() {
       });
     }
     var _bttShown = false;
@@ -1779,21 +1742,6 @@
     }
     window.addEventListener("scroll", rpOnScroll, { passive: true });
     onNav(ensureReadingProgress);
-    var _bgPreloaded = false;
-    function preloadOtherThemeBg() {
-      if (_bgPreloaded) return;
-      _bgPreloaded = true;
-      var dark = isDark();
-      var isMobile = window.matchMedia && window.matchMedia("(max-width: 768px)").matches;
-      var otherId = isMobile ? dark ? "bg-image-light" : "bg-image-dark" : dark ? "bg-image-light-pc" : "bg-image-dark-pc";
-      var other = document.getElementById(otherId);
-      if (!other) return;
-      var full = other.querySelector(".bg-full");
-      var thumb = other.querySelector(".bg-thumb");
-      [full, thumb].forEach(function(img) {
-        if (img && img.getAttribute("src")) warmImage(img.getAttribute("src"));
-      });
-    }
     function warmImage(src) {
       if (!src) return;
       try {
@@ -1883,7 +1831,6 @@
       registerSW();
       initBackToTop();
       ensureReadingProgress();
-      boostActiveBg();
       syncThemeColor();
       document.addEventListener("themechange", syncThemeColor);
       rebuildUI();
@@ -1901,7 +1848,6 @@
       var rq = window.requestIdleCallback || function(fn) {
         setTimeout(fn, 2e3);
       };
-      rq(preloadOtherThemeBg, { timeout: 2500 });
       if (isHomeSlug(getSlug())) rq(primeHeroImages, { timeout: 2500 });
       applyAutoBg(getSlug());
       document.addEventListener("click", function(e) {
@@ -1916,7 +1862,6 @@
       });
       loadDailyQuote();
       lazyLoadImages();
-      setupBgBlurUp();
       rq(loadEggScript, { timeout: 2500 });
       document.addEventListener(
         "pointerdown",
@@ -2141,20 +2086,39 @@
         };
         paint();
       }
-      function buildCsNav() {
-        var slug = document.body && document.body.getAttribute("data-slug") || "";
-        document.body.classList.remove("cs-page");
-        var old = document.querySelector(".left.sidebar .cs-nav");
-        if (old && old.parentNode) old.parentNode.removeChild(old);
-        if (slug.indexOf("计算机入门指南") !== 0) return;
-        var side = document.querySelector(".left.sidebar");
-        if (!side) return;
-        document.body.classList.add("cs-page");
-        fetch(bp + "/static/contentIndexSlim.json", { cache: "no-cache" }).then(function(r) {
+      var _slimPromise = null;
+      function getSlim() {
+        if (_slimPromise) return _slimPromise;
+        if (typeof fetchData !== "undefined" && typeof fetchData.then === "function") {
+          _slimPromise = fetchData.then(function(d) {
+            return d && d.content || d || {};
+          }).catch(function() {
+            _slimPromise = null;
+            return {};
+          });
+          return _slimPromise;
+        }
+        _slimPromise = fetch(bp + "/static/contentIndexSlim.json").then(function(r) {
           if (!r.ok) throw new Error();
           return r.json();
         }).then(function(d) {
-          var ci = d && d.content || d || {};
+          return d && d.content || d || {};
+        }).catch(function(e) {
+          _slimPromise = null;
+          throw e;
+        });
+        return _slimPromise;
+      }
+      function buildCsNav() {
+        var slug = document.body && document.body.getAttribute("data-slug") || "";
+        var isCs = slug.indexOf("计算机入门指南") === 0;
+        document.body.classList.toggle("cs-page", isCs);
+        var old = document.querySelector(".left.sidebar .cs-nav");
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+        if (!isCs) return;
+        var side = document.querySelector(".left.sidebar");
+        if (!side) return;
+        getSlim().then(function(ci) {
           var rootPrefix = "计算机入门指南/";
           var rootTitle = "计算机入门指南";
           var groups = {};
@@ -2214,11 +2178,7 @@
         for (var i2 = 0; i2 < list.length; i2++)
           boxes.push({ el: list[i2], sections: [list[i2].getAttribute("data-section")] });
         if (!boxes.length) return;
-        fetch(bp + "/static/contentIndexSlim.json", { cache: "no-cache" }).then(function(r) {
-          if (!r.ok) throw new Error();
-          return r.json();
-        }).then(function(d) {
-          var ci = d && d.content || d || {};
+        getSlim().then(function(ci) {
           boxes.forEach(function(b) {
             renderInto(b.el, ci, b.sections);
           });

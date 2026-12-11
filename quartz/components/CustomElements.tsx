@@ -22,69 +22,9 @@ export function assetUrl(basePath: string, relPath: string): string {
   }
 }
 
-export function CustomElements({ basePath }: { basePath: string }) {
+export function CustomElements({ basePath: _basePath }: { basePath: string }) {
   return (
     <>
-      <div id="bg-image-light" class="bg-layer">
-        <img
-          class="bg-thumb"
-          src={assetUrl(basePath, "static/blur/light_bg.webp")}
-          alt=""
-          loading="eager"
-        />
-        <img
-          class="bg-full"
-          src={assetUrl(basePath, "static/light_bg.webp")}
-          alt=""
-          loading="lazy"
-          fetchPriority="high"
-        />
-      </div>
-      <div id="bg-image-dark" class="bg-layer">
-        <img
-          class="bg-thumb"
-          src={assetUrl(basePath, "static/blur/dark_bg.webp")}
-          alt=""
-          loading="eager"
-        />
-        <img
-          class="bg-full"
-          src={assetUrl(basePath, "static/dark_bg.webp")}
-          alt=""
-          loading="lazy"
-          fetchPriority="high"
-        />
-      </div>
-      <div id="bg-image-light-pc" class="bg-layer">
-        <img
-          class="bg-thumb"
-          src={assetUrl(basePath, "static/blur/light.webp")}
-          alt=""
-          loading="eager"
-        />
-        <img
-          class="bg-full"
-          src={assetUrl(basePath, "static/light.webp")}
-          alt=""
-          loading="lazy"
-          fetchPriority="high"
-        />
-      </div>
-      <div id="bg-image-dark-pc" class="bg-layer">
-        <img
-          class="bg-thumb"
-          src={assetUrl(basePath, "static/blur/dark.webp")}
-          alt=""
-          loading="eager"
-        />
-        <img
-          class="bg-full"
-          src={assetUrl(basePath, "static/dark.webp")}
-          alt=""
-          loading="lazy"
-          fetchPriority="high"
-        />
-      </div>
       <div id="bg-overlay"></div>
       <div id="top-bar">
         <div class="top-bar-inner">

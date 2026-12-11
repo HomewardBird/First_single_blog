@@ -308,17 +308,17 @@ html[saved-theme="dark"] .post-card-desc {
       "grid-center"
       "grid-footer" !important;
   }
-  /* 普通阅读页：内容列收窄并居中 */
-  body[data-slug]:not([data-slug="index"]):not([data-slug$="/index"])
+  /* 普通阅读页：内容列收窄并居中（与阅读列上限一致，约 40 字/行） */
+  body[data-slug]:not([data-slug="index"]):not([data-slug$="/index"]):not(.cs-page)
     #quartz-body:has(.right.sidebar:empty)
     .center {
     width: 100% !important;
-    max-width: 860px !important;
+    max-width: 780px !important;
     margin-left: auto !important;
     margin-right: auto !important;
   }
   /* 栏目列表页（杂谈 / 随笔等）：与阅读页同宽，整体居中 */
-  body[data-slug$="/index"]
+  body[data-slug$="/index"]:not(.cs-page)
     #quartz-body:has(.right.sidebar:empty)
     .center {
     width: 100% !important;
@@ -863,4 +863,78 @@ html[saved-theme="dark"] .pager-btn:hover:not(:disabled) {
   padding: 0.95rem 1.1rem 1.05rem;
   min-width: 0;
 }
+
+/* ==================================================================
+   阅读体验优化：最佳行宽 / 行高 / 字号
+   依据：中文正文舒适区间约 30–40 字/行；行高 1.8；桌面字号 18px。
+   只作用于文章阅读页（首页与“/index”栏目列表页不受影响）。
+   ================================================================== */
+/* 正文用更实的深色，避免浅灰 #4e4e4e 在半透明纸面上发虚、显累 */
+html body .page article,
+html body .page article p,
+html body .page article li,
+html body .page article td,
+html body .page article dd,
+html body .page article blockquote {
+  color: var(--dark);
+}
+@media (min-width: 801px) {
+  /* 桌面端正文 17px -> 18px，汉字更松快；用更高优先级覆盖 base.scss */
+  html body .page article {
+    font-size: 1.1875rem;
+  }
+  /* 正文放大到 19px 后，标题需同步抬高，否则 h3/h4 会 ≤ 正文而失去层级。
+     中文屏显层级靠：真粗体 + 颜色对比 + 足够大的字号台阶，三者叠加才明显。 */
+  html body .page article h2 {
+    font-size: 1.9rem;
+    font-weight: 700;
+  }
+  html body .page article h3 {
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  html body .page article h4 {
+    font-size: 1.3rem;
+    font-weight: 600;
+  }
+  html body .page article h5,
+  html body .page article h6 {
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+  /* base.scss 把 p/li 行高写死成 1.6rem（≈1.5 倍，偏挤），改回相对行高 */
+  html body .page article p,
+  html body .page article li,
+  html body .page article dd,
+  html body .page article blockquote {
+    line-height: 1.8;
+  }
+  html body .page article p {
+    margin: 1.1em 0;
+  }
+}
+
+@media (min-width: 801px) {
+  /* 阅读列收在约 40 字/行（≈720px）并居中：
+     小屏略舒展，大屏不再被拉长到 48–50 字/行 */
+  html body[data-slug]:not([data-slug="index"]):not([data-slug$="/index"]):not(.cs-page) .center {
+    max-width: 780px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  /* 计算机专栏内页（含 /index 栏目导语页与文章页）统一列宽，
+     消除从栏目导语跳进文章时列宽跳变的割裂感 */
+  html body.cs-page #quartz-body .center {
+    width: 100% !important;
+    max-width: 780px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
+/* 注意：本文件从第 4 行到文件末尾都在 @layer quartz-custom { } 内。
+   这个收尾大括号必须保持在文件最后一行的位置——
+   一旦提前闭合，后面所有规则都会掉出分层（unlayered），
+   优先级会压过其他所有分层样式，导致颜色/字号等被意外覆盖且极难排查。
+   2026-12 曾因此让首页引言的白字失效。 */
 }
