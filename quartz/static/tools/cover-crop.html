@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>封面裁剪器 · 羽栖</title>
+<style>
+  :root {
+    --bg: #faf8f8; --fg: #2b2b2b; --muted: #6b6b6b;
+    --line: rgba(17, 24, 39, 0.18); --accent: #284b63; --card: #fff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--fg); }
+  header { padding: 18px 24px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .hint { color: var(--muted); font-size: 12.5px; }
+  main { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; padding: 20px 24px 80px; max-width: 1180px; margin: 0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  #list { display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: auto; }
+  #list button { display: flex; align-items: center; gap: 9px; border: 1px solid transparent; background: transparent; padding: 5px 7px; border-radius: 6px; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+  #list button:hover { background: rgba(40, 75, 99, 0.06); }
+  #list button.active { border-color: var(--line); background: var(--card); }
+  #list img { width: 44px; height: 32px; object-fit: cover; border-radius: 3px; flex: none; background: #e8e4e0; }
+  #list .name { font-size: 13px; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #list .tag { margin-left: auto; flex: none; font-size: 10px; color: var(--accent); border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; opacity: 0; }
+  #list button.done .tag { opacity: 1; }
+  #editor.hidden { display: none; }
+  .empty { color: var(--muted); padding: 40px 0; }
+  .panels { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start; }
+  .panel h2 { font-size: 13px; margin: 0 0 3px; color: var(--muted); font-weight: 600; }
+  .panel .sub { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .frame { position: relative; overflow: hidden; background: #e8e4e0; border: 1px solid var(--line); cursor: ns-resize; user-select: none; }
+  .frame img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .frame .hint { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 3px; display: none; }
+  .frame.nocrop .hint { display: block; }
+  .frame .badge { position: absolute; right: 8px; top: 8px; background: rgba(255,255,255,.88); color: var(--fg); font-size: 11px; padding: 2px 7px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+  .ctrl { margin-top: 12px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); max-width: 460px; }
+  .ctrl input[type=range] { flex: 1; accent-color: var(--accent); }
+  .ctrl output { width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+  .actions { margin-top: 26px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .actions button { font: inherit; font-size: 13.5px; padding: 8px 18px; border-radius: 5px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  .actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .actions button:disabled { opacity: .45; cursor: default; }
+  #status { font-size: 13px; color: var(--muted); min-height: 20px; }
+  #status.ok { color: #2f7d4f; } #status.err { color: #b04a3a; }
+  #processed { margin-top: 18px; border-top: 1px dashed var(--line); padding-top: 14px; font-size: 13px; }
+  #processed h3 { font-size: 13px; margin: 0 0 4px; }
+  #processed .sum { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
+  #processed table { border-collapse: collapse; width: 100%; max-width: 760px; }
+  #processed td, #processed th { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); font-weight: normal; vertical-align: top; }
+  #processed th { color: var(--muted); font-size: 12px; }
+  #processed td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #processed .path { word-break: break-all; color: var(--muted); font-size: 12px; }
+  #processed .warn { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .note { margin-top: 18px; font-size: 12.5px; color: var(--muted); line-height: 1.7; border-top: 1px dashed var(--line); padding-top: 12px; max-width: 700px; }
+  code { background: rgba(40, 75, 99, 0.07); padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161618; --fg: #ebebec; --muted: #9a9a9d; --line: rgba(255,255,255,.16); --card: #1f1f22; }
+    .frame, #list img { background: #2a2a2d; }
+    .frame .badge { background: rgba(0,0,0,.6); color: #ebebec; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>封面裁剪器</h1>
+  <span class="hint">拖动图片选好位置，点保存后直接生成裁剪好的封面图文件，并自动改好文章里的封面设置——不往网站代码里塞特例。</span>
+</header>
+<main>
+  <nav id="list"></nav>
+  <section id="editor" class="hidden">
+    <div class="panels">
+      <div class="panel">
+        <h2>电脑卡片</h2>
+        <div class="sub">宽约 460px</div>
+        <div class="frame" id="frame-pc" style="width: 460px">
+          <img id="img-pc" alt="">
+          <span class="badge" id="badge-pc"></span>
+          <span class="hint">整张图都会显示</span>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>手机卡片</h2>
+        <div class="sub">宽约 340px</div>
+        <div class="frame" id="frame-mob" style="width: 340px">
+          <img id="img-mob" alt="">
+          <span class="badge" id="badge-mob"></span>
+          <span class="hint">整张图都会显示</span>
+        </div>
+      </div>
+    </div>
+    <div class="ctrl">
+      <span>上</span><input type="range" id="range" min="0" max="100" value="50"><span>下</span>
+      <output id="out">50%</output>
+    </div>
+    <div class="actions">
+      <button class="primary" id="btn-save">保存并生成封面图</button>
+      <button id="btn-center">回到居中</button>
+      <button id="btn-processed">已处理原图清单</button>
+      <span id="status"></span>
+    </div>
+    <div id="processed" hidden></div>
+    <p class="note">
+      保存会做三件事：在图片同目录生成一张 <code>原名.cover.webp</code>（1200px 宽、3:2 取景，原图不动）；
+      把该文章的 <code>cover:</code> 指向新图；本地预览立刻可用。
+      线上部署前需要重新构建（<code>npm run site:build</code> 或告诉我一声）。
+    </p>
+  </section>
+</main>
+<script>
+(async function () {
+  "use strict"
+  var $ = function (id) { return document.getElementById(id) }
+  var listEl = $("list"), editor = $("editor")
+  var imgs = { pc: $("img-pc"), mob: $("img-mob") }
+  var frames = { pc: $("frame-pc"), mob: $("frame-mob") }
+  var badges = { pc: $("badge-pc"), mob: $("badge-mob") }
+  var widths = { pc: 460, mob: 340 }
+  var RATIO = 1200 / 800
+  var posts = []
+  var current = null
+  var yVal = 0.5
+
+  function pct(v) { return Math.round(v * 100) + "%" }
+
+  function layout(key) {
+    var img = imgs[key], box = frames[key]
+    if (!img.naturalWidth) return
+    var w = widths[key]
+    var scaledH = w * img.naturalHeight / img.naturalWidth
+    var h = Math.min(scaledH, w / RATIO)
+    box.style.height = h + "px"
+    if (scaledH <= w / RATIO + 0.5) box.classList.add("nocrop")
+    else box.classList.remove("nocrop")
+    img.style.objectPosition = "50% " + pct(yVal)
+    badges[key].textContent = box.classList.contains("nocrop") ? "完整显示" : pct(yVal)
+  }
+
+  function syncUI() {
+    $("range").value = Math.round(yVal * 100)
+    $("out").textContent = pct(yVal)
+    layout("pc")
+    layout("mob")
+  }
+
+  function loadPost(p) {
+    current = p
+    yVal = 0.5
+    var src = "/__cover-orig?cover=" + encodeURIComponent(p.cover) + "&t=" + Date.now()
+    imgs.pc.src = src
+    imgs.mob.src = src
+    editor.classList.remove("hidden")
+    var btns = listEl.querySelectorAll("button")
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("active", btns[i].dataset.cover === p.cover)
+    $("status").textContent = ""
+    $("status").className = ""
+    syncUI()
+  }
+
+  function renderList() {
+    var seen = {}
+    posts.forEach(function (p) {
+      if (seen[p.cover]) return
+      seen[p.cover] = 1
+      var b = document.createElement("button")
+      b.dataset.cover = p.cover
+      if (p.cover.indexOf(".cover.webp") >= 0) b.classList.add("done")
+      b.innerHTML = '<img src="' + p.cover.replace(/"/g, "&quot;") + '" alt="" loading="lazy"><span class="name"></span><span class="tag">已处理</span>'
+      b.querySelector(".name").textContent = p.title || p.cover
+      b.addEventListener("click", function () { loadPost(p) })
+      listEl.appendChild(b)
+    })
+    if (!posts.length) listEl.innerHTML = '<p class="empty">没有找到带封面的文章</p>'
+  }
+
+  function dragify(key) {
+    var box = frames[key]
+    var startY = 0, startPct = 0, cropH = 0, dragging = false
+    box.addEventListener("pointerdown", function (e) {
+      var w = widths[key]
+      var img = imgs[key]
+      if (!img.naturalWidth) return
+      var scaledH = w * img.naturalHeight / img.naturalWidth
+      cropH = scaledH - w / RATIO
+      if (cropH <= 1) return
+      dragging = true
+      startY = e.clientY
+      startPct = yVal
+      box.setPointerCapture(e.pointerId)
+      e.preventDefault()
+    })
+    box.addEventListener("pointermove", function (e) {
+      if (!dragging) return
+      yVal = Math.min(1, Math.max(0, startPct + (e.clientY - startY) / cropH))
+      syncUI()
+    })
+    box.addEventListener("pointerup", function () { dragging = false })
+    box.addEventListener("pointercancel", function () { dragging = false })
+  }
+
+  imgs.pc.addEventListener("load", function () { layout("pc") })
+  imgs.mob.addEventListener("load", function () { layout("mob") })
+  window.addEventListener("resize", function () { layout("pc"); layout("mob") })
+  dragify("pc")
+  dragify("mob")
+  $("range").addEventListener("input", function () { yVal = Number($("range").value) / 100; syncUI() })
+  $("btn-center").addEventListener("click", function () { yVal = 0.5; syncUI(); $("status").textContent = "已回到居中（记得点保存）"; $("status").className = "" })
+
+  async function fallbackCrop() {
+    var src = current.cover
+    var finished = false
+    try {
+      var res = await fetch("/__cover-crop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filePath: current.filePath, cover: current.cover, y: yVal }) })
+      if (!res.ok) throw new Error(await res.text())
+      var data = await res.json()
+      finished = true
+      $("status").textContent = "已生成 " + data.name + "，并更新了文章封面。刷新首页即可看到。"
+      $("status").className = "ok"
+      current.cover = current.cover.replace(/[^/]+$/, data.name)
+      var btn = listEl.querySelector('button[data-cover="' + CSS.escape(src) + '"]')
+      if (btn) btn.classList.add("done")
+    } catch (e) {
+      // 静态托管环境没有写盘能力：用 canvas 在浏览器里裁，提供下载
+      var img = new Image()
+      img.crossOrigin = "anonymous"
+      img.src = src
+      await new Promise(function (ok, no) { img.onload = ok; img.onerror = no })
+      var scale = 1200 / img.naturalWidth
+      var scaledH = img.naturalHeight * scale
+      var cropH = Math.min(scaledH, 800)
+      var top = (scaledH - cropH) * yVal
+      var c = document.createElement("canvas")
+      c.width = 1200; c.height = Math.round(cropH)
+      var ctx = c.getContext("2d")
+      ctx.drawImage(img, 0, top, 1200, cropH, 0, 0, 1200, cropH)
+      var blob = await new Promise(function (ok) { c.toBlob(ok, "image/webp", 0.82) })
+      var a = document.createElement("a")
+      var base = src.split("/").pop().replace(/\.[^.]+$/, "")
+      a.href = URL.createObjectURL(blob)
+      a.download = base + ".cover.webp"
+      a.click()
+      setTimeout(function () { URL.revokeObjectURL(a.href) }, 2000)
+      $("status").textContent = "无法写入本地（线上环境）：已下载裁剪图，请放到原图同目录，并把文章 cover 改成 [[文件名.cover.webp]]。"
+      $("status").className = "err"
+    }
+  }
+
+  $("btn-save").addEventListener("click", function () {
+    if (!current) return
+    $("btn-save").disabled = true
+    fallbackCrop().finally(function () { $("btn-save").disabled = false })
+  })
+
+  $("btn-processed").addEventListener("click", async function () {
+    var box = $("processed")
+    if (!box.hidden) { box.hidden = true; return }
+    box.hidden = false
+    box.innerHTML = '<p class="sum">读取中…</p>'
+    try {
+      var list = await fetch("/__cover-processed").then(function (r) { return r.json() })
+      if (!list.length) {
+        box.innerHTML = '<p class="sum">还没有处理过的封面——用上面的流程生成一张后，这里会列出对应的原图。</p>'
+        return
+      }
+      var sumOrig = 0, sumCov = 0
+      var rows = list.map(function (it) {
+        sumOrig += it.originalKB; sumCov += it.coverKB
+        return '<tr><td><div class="path">' + it.original + '</div><div class="path">↳ ' + it.cover + '</div></td>' +
+          '<td class="num">' + it.originalKB + ' KB</td><td class="num">' + it.coverKB + ' KB</td></tr>'
+      }).join("")
+      box.innerHTML = '<h3>已处理封面 ↔ 原图（' + list.length + ' 组）</h3>' +
+        '<p class="sum">原图共 ' + sumOrig + ' KB，生成的封面共 ' + sumCov + ' KB。原图不会进页面请求，删不删都不影响速度；删了就无法再重新取景。</p>' +
+        '<table><thead><tr><th>文件</th><th class="num">原图</th><th class="num">封面</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<p class="warn">只做清单，不提供删除按钮——图片是 git 里追踪的内容，误删要靠 git 恢复，不值得冒这个险。真想删就到对应目录手工删除。</p>'
+    } catch (e) {
+      box.innerHTML = '<p class="sum">读取失败：本地预览服务器不在运行？此功能仅本地可用。</p>'
+    }
+  })
+
+  try {
+    var ci = await fetch("/static/contentIndexSlim.json").then(function (r) { return r.json() })
+    posts = Object.values(ci).filter(function (p) { return p.cover })
+    posts.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) })
+  } catch (e) { posts = [] }
+  renderList()
+  if (posts.length) loadPost(posts[0])
+})()
+</script>
+</body>
+</html>
