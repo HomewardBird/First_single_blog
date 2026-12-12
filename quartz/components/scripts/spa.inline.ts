@@ -100,23 +100,32 @@ document.addEventListener("nav", prefetchAllLinks)
 const cleanupFns: Set<(...args: any[]) => void> = new Set()
 window.addCleanup = (fn) => cleanupFns.add(fn)
 
+const prefersReducedMotion = () =>
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
 function startLoading() {
   document.querySelector(".navigation-progress")?.remove()
   const loadingBar = document.createElement("div")
   loadingBar.className = "navigation-progress"
+  loadingBar.setAttribute("aria-hidden", "true")
   loadingBar.style.width = "0"
   document.body.prepend(loadingBar)
-
-  setTimeout(() => {
-    loadingBar.style.width = "80%"
-  }, 100)
+  // 先强制一次回流，再推进宽度，保证 0 → 75% 走过渡动画
+  void loadingBar.offsetWidth
+  requestAnimationFrame(() => {
+    loadingBar.style.width = "75%"
+  })
 }
 
 function stopLoading() {
-  const loadingBar = document.querySelector(".navigation-progress")
-  if (loadingBar) {
-    loadingBar.remove()
-  }
+  const loadingBar = document.querySelector<HTMLElement>(".navigation-progress")
+  if (!loadingBar) return
+  loadingBar.style.width = "100%"
+  setTimeout(() => {
+    loadingBar.style.opacity = "0"
+    setTimeout(() => loadingBar.remove(), 260)
+  }, 180)
 }
 
 let isNavigating = false
@@ -172,8 +181,16 @@ async function _navigate(url: URL, isBack: boolean = false) {
   announcer.dataset.persist = ""
   html.body.appendChild(announcer)
 
-  document.querySelector(".navigation-progress")?.remove()
+  // 内容淡出 → 替换 → 淡入，消除视觉跳变（尊重减少动态效果偏好）
+  const fade = !prefersReducedMotion()
+  if (fade) {
+    document.documentElement.classList.add("is-navigating")
+    await new Promise((resolve) => setTimeout(resolve, 140))
+  }
   micromorph(document.body, html.body)
+  if (fade) {
+    requestAnimationFrame(() => document.documentElement.classList.remove("is-navigating"))
+  }
 
   // scroll into place and add history
   if (!isBack) {
