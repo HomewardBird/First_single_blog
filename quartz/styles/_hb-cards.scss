@@ -338,12 +338,8 @@ html[saved-theme="dark"] .card-accent-violet {
   }
 }
 
-/* ====== 首页入场动效（仅"初次以首页为入口完整加载"时播放一次） ======
- * 全部由 <html data-home-cards> 门控——JS 只在首屏遮罩揭开后加上该属性、
- * 动画播完即移除。默认各元素一律静态可见（不播放动画），因此：
- *  - 从子页面 SPA 返回首页不会再"重演"入场动画（PC/移动端一致）；
- *  - 无 JS 或入口不是首页时，页面保持安静、内容完整可读。
- * 触发后：标题/欢迎语/章节眉/友链逐段上浮；三张卡片按断点错峰入场。 */
+/* 首页静态呈现：不做入场动画，内容首屏即完整可见
+ * （入场动画纯装饰，会拖慢首屏渲染、且无 JS 时不可见，故移除） */
 html body[data-slug="index"] .home-header,
 html body[data-slug="index"] .welcome-pill,
 html body[data-slug="index"] .section-eyebrow,
@@ -354,75 +350,44 @@ html body[data-slug="index"] .glass-card {
   will-change: auto;
 }
 
-@keyframes home-rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+/* ====== 首页最新文章：骨架屏 + 内容淡入（消除"加载中…"文字跳变） ====== */
+.hb-skeleton .hb-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: 14px;
+  background: rgba(128, 128, 128, 0.06);
+  border: 1px solid rgba(128, 128, 128, 0.14);
+  animation: hb-skel-pulse 1.3s ease-in-out infinite;
+}
+.hb-skel-line {
+  display: block;
+  height: 0.78rem;
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.16);
+}
+.hb-skel-line.w60 {
+  width: 60%;
+}
+.hb-skel-line.w90 {
+  width: 90%;
+}
+.hb-skel-line.w40 {
+  width: 40%;
+}
+@keyframes hb-skel-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
   }
-  to {
+  50% {
     opacity: 1;
-    transform: translateY(0);
   }
 }
-html[data-home-cards] body[data-slug="index"] .home-header,
-html[data-home-cards] body[data-slug="index"] .welcome-pill,
-html[data-home-cards] body[data-slug="index"] .section-eyebrow,
-html[data-home-cards] body[data-slug="index"] .friend-link {
-  animation: home-rise 0.5s ease both;
-}
-html[data-home-cards] body[data-slug="index"] .welcome-pill {
-  animation-delay: 0.08s;
-}
-html[data-home-cards] body[data-slug="index"] .section-eyebrow {
-  animation-delay: 0.12s;
-}
-html[data-home-cards] body[data-slug="index"] .friend-link {
-  animation-delay: 0.3s;
-}
-
-/* 卡片入场：移动端纯淡入错峰；PC 上浮+微缩放错峰（hover 不受 fill 影响） */
-@keyframes home-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@keyframes home-card-enter {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-@media (max-width: 800px) {
-  html[data-home-cards] body[data-slug="index"] .glass-card {
-    opacity: 0;
-    animation: home-fade 0.45s ease forwards;
-  }
-  html[data-home-cards] body[data-slug="index"] .glass-card:nth-child(1) {
-    animation-delay: 0.16s;
-  }
-  html[data-home-cards] body[data-slug="index"] .glass-card:nth-child(2) {
-    animation-delay: 0.24s;
-  }
-  html[data-home-cards] body[data-slug="index"] .glass-card:nth-child(3) {
-    animation-delay: 0.32s;
-  }
-}
-@media (min-width: 801px) {
-  html[data-home-cards] body[data-slug="index"] .glass-card {
-    animation: home-card-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  html[data-home-cards] body[data-slug="index"] .glass-card:nth-child(2) {
-    animation-delay: 0.12s;
-  }
-  html[data-home-cards] body[data-slug="index"] .glass-card:nth-child(3) {
-    animation-delay: 0.24s;
+@media (prefers-reduced-motion: reduce) {
+  .hb-skeleton .hb-skel-card {
+    animation: none !important;
   }
 }
 

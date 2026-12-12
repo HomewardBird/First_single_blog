@@ -360,7 +360,11 @@ export function renderPage(
   const doc = (
     <html lang={lang} dir={direction}>
       <Head {...componentData} />
-      <body data-slug={slug} data-basepath={basePath}>
+      <body
+        data-slug={slug}
+        data-basepath={basePath}
+        className={slug.startsWith("计算机入门指南") ? "cs-page" : undefined}
+      >
         <a class="skip-link" href="#quartz-root">
           跳到正文
         </a>

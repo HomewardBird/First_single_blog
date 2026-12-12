@@ -13,6 +13,12 @@
   var RECENT_QUOTES_KEY = "homewardbird-recent-quotes"
   var RECENT_QUOTES_LIMIT = 5
 
+  // 按需加载的 lightbox.js / egg.js 文件名不带内容哈希。构建时
+  // （scripts/build-custom-js.mjs）会把它们的内容哈希注入为 __HB_LAZY_REV__，
+  // 这里拼成 ?v= 查询参数：文件一变地址就变，浏览器缓存和 Service Worker 缓存自动失效。
+  // 直接读源码运行时（例如单元测试）没有注入，退化为不带版本号。
+  var LAZY_REV = typeof __HB_LAZY_REV__ === "string" ? "?v=" + __HB_LAZY_REV__ : ""
+
   // Handler dedup set
   var _handlerSet = new WeakSet()
   var deferredPwaInstall = null
@@ -41,24 +47,41 @@
   }
 
   // ====================================================================
-  //  Music Player：拆分到 static/music.js，首帧后按需加载（减少首屏解析）
+  //  SPA 导航事件总线：所有 nav / render 回调集中注册、按序执行
+  //  - 每个回调必须幂等（重复执行安全）
+  //  - 单个回调抛错不影响后续回调（等价于原生多监听器互相隔离的行为）
   // ====================================================================
-  function loadMusicScript() {
-    if (window.__musicLoaded || window.__music) return
-    window.__musicLoaded = true
-    var s = document.createElement("script")
-    s.src = getBp() + "/static/music.js"
-    s.async = true
-    s.onerror = function () {
-      window.__musicLoaded = false
-    }
-    document.body.appendChild(s)
+  var _navHandlers = []
+  var _renderHandlers = []
+  function onNav(fn) {
+    if (typeof fn === "function") _navHandlers.push(fn)
   }
+  function onRender(fn) {
+    if (typeof fn === "function") _renderHandlers.push(fn)
+  }
+  function _flushHandlers(handlers) {
+    for (var i = 0; i < handlers.length; i++) {
+      try {
+        handlers[i]()
+      } catch (e) {
+        console.error("[hb] nav handler failed", e)
+      }
+    }
+  }
+  document.addEventListener("nav", function () {
+    _flushHandlers(_navHandlers)
+  })
+  document.addEventListener("render", function () {
+    _flushHandlers(_renderHandlers)
+  })
+  // 供本文件后续 IIFE 复用同一总线，避免各自再挂 nav/render 监听
+  window.__hbOnNav = onNav
+  window.__hbOnRender = onRender
 
   var _toastTimer = null
   function createToast(text, link, dur, cls) {
     dur = dur || 2000
-    cls = cls || "music-toast"
+    cls = cls || "hb-toast"
     var old = document.querySelector("." + cls)
     if (old) old.remove()
     if (_toastTimer) {
@@ -465,22 +488,6 @@
     }
   }
 
-  function syncMusicUI() {
-    if (!window.__music) return
-    var vol = window.__music.getVolume()
-    var loop = window.__music.getLoop()
-    var vs = document.querySelector(".hb-vol-slider")
-    if (vs) vs.value = vol.toString()
-    var vl = document.querySelector(".hb-vol-label")
-    if (vl) vl.textContent = vol.toFixed(2)
-    var lb = document.querySelector(".hb-loop-btn")
-    if (lb) {
-      lb.textContent = loop ? "🔂" : "🔁"
-      lb.classList.toggle("active", loop)
-    }
-  }
-  window.__hbSyncMusicUI = syncMusicUI
-
   // ====================================================================
   //  Reading progress save / restore
   // ====================================================================
@@ -496,24 +503,8 @@
     })
   }
 
-  // 壁纸 Blur-up：高清背景图加载完成后淡入并隐藏模糊占位
-  function setupBgBlurUp() {
-    document.querySelectorAll(".bg-layer").forEach(function (layer) {
-      var full = layer.querySelector(".bg-full")
-      var thumb = layer.querySelector(".bg-thumb")
-      if (!full || full.classList.contains("loaded")) return
-      var onLoad = function () {
-        full.classList.add("loaded")
-        if (thumb) thumb.style.opacity = "0"
-      }
-      if (full.complete && full.naturalWidth > 0) onLoad()
-      else full.addEventListener("load", onLoad)
-    })
-  }
-
-  document.addEventListener("nav", function () {
+  function handleNav() {
     lazyLoadImages()
-    setupBgBlurUp()
     injectHomeLink()
     injectMobileNavMenu()
     hideNavItem("个人博客")
@@ -523,14 +514,12 @@
     setTimeout(function () {
       hideNavItem("个人博客")
     }, 150)
-    // 移动端：导航后强制收起目录面板
-    if (isMobileUI()) closeSidebar()
     if (!document.getElementById("hamburger-menu")) {
       rebuildUI()
-      syncMusicUI()
     } else {
       closeHamburger()
     }
+    // 移动端：导航后强制收起目录面板
     closeSidebar()
     var tbT = document.querySelector("#top-bar .top-bar-title")
     if (tbT) tbT.textContent = document.title || "羽栖"
@@ -538,7 +527,8 @@
     // 首页恢复图片背景；子页面自动纯色；用户手动选过的颜色则全站沿用
     applyAutoBg(getSlug())
     loadDailyQuote()
-  })
+  }
+  onNav(handleNav)
 
   // ====================================================================
   //  Toast
@@ -777,7 +767,6 @@
     var ov = document.getElementById("bg-overlay")
     if (!ov) return
     var colors = {
-      default: null,
       white: "rgba(250,248,248,0.95)",
       cream: "rgba(252,244,230,0.95)",
       gray: "rgba(200,200,200,0.95)",
@@ -785,31 +774,7 @@
       black: "rgba(10,10,10,0.98)",
       blue: "rgba(210,225,240,0.95)",
     }
-    var c = colors[id]
-    if (c) {
-      document
-        .querySelectorAll("#bg-image-light, #bg-image-dark, #bg-image-light-pc, #bg-image-dark-pc")
-        .forEach(function (v) {
-          v.style.opacity = "0"
-        })
-      ov.style.background = c
-      ov.style.backdropFilter = "none"
-      ov.style.webkitBackdropFilter = "none"
-    } else {
-      var dark = isDark()
-      var li = document.getElementById("bg-image-light"),
-        di = document.getElementById("bg-image-dark")
-      var liP = document.getElementById("bg-image-light-pc"),
-        diP = document.getElementById("bg-image-dark-pc")
-      if (li) li.style.opacity = dark ? "0" : "1"
-      if (di) di.style.opacity = dark ? "1" : "0"
-      // PC：亮/暗各用一张图（light.webp / dark.webp）
-      if (liP) liP.style.opacity = dark ? "0" : "1"
-      if (diP) diP.style.opacity = dark ? "1" : "0"
-      ov.style.background = ""
-      ov.style.backdropFilter = ""
-      ov.style.webkitBackdropFilter = ""
-    }
+    ov.style.background = colors[id] || ""
   }
   function syncBgActive() {
     var opts = currentBgOpts()
@@ -935,23 +900,6 @@
   }
 
   // ====================================================================
-  //  首帧提速：把当前主题激活图层的背景大图从 lazy 提升为 eager。
-  //  HTML 里统一 lazy 是为了不让隐藏主题的图下载；这里只提升激活那张，
-  //  让全图下载提前 ~1.2s（懒加载调度延迟），弱网下背景淡入显著提前。
-  // ====================================================================
-  function boostActiveBg() {
-    var dark = isDark()
-    var mobile = window.matchMedia && window.matchMedia("(max-width: 768px)").matches
-    var id = mobile ? (dark ? "bg-image-dark" : "bg-image-light") : (dark ? "bg-image-dark-pc" : "bg-image-light-pc")
-    var layer = document.getElementById(id)
-    if (!layer) return
-    var full = layer.querySelector(".bg-full")
-    if (full && full.getAttribute("loading") === "lazy") {
-      full.loading = "eager"
-    }
-  }
-
-  // ====================================================================
   //  移动端浏览器主题色：跟随亮/暗主题，顶栏/状态栏不再闪白
   // ====================================================================
   var _themeColors = { light: "#faf8f8", dark: "#161618" }
@@ -1030,13 +978,6 @@
       document.body.appendChild(sidebarBackdrop)
     }
     attachHandlers()
-    if (window.__music) {
-      var st = window.__music.getState()
-      var pb = document.querySelector(".hb-music-play")
-      if (pb) pb.textContent = st.playing ? "\u23F8" : "\u25B6"
-      var tn = document.querySelector(".hb-music-track")
-      if (tn) tn.textContent = st.track || "未播放"
-    }
   }
 
   function buildMenuHTML() {
@@ -1114,22 +1055,6 @@
         })
         .join(""),
       "</div></div>",
-      '<div class="hb-section"><div class="hb-title">🎵 音乐</div>',
-      '<div class="hb-music-row">',
-      '<button class="hb-music-btn hb-music-prev" title="上一首">⏮</button>',
-      '<button class="hb-music-btn hb-music-play" title="播放/暂停">▶</button>',
-      '<button class="hb-music-btn hb-music-next" title="下一首">⏭</button>',
-      "</div>",
-      '<div class="hb-music-track">未播放</div>',
-      '<div class="hb-volume-row">',
-      '<span class="hb-vol-icon">🔊</span>',
-      '<input type="range" class="hb-vol-slider" min="0" max="1" step="0.05" value="1">',
-      '<span class="hb-vol-label">1.00</span>',
-      "</div>",
-      '<div class="hb-loop-row">',
-      '<button class="hb-loop-btn" title="循环模式">🔁</button>',
-      "</div>",
-      "</div>",
     ].join("")
   }
 
@@ -1232,47 +1157,6 @@
     }
     ;[
       [
-        ".hb-music-play",
-        "click",
-        function () {
-          if (window.__music) window.__music.toggle()
-        },
-      ],
-      [
-        ".hb-music-next",
-        "click",
-        function () {
-          if (window.__music) window.__music.next()
-        },
-      ],
-      [
-        ".hb-music-prev",
-        "click",
-        function () {
-          if (window.__music) window.__music.prev()
-        },
-      ],
-      [
-        ".hb-vol-slider",
-        "input",
-        function () {
-          var v = parseFloat(this.value)
-          if (window.__music) window.__music.setVolume(v)
-          var l = document.querySelector(".hb-vol-label")
-          if (l) l.textContent = v.toFixed(2)
-        },
-      ],
-      [
-        ".hb-loop-btn",
-        "click",
-        function () {
-          if (!window.__music) return
-          var loop = window.__music.toggleLoop()
-          this.textContent = loop ? "🔂" : "🔁"
-          this.classList.toggle("active", loop)
-        },
-      ],
-      [
         "#nav-toggle-btn",
         "click",
         function (e) {
@@ -1293,7 +1177,40 @@
         "click",
         function () {
           var b = document.querySelector("button.darkmode")
-          if (b) b.click()
+          if (!b) return
+          var reduce =
+            window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          if (!document.startViewTransition || reduce) {
+            b.click()
+            return
+          }
+          // 以按钮为圆心做圆形揭幕，盖住换主题/换图的瞬间
+          var r = this.getBoundingClientRect()
+          var x = r.left + r.width / 2
+          var y = r.top + r.height / 2
+          var endR = Math.hypot(
+            Math.max(x, window.innerWidth - x),
+            Math.max(y, window.innerHeight - y),
+          )
+          var vt = document.startViewTransition(function () {
+            b.click()
+          })
+          vt.ready.then(function () {
+            document.documentElement.animate(
+              {
+                clipPath: [
+                  "circle(0px at " + x + "px " + y + "px)",
+                  "circle(" + endR + "px at " + x + "px " + y + "px)",
+                ],
+              },
+              {
+                duration: 480,
+                easing: "cubic-bezier(.4,0,.2,1)",
+                pseudoElement: "::view-transition-new(root)",
+              },
+            )
+          })
         },
       ],
     ].forEach(function (a) {
@@ -1499,7 +1416,6 @@
     var bd = document.getElementById("hamburger-backdrop")
     if (bd) bd.classList.toggle("open", open)
     if (open) {
-      loadMusicScript()
       saveFocus()
       focusPanel(m)
       refreshFcButtons()
@@ -1786,7 +1702,7 @@
     if (!article || !article.querySelector("img")) return
     _lbScriptLoading = true
     var sc = document.createElement("script")
-    sc.src = getBp() + "/static/lightbox.js"
+    sc.src = getBp() + "/static/lightbox.js" + LAZY_REV
     sc.async = true
     sc.onload = function () {
       window.__hbLightboxReady = true
@@ -1797,67 +1713,8 @@
     document.body.appendChild(sc)
   }
   ensureLightboxScript()
-  document.addEventListener("nav", ensureLightboxScript)
+  onNav(ensureLightboxScript)
 
-
-  // ====================================================================
-  //  Home entrance：首页入场动画（PC + 移动端统一）
-  // ====================================================================
-  // 只在"初次以首页为入口的整页加载"播放一次：init 时若入口不是首页
-  // （子页面/SPA 直达），整个会话都不再播放——从子页面 SPA 返回首页、
-  // 浏览器后退回到首页都保持静态，不重演入场。
-  // 触发方式：给 <html> 加 data-home-cards（CSS 全部动画由它门控），
-  // 遮罩（#page-loader）基本透明后加上、动画播完移除。属性重复设置幂等。
-  function initCardEntrance() {
-    if (getSlug() !== "index") return
-
-    var ANIM_KEEP_MS = 1200
-    var removeTimer = null
-
-    function activate() {
-      document.documentElement.setAttribute("data-home-cards", "on")
-      if (removeTimer) clearTimeout(removeTimer)
-      removeTimer = setTimeout(function () {
-        document.documentElement.removeAttribute("data-home-cards")
-      }, ANIM_KEEP_MS)
-    }
-
-    // 遮罩处于遮挡状态时轮询其实际透明度，降到 ~0.35 以下（基本揭开）再触发。
-    // 不依赖遮罩的 DOM 移除/定时器，冷启动、慢网、后台标签都自适应。
-    var loader = document.getElementById("page-loader")
-    var occluding =
-      loader &&
-      loader.isConnected &&
-      (loader.classList.contains("show") || loader.classList.contains("fade-out"))
-    if (!occluding) {
-      activate()
-      return
-    }
-    var started = Date.now()
-    var check = function () {
-      var l = document.getElementById("page-loader")
-      var still =
-        l &&
-        l.isConnected &&
-        (l.classList.contains("show") || l.classList.contains("fade-out"))
-      if (!still) {
-        activate()
-        return
-      }
-      var opacity = parseFloat(window.getComputedStyle(l).opacity)
-      if (!isNaN(opacity) && opacity <= 0.35) {
-        activate()
-        return
-      }
-      if (Date.now() - started > 5000) {
-        // 极端兜底：遮罩异常不透明也照常触发，避免动画永远不播
-        activate()
-        return
-      }
-      setTimeout(check, 50)
-    }
-    setTimeout(check, 50)
-  }
 
   // ====================================================================
   //  Card spotlight：鼠标跟随光晕（仅桌面 hover + 精确指针设备）
@@ -1876,7 +1733,7 @@
       })
     }
     ensureSpots()
-    document.addEventListener("nav", ensureSpots)
+    onNav(ensureSpots)
     var ticking = false
     document.addEventListener(
       "pointermove",
@@ -1905,7 +1762,18 @@
     _swRegistered = true
     if (!("serviceWorker" in navigator) || !window.isSecureContext) return
     if (location.hostname === "localhost" || location.hostname === "127.0.0.1") return
-    navigator.serviceWorker.register(getBp() + "/sw.js").catch(function () {})
+    // updateViaCache:"none" 让浏览器每次检查 sw.js 都绕过 HTTP 缓存，
+    // 发版后能尽快从旧 SW 换成新版；打开标签页时再主动查一次，避免长期停留在旧缓存策略。
+    navigator.serviceWorker
+      .register(getBp() + "/sw.js", { updateViaCache: "none" })
+      .then(function (reg) {
+        if (reg && reg.update) reg.update().catch(function () {})
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible" && reg && reg.update)
+            reg.update().catch(function () {})
+        })
+      })
+      .catch(function () {})
   }
 
   // ====================================================================
@@ -1942,7 +1810,7 @@
     })
   }
   window.addEventListener("scroll", bttOnScroll, { passive: true })
-  document.addEventListener("nav", bttOnScroll)
+  onNav(bttOnScroll)
 
   // ====================================================================
   //  阅读进度条：顶部细条显示文章阅读进度
@@ -1983,38 +1851,31 @@
     }
   }
   window.addEventListener("scroll", rpOnScroll, { passive: true })
-  document.addEventListener("nav", ensureReadingProgress)
+  onNav(ensureReadingProgress)
 
-  // ====================================================================
-  //  背景图空闲预载：首屏只下载当前主题的图（display:none 的图层不下载），
-  //  尽早用低优先级预载另一主题的图，切主题时直接命中缓存、秒换不卡。
-  // ====================================================================
-  var _bgPreloaded = false
-  function preloadOtherThemeBg() {
-    if (_bgPreloaded) return
-    _bgPreloaded = true
-    var dark = isDark()
-    var isMobile = window.matchMedia && window.matchMedia("(max-width: 768px)").matches
-    var otherId = isMobile
-      ? dark
-        ? "bg-image-light"
-        : "bg-image-dark"
-      : dark
-        ? "bg-image-light-pc"
-        : "bg-image-dark-pc"
-    var other = document.getElementById(otherId)
-    if (!other) return
-    var full = other.querySelector(".bg-full")
-    var thumb = other.querySelector(".bg-thumb")
-    ;[full, thumb].forEach(function (img) {
-      if (img && img.getAttribute("src")) {
-        var pre = new Image()
-        pre.fetchPriority = "low"
-        pre.src = img.getAttribute("src")
-      }
-    })
-    // 预载后切主题：display 由 CSS 切换，setBg 只改 opacity，
-    // 另一主题的图已在浏览器缓存中，无网络等待。
+  // 预热一张图：拉取 + 解码进内存，切主题替换 background-image 时不再现拉现解。
+  function warmImage(src) {
+    if (!src) return
+    try {
+      var pre = new Image()
+      pre.fetchPriority = "low"
+      pre.decoding = "async"
+      pre.src = src
+      if (pre.decode) pre.decode().catch(function () {})
+    } catch (e) {}
+  }
+
+  // 首页头图（light.webp / dark.webp）是按主题用 CSS background-image 切换的：
+  // 手机切黑白时头图要现拉 200–300KB，表现为“卡一下”。这里两张都预热。
+  function primeHeroImages() {
+    // 与 CSS/HTML 保持一致：桌面用高清 hero-*，手机用轻量 light/dark
+    if (window.matchMedia("(max-width:768px)").matches) {
+      warmImage("/static/light.webp?v=hero1")
+      warmImage("/static/dark.webp?v=hero1")
+    } else {
+      warmImage("/static/hero-light.webp?v=hero2")
+      warmImage("/static/hero-dark.webp?v=hero2")
+    }
   }
 
   // ====================================================================
@@ -2024,7 +1885,7 @@
     if (window.__eggLoaded) return
     window.__eggLoaded = true
     var s = document.createElement("script")
-    s.src = getBp() + "/static/egg.js"
+    s.src = getBp() + "/static/egg.js" + LAZY_REV
     s.async = true
     s.onerror = function () {
       window.__eggLoaded = false
@@ -2092,7 +1953,7 @@
       attach(p)
     })
   }
-  document.addEventListener("nav", initScrollHints)
+  onNav(initScrollHints)
   window.addEventListener("load", initScrollHints)
   // KaTeX 字体较晚载入，字形宽度变化可能改变折行结果，就绪后再校准一次
   if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
@@ -2107,7 +1968,6 @@
     registerSW()
     initBackToTop()
     ensureReadingProgress()
-    boostActiveBg()
     syncThemeColor()
     document.addEventListener("themechange", syncThemeColor)
     rebuildUI()
@@ -2116,7 +1976,6 @@
     hideNavItem("个人博客")
     initMobilePanel()
     bindHamburgerDelegate()
-    initCardEntrance()
     initCardSpotlight()
     restoreFontSize()
     restoreBg()
@@ -2133,12 +1992,9 @@
       function (fn) {
         setTimeout(fn, 2000)
       }
-    rq(preloadOtherThemeBg, { timeout: 2500 })
+    if (isHomeSlug(getSlug())) rq(primeHeroImages, { timeout: 2500 })
 
     applyAutoBg(getSlug())
-
-    // 音乐模块较大，首帧后空闲加载；打开设置面板时也会立即加载
-    rq(loadMusicScript, { timeout: 1500 })
 
     // Close sidebar when clicking outside
     // NOTE: 汉堡按钮/目录面板由事件委托统一处理，这里排除，避免与移动端目录开关冲突
@@ -2163,7 +2019,6 @@
 
     loadDailyQuote()
     lazyLoadImages()
-    setupBgBlurUp()
     // Easter eggs 较大，首帧后空闲加载；首次交互也立即加载
     rq(loadEggScript, { timeout: 2500 })
     document.addEventListener(
@@ -2288,9 +2143,7 @@
   }
 
   // nav 事件触发时 DOM 已完成 morph，直接插入即可（无需 setTimeout 猜测时机）
-  document.addEventListener("nav", function () {
-    insertPrevNext()
-  })
+  onNav(insertPrevNext)
   document.addEventListener("DOMContentLoaded", function () {
     insertPrevNext()
   })
@@ -2378,6 +2231,67 @@
       return String(s == null ? "" : s).replace(/\s+/g, "").length
     }
     var PAGE_SIZE = 12
+    // 两列瀑布流：短列优先、齐平归左。图片懒加载后高度才确定，
+    // 因此每张封面 load 完都重新分列一次（幂等，顺序始终按 DOM 里的文章顺序）。
+    function masonrify(el) {
+      var wrap = el.querySelector(".post-cards")
+      if (!wrap) return
+      var cards = Array.prototype.slice.call(wrap.querySelectorAll(".post-card"))
+      if (!cards.length) return
+      var timer = null
+      function layout() {
+        if (!window.matchMedia("(min-width: 701px)").matches) {
+          cards.forEach(function (c) {
+            wrap.appendChild(c)
+          })
+          return
+        }
+        var cols = wrap.querySelectorAll(".masonry-col")
+        var a, b
+        if (cols.length < 2) {
+          wrap.innerHTML = ""
+          a = document.createElement("div")
+          a.className = "masonry-col"
+          b = document.createElement("div")
+          b.className = "masonry-col"
+          wrap.appendChild(a)
+          wrap.appendChild(b)
+        } else {
+          a = cols[0]
+          b = cols[1]
+        }
+        a.innerHTML = ""
+        b.innerHTML = ""
+        var h = [0, 0]
+        for (var k = 0; k < cards.length; k++) {
+          var i = h[0] <= h[1] ? 0 : 1
+          ;(i === 0 ? a : b).appendChild(cards[k])
+          h[i] += cards[k].offsetHeight + 16
+        }
+      }
+      function relayout() {
+        clearTimeout(timer)
+        timer = setTimeout(layout, 30)
+      }
+      var imgs = wrap.querySelectorAll(".post-card-thumb img")
+      for (var i = 0; i < imgs.length; i++) {
+        if (!imgs[i].complete) imgs[i].addEventListener("load", relayout)
+        imgs[i].addEventListener("error", relayout)
+      }
+      layout()
+      // 懒加载/缓存命中时 load 事件可能早于监听器挂上，兜底再分一次
+      setTimeout(layout, 60)
+      setTimeout(layout, 400)
+      if (!wrap.__hbMasonryLoad) {
+        wrap.__hbMasonryLoad = true
+        window.addEventListener("load", relayout, { once: true })
+      }
+      if (!wrap.__hbMasonryResize) {
+        wrap.__hbMasonryResize = true
+        window.addEventListener("resize", relayout, { passive: true })
+      }
+    }
+
     function renderInto(el, ci, sections) {
       var posts = []
       Object.keys(ci).forEach(function (k) {
@@ -2462,6 +2376,7 @@
             "</div>"
         }
         el.innerHTML = html
+        masonrify(el)
       }
       el.onclick = function (ev) {
         var t = ev.target && ev.target.closest ? ev.target.closest(".pager-btn") : null
@@ -2477,23 +2392,49 @@
       }
       paint()
     }
-    // 计算机专栏页：在左栏注入“本章节目录”，只列该专栏章节
-    function buildCsNav() {
-      var slug = (document.body && document.body.getAttribute("data-slug")) || ""
-      document.body.classList.remove("cs-page")
-      var old = document.querySelector(".left.sidebar .cs-nav")
-      if (old && old.parentNode) old.parentNode.removeChild(old)
-      if (slug.indexOf("计算机入门指南") !== 0) return
-      var side = document.querySelector(".left.sidebar")
-      if (!side) return
-      document.body.classList.add("cs-page")
-      fetch(bp + "/static/contentIndexSlim.json", { cache: "no-cache" })
+    // 内容索引在整个会话内只拉一次；之前每次切页都用 no-cache 强制回源，白白多一次往返。
+    var _slimPromise = null
+    function getSlim() {
+      if (_slimPromise) return _slimPromise
+      if (typeof fetchData !== "undefined" && typeof fetchData.then === "function") {
+        _slimPromise = fetchData
+          .then(function (d) {
+            return (d && d.content) || d || {}
+          })
+          .catch(function () {
+            _slimPromise = null
+            return {}
+          })
+        return _slimPromise
+      }
+      _slimPromise = fetch(bp + "/static/contentIndexSlim.json")
         .then(function (r) {
           if (!r.ok) throw new Error()
           return r.json()
         })
         .then(function (d) {
-          var ci = (d && d.content) || d || {}
+          return (d && d.content) || d || {}
+        })
+        .catch(function (e) {
+          _slimPromise = null
+          throw e
+        })
+      return _slimPromise
+    }
+
+    // 计算机专栏页：在左栏注入“本章节目录”，只列该专栏章节
+    function buildCsNav() {
+      var slug = (document.body && document.body.getAttribute("data-slug")) || ""
+      var isCs = slug.indexOf("计算机入门指南") === 0
+      // 用 toggle 且一次性设定，避免先 remove 再 add 造成布局闪动（CS 页宽度规则会瞬间切换）
+      document.body.classList.toggle("cs-page", isCs)
+      var old = document.querySelector(".left.sidebar .cs-nav")
+      if (old && old.parentNode) old.parentNode.removeChild(old)
+      if (!isCs) return
+      var side = document.querySelector(".left.sidebar")
+      if (!side) return
+      getSlim()
+        .then(function (ci) {
           var rootPrefix = "计算机入门指南/"
           var rootTitle = "计算机入门指南"
           var groups = {}
@@ -2557,13 +2498,8 @@
       for (var i = 0; i < list.length; i++)
         boxes.push({ el: list[i], sections: [list[i].getAttribute("data-section")] })
       if (!boxes.length) return
-      fetch(bp + "/static/contentIndexSlim.json", { cache: "no-cache" })
-        .then(function (r) {
-          if (!r.ok) throw new Error()
-          return r.json()
-        })
-        .then(function (d) {
-          var ci = (d && d.content) || d || {}
+      getSlim()
+        .then(function (ci) {
           boxes.forEach(function (b) {
             renderInto(b.el, ci, b.sections)
           })
@@ -2583,8 +2519,8 @@
     clearTimeout(_cardTimer)
     _cardTimer = setTimeout(boot, 0)
   }
-  document.addEventListener("nav", schedule)
-  document.addEventListener("render", schedule)
+  window.__hbOnNav(schedule)
+  window.__hbOnRender(schedule)
   window.addEventListener("pageshow", schedule)
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", schedule)
@@ -2679,16 +2615,9 @@
 
   document.addEventListener("scroll", topbarScroll, { passive: true })
   window.addEventListener("resize", topbarScroll, { passive: true })
-  document.addEventListener("nav", onNav)
-  document.addEventListener("render", onNav)
+  window.__hbOnNav(onNav)
+  window.__hbOnRender(onNav)
   window.addEventListener("pageshow", onNav)
-
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape") return
-    if (!document.querySelector(".left.sidebar.open")) return
-    var btn = document.getElementById("nav-toggle-btn")
-    if (btn) btn.click()
-  })
 
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", onNav)
