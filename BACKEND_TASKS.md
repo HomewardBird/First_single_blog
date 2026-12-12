@@ -11,7 +11,7 @@
 - [x] 仓库名改为读取 `GITHUB_REPOSITORY`，保留本仓库作为本地兜底
 - [x] 部署前执行类型检查、测试、依赖审计和完整构建
 - [ ] 部署后复核 `sw.js` 与字体的线上 `Cache-Control`
-- [ ] 检查 Cloudflare Browser Cache TTL 是否改为“遵循源站”
+- [x] 将 Cloudflare Browser Cache TTL 改为“遵循现有标头”
 
 ## P1
 

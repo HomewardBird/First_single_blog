@@ -88,11 +88,8 @@
 /*.woff
   Cache-Control: public, max-age=31536000, immutable
 # 可选的整字重字体（20MB+），保守给一周缓存，避免占满用户缓存。
-# /fonts/a.ttf 同时命中下面的 /*.ttf：先用 ! 解绑，保证生效的是这里的一周。
 /fonts/*
   ! Cache-Control
-  Cache-Control: public, max-age=604800
-/*.ttf
   Cache-Control: public, max-age=604800
 
 /static/katex/*

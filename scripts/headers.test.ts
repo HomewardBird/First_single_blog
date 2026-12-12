@@ -34,6 +34,12 @@ test("带内容哈希的 js 仍然长期缓存", () => {
   ])
 })
 
+test("字体文件只应用一条一周缓存规则", () => {
+  assert.deepEqual(resolve("/fonts/lxgwwenkai-regular.ttf", "Cache-Control"), [
+    "public, max-age=604800",
+  ])
+})
+
 test("任何路径的 Cache-Control 都只出现一次", () => {
   // 覆盖文件里出现的每条规则路径，以及若干固定路径。
   const paths = [
