@@ -18,25 +18,35 @@
 #     'sha256-RCv5Phrq46Vv+SHtmERFJwyGssJKMXOf7yIbGTwQuwY='
 #   注意：CSP 规范规定只要出现哈希，'unsafe-inline' 就会被忽略，两者不能同时写；
 #   且哈希随构建变化（内容索引脚本每目录不同），新增栏目后需重算，否则该页搜索会失效。
+#   截至 2026-12-12 的构建，下面的清单已经过期：7 个内联脚本哈希中只有 1 个仍在清单里，
+#   21 个页面中有 20 个无法被完整覆盖。启用前必须重新计算，长期应由构建自动生成。
 /*
   X-Frame-Options: SAMEORIGIN
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Strict-Transport-Security: max-age=31536000
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://giscus.app https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src 'self' blob: https:; connect-src 'self' https://giscus.app https://api.github.com; frame-src https://giscus.app; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://giscus.app https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src 'self' blob: https:; connect-src 'self' https://giscus.app; frame-src https://giscus.app; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
 
 /*.css
   Cache-Control: public, max-age=31536000, immutable
 /*.js
   Cache-Control: public, max-age=31536000, immutable
+# sw.js 同时命中上面的 /*.js。同名的响应头会被用逗号拼接，而不是被覆盖，
+# 浏览器会取第一个 max-age，结果 sw.js 被缓存一年。必须先用 ! 解绑，再写入新值。
 /sw.js
+  ! Cache-Control
   Cache-Control: public, no-cache
   Service-Worker-Allowed: /
 /static/scripts/*
   Cache-Control: public, max-age=31536000, immutable
 # custom.js 是不带哈希的固定文件名，sw.js 按“会变”处理（网络优先）。
 # 若沿用上面 /*.js 的 immutable，浏览器会一年不回源，改版永远不生效。
+# 说明：页面实际加载的是构建时生成的带哈希副本（/static/scripts/script-N-<hash>.js），
+# 并不请求这个文件；真正按文件名请求、不带版本号的是 lightbox.js 和 egg.js，
+# 它们由 scripts/build-custom-js.mjs 在构建时加上 ?v=<内容哈希>。
 /static/custom.js
   Cache-Control: public, max-age=0, must-revalidate
 /static/lightbox.js
@@ -78,7 +88,9 @@
 /*.woff
   Cache-Control: public, max-age=31536000, immutable
 # 可选的整字重字体（20MB+），保守给一周缓存，避免占满用户缓存。
+# /fonts/a.ttf 同时命中下面的 /*.ttf：先用 ! 解绑，保证生效的是这里的一周。
 /fonts/*
+  ! Cache-Control
   Cache-Control: public, max-age=604800
 /*.ttf
   Cache-Control: public, max-age=604800

@@ -13,6 +13,12 @@
   var RECENT_QUOTES_KEY = "homewardbird-recent-quotes"
   var RECENT_QUOTES_LIMIT = 5
 
+  // 按需加载的 lightbox.js / egg.js 文件名不带内容哈希。构建时
+  // （scripts/build-custom-js.mjs）会把它们的内容哈希注入为 __HB_LAZY_REV__，
+  // 这里拼成 ?v= 查询参数：文件一变地址就变，浏览器缓存和 Service Worker 缓存自动失效。
+  // 直接读源码运行时（例如单元测试）没有注入，退化为不带版本号。
+  var LAZY_REV = typeof __HB_LAZY_REV__ === "string" ? "?v=" + __HB_LAZY_REV__ : ""
+
   // Handler dedup set
   var _handlerSet = new WeakSet()
   var deferredPwaInstall = null
@@ -1696,7 +1702,7 @@
     if (!article || !article.querySelector("img")) return
     _lbScriptLoading = true
     var sc = document.createElement("script")
-    sc.src = getBp() + "/static/lightbox.js"
+    sc.src = getBp() + "/static/lightbox.js" + LAZY_REV
     sc.async = true
     sc.onload = function () {
       window.__hbLightboxReady = true
@@ -1879,7 +1885,7 @@
     if (window.__eggLoaded) return
     window.__eggLoaded = true
     var s = document.createElement("script")
-    s.src = getBp() + "/static/egg.js"
+    s.src = getBp() + "/static/egg.js" + LAZY_REV
     s.async = true
     s.onerror = function () {
       window.__eggLoaded = false

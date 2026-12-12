@@ -19,6 +19,8 @@ public/
 server.log
 
 # 插件目录：提交快照（含预构建 dist）以加速 CI，忽略依赖与 TUI
+# obsidian-flavored-markdown 是本地插件，以符号链接挂到这里，链接本身不入库；
+# 插件源码在仓库根目录的 plugins/obsidian-flavored-markdown，需要入库。
 .quartz/plugins/*/node_modules/
 .quartz/plugins/obsidian-flavored-markdown
 .quartz/tui/
@@ -39,3 +41,4 @@ playwright-report/
 blob-report/
 
 content/.obsidian/
+content/.echoink/

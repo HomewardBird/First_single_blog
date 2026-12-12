@@ -12,6 +12,7 @@
     var LOCK_KEY = "bgLocked";
     var RECENT_QUOTES_KEY = "homewardbird-recent-quotes";
     var RECENT_QUOTES_LIMIT = 5;
+    var LAZY_REV = true ? "?v=3f0f141210" : "";
     var _handlerSet = /* @__PURE__ */ new WeakSet();
     var deferredPwaInstall = null;
     window.addEventListener("beforeinstallprompt", function(event) {
@@ -1617,7 +1618,7 @@
       if (!article || !article.querySelector("img")) return;
       _lbScriptLoading = true;
       var sc = document.createElement("script");
-      sc.src = getBp() + "/static/lightbox.js";
+      sc.src = getBp() + "/static/lightbox.js" + LAZY_REV;
       sc.async = true;
       sc.onload = function() {
         window.__hbLightboxReady = true;
@@ -1767,7 +1768,7 @@
       if (window.__eggLoaded) return;
       window.__eggLoaded = true;
       var s = document.createElement("script");
-      s.src = getBp() + "/static/egg.js";
+      s.src = getBp() + "/static/egg.js" + LAZY_REV;
       s.async = true;
       s.onerror = function() {
         window.__eggLoaded = false;

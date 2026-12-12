@@ -1,120 +1,37 @@
-import { readFileSync, existsSync, writeFileSync } from "node:fs"
+import { writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { createDecipheriv } from "node:crypto"
+// 兼容旧脚本；新部署应调用 moderate-single.ts。
+import { containsBannedWord, getRepository, graphql, loadBannedWords } from "./lib/moderation"
 
-const REPO_OWNER = "HomewardBird"
-const REPO_NAME = "First_single_blog"
-const ENC_FILE = resolve(import.meta.dirname ?? process.cwd(), "..", "GFW补充词库.txt.enc")
-const PLAIN_FILE = resolve(import.meta.dirname ?? process.cwd(), "..", "GFW补充词库.txt")
-
-const STRIP_RE = /[\s.,，。、·•\u200B-\u200F\uFEFF\-/|\\@#$%^&*()_+={}\[\]:";'<>,?/!~`\u2000-\u206F]+/g
-
-function normalize(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replace(STRIP_RE, "")
-    .toLowerCase()
-}
-
-function decryptWords(encPath: string, keyHex: string): string {
-  const key = Buffer.from(keyHex, "hex")
-  const buf = readFileSync(encPath)
-  if (buf.length < 28) throw new Error("加密文件损坏")
-
-  const iv = buf.subarray(0, 12)
-  const tag = buf.subarray(12, 28)
-  const encrypted = buf.subarray(28)
-  const decipher = createDecipheriv("aes-256-gcm", key, iv)
-  decipher.setAuthTag(tag)
-
-  return Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf-8")
-}
-
-function loadBannedWords(): string[] {
-  const key = process.env.BANNED_WORDS_KEY
-
-  let raw: string
-
-  if (key && existsSync(ENC_FILE)) {
-    raw = decryptWords(ENC_FILE, key)
-  } else if (existsSync(PLAIN_FILE)) {
-    raw = readFileSync(PLAIN_FILE, "utf-8")
-  } else {
-    console.error("❌ 请设置 BANNED_WORDS_KEY 环境变量")
-    process.exit(1)
-  }
-
-  const lines = raw
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !l.startsWith("#"))
-
-  const patterns: string[] = []
-  for (const line of lines) {
-    if (line.startsWith("/") && line.endsWith("/")) {
-      patterns.push(line.toLowerCase())
-    } else {
-      patterns.push(normalize(line))
-    }
-  }
-
-  patterns.sort((a, b) => b.length - a.length)
-  console.log(`📖 已加载 ${patterns.length} 个违禁词`)
-  return patterns
-}
-
-function containsBannedWord(text: string, patterns: string[]): string[] {
-  const matched: string[] = []
-  const normalized = normalize(text)
-
-  for (const pat of patterns) {
-    if (pat.startsWith("/") && pat.endsWith("/")) {
-      try {
-        const re = new RegExp(pat.slice(1, -1), "i")
-        if (re.test(normalized)) matched.push(pat)
-      } catch {
-        if (normalized.includes(pat)) matched.push(pat)
-      }
-    } else if (normalized.includes(pat)) {
-      matched.push(pat)
-    }
-  }
-
-  return matched
-}
-
-async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-  const token = process.env.GH_TOKEN
-  if (!token) throw new Error("GH_TOKEN 未设置")
-
-  const res = await fetch("https://api.github.com/graphql", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      "User-Agent": "blog-comment-moderator",
-    },
-    body: JSON.stringify({ query, variables }),
-  })
-
-  if (!res.ok) throw new Error(`GitHub API 错误 (${res.status}): ${await res.text()}`)
-  const json = (await res.json()) as { data?: unknown; errors?: unknown }
-  if (json.errors) throw new Error(`GraphQL 错误: ${JSON.stringify(json.errors)}`)
-  return json.data as T
-}
+const { owner: REPO_OWNER, name: REPO_NAME } = getRepository()
 
 async function deleteComment(commentId: string): Promise<void> {
   await graphql<unknown>(
-    `mutation($id: ID!) { deleteDiscussionComment(input: {id: $id}) { clientMutationId } }`,
+    `
+      mutation ($id: ID!) {
+        deleteDiscussionComment(input: { id: $id }) {
+          clientMutationId
+        }
+      }
+    `,
     { id: commentId },
   )
 }
 
-async function replyToDiscussion(discussionId: string, body: string): Promise<void> {
-  await graphql<unknown>(
-    `mutation($discussionId: ID!, $body: String!) { addDiscussionComment(input: {discussionId: $discussionId, body: $body}) { comment { id } } }`,
-    { discussionId, body },
-  )
+// 结果变量带显式类型标注：游标在循环里会被回写，只靠推断会让 TypeScript 陷入循环并得到隐式 any。
+interface PageInfo {
+  hasNextPage: boolean
+  endCursor: string | null
+}
+
+interface DiscussionPage {
+  nodes: { id: string; number: number; title: string; url: string; body: string }[]
+  pageInfo: PageInfo
+}
+
+interface CommentPage {
+  nodes: { id: string; body: string; url: string; author: { login: string } | null }[]
+  pageInfo: PageInfo
 }
 
 interface DeletionRecord {
@@ -140,24 +57,35 @@ async function main() {
 
   discussionLoop: while (true) {
     discussionPage++
-    const { nodes: discussions, pageInfo: discPage } = await graphql<{
-      repository: {
-        discussions: {
-          nodes: { id: string; number: number; title: string; url: string; body: string }[]
-          pageInfo: { hasNextPage: boolean; endCursor: string | null }
-        }
-      }
+    const discussionsResult: DiscussionPage = await graphql<{
+      repository: { discussions: DiscussionPage }
     }>(
-      `query($owner: String!, $repo: String!, $cursor: String) {
-        repository(owner: $owner, name: $repo) {
-          discussions(first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: DESC}) {
-            pageInfo { hasNextPage endCursor }
-            nodes { id number title url body }
+      `
+        query ($owner: String!, $repo: String!, $cursor: String) {
+          repository(owner: $owner, name: $repo) {
+            discussions(
+              first: 100
+              after: $cursor
+              orderBy: { field: CREATED_AT, direction: DESC }
+            ) {
+              pageInfo {
+                hasNextPage
+                endCursor
+              }
+              nodes {
+                id
+                number
+                title
+                url
+                body
+              }
+            }
           }
         }
-      }`,
+      `,
       { owner: REPO_OWNER, repo: REPO_NAME, cursor: discussionCursor },
     ).then((d) => d.repository.discussions)
+    const { nodes: discussions, pageInfo: discPage } = discussionsResult
 
     for (const disc of discussions) {
       const discMatched = containsBannedWord(disc.body, patterns)
@@ -170,26 +98,34 @@ async function main() {
 
       let commentCursor: string | null = null
       while (true) {
-        const { nodes: comments, pageInfo: comPage } = await graphql<{
-          node: {
-            comments: {
-              nodes: { id: string; body: string; url: string; author: { login: string } | null }[]
-              pageInfo: { hasNextPage: boolean; endCursor: string | null }
-            }
-          }
+        const commentsResult: CommentPage = await graphql<{
+          node: { comments: CommentPage }
         }>(
-          `query($id: ID!, $cursor: String) {
-            node(id: $id) {
-              ... on Discussion {
-                comments(first: 100, after: $cursor) {
-                  pageInfo { hasNextPage endCursor }
-                  nodes { id body url author { login } }
+          `
+            query ($id: ID!, $cursor: String) {
+              node(id: $id) {
+                ... on Discussion {
+                  comments(first: 100, after: $cursor) {
+                    pageInfo {
+                      hasNextPage
+                      endCursor
+                    }
+                    nodes {
+                      id
+                      body
+                      url
+                      author {
+                        login
+                      }
+                    }
+                  }
                 }
               }
             }
-          }`,
+          `,
           { id: disc.id, cursor: commentCursor },
         ).then((d) => d.node.comments)
+        const { nodes: comments, pageInfo: comPage } = commentsResult
         totalComments += comments.length
 
         for (const comment of comments) {
