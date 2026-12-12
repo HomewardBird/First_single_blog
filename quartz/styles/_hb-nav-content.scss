@@ -198,40 +198,52 @@ html[saved-theme="dark"] .latest-posts .post-item:hover {
 html body.cs-page .page-pagination {
   display: flex !important;
 }
+/* 文章卡片列表：两列瀑布流，参照旧站（Typecho）卡片：
+   方形细描边、封面自然比例（竖图限高兜底）、大号粗体标题。
+   注意：分列由 custom.js 的 masonrify() 负责（短列优先、齐平归左），
+   不要改回 CSS columns——columns 是"逐列填满"，会出现"第 2 张被挤到右列"的怪现象 */
 .post-cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
   gap: 1rem;
-  align-items: start;
+  align-items: flex-start;
 }
-/* 最后一行只剩一张卡时占满整行（奇数张） */
-.post-cards > .post-card:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
+.post-cards .masonry-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.post-cards .post-card {
+  margin: 0;
 }
 @media (max-width: 700px) {
   .post-cards {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+  }
+  .post-cards .masonry-col {
+    display: contents;
   }
 }
 .post-card {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 1.25rem 1.5rem 1.35rem;
-  border: 1px solid rgba(17, 24, 39, 0.1);
-  border-radius: 8px;
+  gap: 0.45rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 1.15rem 1.4rem 1.3rem;
+  margin: 0 0 1rem;
+  border: 1px solid rgba(17, 24, 39, 0.28);
+  border-radius: 0;
   background: #fff;
   color: var(--dark);
   text-decoration: none;
-  transition:
-    transform 0.16s ease,
-    box-shadow 0.16s ease,
-    border-color 0.16s ease;
+  break-inside: avoid;
+  overflow: hidden;
+  transition: border-color 0.16s ease;
 }
 .post-card:hover {
-  transform: translateY(-1px);
-  border-color: rgba(17, 24, 39, 0.22);
-  box-shadow: 0 12px 26px -20px rgba(17, 24, 39, 0.55);
+  border-color: rgba(17, 24, 39, 0.55);
 }
 .post-card-meta {
   font-size: 0.72rem;
@@ -241,28 +253,43 @@ html body.cs-page .page-pagination {
   opacity: 0.7;
 }
 .post-card-title {
-  font-family:
-    "HB-NotoSerifSC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
-  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
-  font-weight: 400;
-  line-height: 1.35;
+  font-family: var(--bodyFont);
+  font-size: clamp(1.25rem, 2.2vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.3;
   letter-spacing: 0.01em;
-  color: var(--secondary);
-  transition: color 0.16s ease;
+  color: var(--dark);
 }
 .post-card:hover .post-card-title {
-  color: var(--dark);
+  color: var(--secondary);
 }
 .post-card-desc {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 400;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--darkgray);
   opacity: 0.92;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2;
+}
+/* 封面按原图比例显示；超长竖图限高 300px（手机 240px）居中裁切，其余保持自然高度——
+   高低错落来自图片本身，瀑布流才能像旧站一样有节奏 */
+.post-card-thumb img {
+  display: block;
+  border-radius: 0;
+  width: 100%;
+  height: auto;
+  max-height: 300px;
+  margin: 0;
+  object-fit: cover;
+  object-position: center;
+}
+@media (max-width: 700px) {
+  .post-card-thumb img {
+    max-height: 240px;
+  }
 }
 .post-card .latest-empty {
   color: var(--darkgray);
@@ -308,17 +335,17 @@ html[saved-theme="dark"] .post-card-desc {
       "grid-center"
       "grid-footer" !important;
   }
-  /* 普通阅读页：内容列收窄并居中 */
-  body[data-slug]:not([data-slug="index"]):not([data-slug$="/index"])
+  /* 普通阅读页：内容列收窄并居中（与阅读列上限一致，约 40 字/行） */
+  body[data-slug]:not([data-slug="index"]):not([data-slug$="/index"]):not(.cs-page)
     #quartz-body:has(.right.sidebar:empty)
     .center {
     width: 100% !important;
-    max-width: 860px !important;
+    max-width: 780px !important;
     margin-left: auto !important;
     margin-right: auto !important;
   }
   /* 栏目列表页（杂谈 / 随笔等）：与阅读页同宽，整体居中 */
-  body[data-slug$="/index"]
+  body[data-slug$="/index"]:not(.cs-page)
     #quartz-body:has(.right.sidebar:empty)
     .center {
     width: 100% !important;
@@ -840,21 +867,20 @@ html[saved-theme="dark"] .pager-btn:hover:not(:disabled) {
   align-items: stretch;
   gap: 0;
   padding: 0;
-  overflow: hidden;
 }
 .post-card-thumb {
   flex: none;
   width: 100%;
-  aspect-ratio: 16 / 10;
-  border-radius: 0;
   overflow: hidden;
   background: rgba(17, 24, 39, 0.05);
 }
+/* 封面按原图比例完整显示（不裁切）；瀑布流里各卡高低错落是正常排版，
+   同一列卡片之间不会出现空洞。 */
 .post-card-thumb img {
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
+  margin: 0;
 }
 .post-card-body {
   display: flex;
@@ -863,4 +889,78 @@ html[saved-theme="dark"] .pager-btn:hover:not(:disabled) {
   padding: 0.95rem 1.1rem 1.05rem;
   min-width: 0;
 }
+
+/* ==================================================================
+   阅读体验优化：最佳行宽 / 行高 / 字号
+   依据：中文正文舒适区间约 30–40 字/行；行高 1.8；桌面字号 18px。
+   只作用于文章阅读页（首页与“/index”栏目列表页不受影响）。
+   ================================================================== */
+/* 正文用更实的深色，避免浅灰 #4e4e4e 在半透明纸面上发虚、显累 */
+html body .page article,
+html body .page article p,
+html body .page article li,
+html body .page article td,
+html body .page article dd,
+html body .page article blockquote {
+  color: var(--dark);
+}
+@media (min-width: 801px) {
+  /* 桌面端正文 17px -> 18px，汉字更松快；用更高优先级覆盖 base.scss */
+  html body .page article {
+    font-size: 1.1875rem;
+  }
+  /* 正文放大到 19px 后，标题需同步抬高，否则 h3/h4 会 ≤ 正文而失去层级。
+     中文屏显层级靠：真粗体 + 颜色对比 + 足够大的字号台阶，三者叠加才明显。 */
+  html body .page article h2 {
+    font-size: 1.9rem;
+    font-weight: 700;
+  }
+  html body .page article h3 {
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  html body .page article h4 {
+    font-size: 1.3rem;
+    font-weight: 600;
+  }
+  html body .page article h5,
+  html body .page article h6 {
+    font-size: 1.15rem;
+    font-weight: 600;
+  }
+  /* base.scss 把 p/li 行高写死成 1.6rem（≈1.5 倍，偏挤），改回相对行高 */
+  html body .page article p,
+  html body .page article li,
+  html body .page article dd,
+  html body .page article blockquote {
+    line-height: 1.8;
+  }
+  html body .page article p {
+    margin: 1.1em 0;
+  }
+}
+
+@media (min-width: 801px) {
+  /* 阅读列收在约 40 字/行（≈720px）并居中：
+     小屏略舒展，大屏不再被拉长到 48–50 字/行 */
+  html body[data-slug]:not([data-slug="index"]):not([data-slug$="/index"]):not(.cs-page) .center {
+    max-width: 780px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+  /* 计算机专栏内页（含 /index 栏目导语页与文章页）统一列宽，
+     消除从栏目导语跳进文章时列宽跳变的割裂感 */
+  html body.cs-page #quartz-body .center {
+    width: 100% !important;
+    max-width: 780px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+}
+
+/* 注意：本文件从第 4 行到文件末尾都在 @layer quartz-custom { } 内。
+   这个收尾大括号必须保持在文件最后一行的位置——
+   一旦提前闭合，后面所有规则都会掉出分层（unlayered），
+   优先级会压过其他所有分层样式，导致颜色/字号等被意外覆盖且极难排查。
+   2026-12 曾因此让首页引言的白字失效。 */
 }

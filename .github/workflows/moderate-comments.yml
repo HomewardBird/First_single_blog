@@ -4,23 +4,41 @@ on:
   discussion_comment:
     types: [created]
 
+# 内置令牌只授予检出代码和管理讨论评论所需的权限；不需要个人访问令牌或封禁权限。
+permissions:
+  contents: read
+  discussions: write
+
+# 同一时间只运行一个审核任务。两条违规评论几乎同时到达时，排队执行可以让
+# 重复违规的计数按先后顺序进行，避免两个任务同时计数、各自都只算到第一次。
+concurrency:
+  group: moderate-comments
+  cancel-in-progress: false
+
 jobs:
   moderate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      # action 固定到具体 commit，而不是可移动的大版本标签。
+      # 升级时把 commit 换成新版本的值，并同步更新后面的版本注释。
+      # actions/checkout v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           submodules: false
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      # actions/setup-node v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: 22
+          node-version-file: .nvmrc
 
       - name: 安装依赖
         run: npm ci
 
       - name: 审核评论
         env:
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           BANNED_WORDS_KEY: ${{ secrets.BANNED_WORDS_KEY }}
+          MODERATOR_USERS: github-actions[bot]
         run: npx tsx scripts/moderate-single.ts
