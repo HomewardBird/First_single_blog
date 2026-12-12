@@ -10,9 +10,13 @@
 const REMOVAL_REASON = "违禁词"
 export const MODERATION_MARKER = "<!-- hb-moderation:warning -->"
 
-export function buildRemovalNotice(author: string, warnCount: number): string {
+export function buildRemovalNotice(author: string, warnCount: number, rateLimited = false): string {
   const count = Math.max(1, Math.floor(warnCount))
-  const warning = count >= 2 ? `⚠️ 这是第 ${count} 次警告！再次违规将被封禁。` : ""
+  const warning = rateLimited
+    ? "⚠️ 检测到短时间内多次违规；如持续发生，管理员可能进一步处理。"
+    : count >= 2
+      ? `⚠️ 这是第 ${count} 次警告；如持续违规，管理员可能进一步处理。`
+      : ""
   return [
     MODERATION_MARKER,
     `👋 @${author}，您的评论因包含**${REMOVAL_REASON}**已被自动移除。`,
@@ -21,8 +25,4 @@ export function buildRemovalNotice(author: string, warnCount: number): string {
   ]
     .filter((line) => line.length > 0)
     .join("\n\n")
-}
-
-export function buildBlockNotice(author: string): string {
-  return `🚷 @${author} 因短时间多次发送违规内容，已被**永久封禁**。`
 }

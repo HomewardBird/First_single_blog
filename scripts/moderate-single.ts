@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { buildBlockNotice, buildRemovalNotice, MODERATION_MARKER } from "./lib/notice"
-import { containsBannedWord, githubRest, graphql, loadBannedWords } from "./lib/moderation"
+import { buildRemovalNotice, MODERATION_MARKER } from "./lib/notice"
+import { containsBannedWord, graphql, loadBannedWords } from "./lib/moderation"
 
 const ADMIN_USERS = (process.env.ADMIN_USERS ?? "HomewardBird")
   .split(",")
@@ -86,25 +86,14 @@ async function fetchRecentComments(discussionId: string): Promise<CommentInfo[]>
   }))
 }
 
-async function blockUser(username: string): Promise<boolean> {
-  const res = await githubRest("PUT", `/user/blocks/${username}`)
-  if (res.status === 204) return true
-  if (res.status === 404) {
-    console.log(`⚠️  Token 没有 user 权限，无法封禁 @${username}`)
-    return false
-  }
-  console.error(`   封禁失败 (${res.status}): ${await res.text()}`)
-  return false
-}
-
-function logHit(author: string, matched: string[], body: string, url: string, blocked: boolean) {
+function logHit(author: string, matched: string[], body: string, url: string, rateLimited: boolean) {
   const entry = {
     timestamp: new Date().toISOString(),
     author,
     matchedWords: matched,
     bodyOriginal: body.replace(/\s+/g, " ").slice(0, 200),
     commentUrl: url,
-    blocked,
+    rateLimited,
   }
   const logPath = resolve(import.meta.dirname ?? process.cwd(), "..", "moderation-log.jsonl")
   writeFileSync(logPath, JSON.stringify(entry) + "\n", { flag: "a" })
@@ -152,7 +141,7 @@ async function main() {
   // 速度限制：查询该作者在讨论中的近况
   const recent = await fetchRecentComments(discussionId)
   const now = Date.now()
-  const authorComments = recent.filter((c) => c.author === author)
+  const authorComments = recent.filter((c) => c.author.toLowerCase() === author.toLowerCase())
   const authorRecent = authorComments.filter(
     (c) => (now - new Date(c.createdAt).getTime()) / 1000 < RATE_LIMIT_WINDOW,
   )
@@ -168,24 +157,17 @@ async function main() {
     `📊 @${author} 近${RATE_LIMIT_WINDOW}秒发评 ${authorRecent.length} 条，已有警告 ${recentViolations.length} 次`,
   )
 
-  const isSpam =
+  const rateLimited =
     authorRecent.length > RATE_LIMIT_MAX * 2 || recentViolations.length >= RATE_LIMIT_MAX
 
   await deleteComment(commentId)
   console.log("🗑️  评论已删除")
 
-  let blocked = false
-  if (isSpam) {
-    blocked = await blockUser(author)
-    if (blocked) console.log(`🚷 已封禁 @${author}`)
-    await replyToDiscussion(discussionId, buildBlockNotice(author))
-  } else {
-    const warnCount = recentViolations.length + 1
-    await replyToDiscussion(discussionId, buildRemovalNotice(author, warnCount))
-  }
+  const warnCount = recentViolations.length + 1
+  await replyToDiscussion(discussionId, buildRemovalNotice(author, warnCount, rateLimited))
   console.log("💬 已回复")
 
-  logHit(author, matched, body, htmlUrl, blocked)
+  logHit(author, matched, body, htmlUrl, rateLimited)
   console.log("📝 日志已记录")
 }
 

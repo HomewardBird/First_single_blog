@@ -91,20 +91,6 @@ export async function graphql<T>(query: string, variables: Record<string, unknow
   return json.data as T
 }
 
-export async function githubRest(method: string, path: string, body?: unknown): Promise<Response> {
-  const token = process.env.GH_TOKEN
-  if (!token) throw new Error("GH_TOKEN 未设置")
-  return fetch(`https://api.github.com${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      "User-Agent": "blog-comment-moderator",
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  })
-}
-
 export function getRepository(): { owner: string; name: string } {
   const repository = process.env.GITHUB_REPOSITORY ?? "HomewardBird/First_single_blog"
   const separator = repository.indexOf("/")

@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
-import { buildBlockNotice, buildRemovalNotice, MODERATION_MARKER } from "./notice"
+import { buildRemovalNotice, MODERATION_MARKER } from "./notice"
 
 const moderatorSource = readFileSync(
   fileURLToPath(new URL("../moderate-single.ts", import.meta.url)),
@@ -38,13 +38,15 @@ test("buildRemovalNotice 第一次违规不显示警告次数，之后显示", (
   assert.ok(buildRemovalNotice("alice", 2).includes("第 2 次警告"))
 })
 
+test("buildRemovalNotice 不承诺封禁，重复违规提示管理员处理", () => {
+  const repeated = buildRemovalNotice("alice", 2)
+  const rateLimited = buildRemovalNotice("alice", 1, true)
+  assert.ok(!repeated.includes("封禁"))
+  assert.ok(repeated.includes("管理员可能进一步处理"))
+  assert.ok(rateLimited.includes("短时间内多次违规"))
+})
+
 test("buildRemovalNotice 对异常的次数做下限保护", () => {
   assert.ok(!buildRemovalNotice("alice", 0).includes("次警告"))
   assert.ok(!buildRemovalNotice("alice", Number.NaN).includes("次警告"))
-})
-
-test("buildBlockNotice 只包含用户名与固定文案", () => {
-  const notice = buildBlockNotice("bob")
-  assert.ok(notice.includes("@bob"))
-  assert.ok(notice.includes("永久封禁"))
 })

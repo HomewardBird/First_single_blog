@@ -91,12 +91,13 @@
 
 - 问题：`.github/workflows/moderate-comments.yml` 没有限定令牌权限，没有超时，action 只固定到大版本号。
 - 修复：
-  - 增加 `permissions`（只读）、`timeout-minutes: 10`、`concurrency`（同一时间只运行一个审核任务）。
+  - 增加最小化 `permissions`（`contents: read`、`discussions: write`）、`timeout-minutes: 10`、`concurrency`（同一时间只运行一个审核任务）。
   - `actions/checkout` 和 `actions/setup-node` 从 `@v4` 升级到 `@v6`，并固定到具体 commit。
   - Node 版本改为读取 `.nvmrc`；检出代码时不再保留凭据。
+- 关闭自动封禁，审核评论使用工作流自动生成的 `GITHUB_TOKEN`；仓库不再需要存放具备账号封禁权限的 `GH_TOKEN`。
 - 验证：YAML 可以正常解析；固定的 commit 与官方发布标签一致；脚本在本地能正常加载（在没有 GitHub 事件文件时按预期退出）。工作流本身需要在推送后由真实的评论事件触发验证。
 
-需要你在仓库外处理：`GH_TOKEN` 目前用于封禁用户，需要较高权限。如果保留封禁功能，请确认它只包含讨论读写和封禁用户所需的最小权限；如果不需要封禁，可以换成权限更小的令牌。
+仍需在仓库外确认 `BANNED_WORDS_KEY` 已作为 Actions Secret 设置；无需把密钥内容分享给任何人。
 
 ---
 
@@ -118,7 +119,7 @@
 
 - [ ] P1-1 清理上游残留：5 个工作流带有 `github.repository == 'jackyzha0/quartz'` 的判断，在本仓库不会运行；`.github/FUNDING.yml` 指向原作者；`package.json` 的名称、作者和仓库地址仍是上游的。
 - [ ] P1-2 两个审核脚本有约 100 行重复代码（解密、归一化、GitHub 请求），应抽成公共模块并补测试；`scripts/add-descriptions.mjs` 是一次性脚本，可以删除；仓库名是硬编码的，应改读 `GITHUB_REPOSITORY`。
-- [ ] P1-2b 审核脚本的封禁判断可以被伪造：它靠“机器人回复里是否同时包含‘违禁词’和用户名”来计数。任何访客发一条包含这两个字样的评论，就会替别人记一次警告，可能导致误封。应改为只统计机器人账号发出的回复。
+- [x] P1-2b 审核脚本的警告判断可以被伪造：现已要求同时匹配审核机器人账号与隐藏标记；重复违规仅警告，不自动封禁。
 - [ ] P1-3 `quartz.config.yaml` 把 `obsidian-flavored-markdown` 指向本地 `./plugins/`，而 `quartz.lock.json` 记录的是 GitHub 来源，两者需要统一。
 - [ ] P1-4 工作区是 CRLF 换行，而 `.gitattributes` 要求 LF，导致 `npm run check` 在本地必然失败。执行 `git add --renormalize .` 后重新检出即可。此外，部分文件存在与换行无关的格式差异（例如两个审核脚本），可以单独执行 `npx prettier --write` 修正。
 - [ ] P1-5 部署没有门禁：`push.bat` 用 `git add .` 和固定的提交信息，直接推到 `release-ver`，推送前不跑检查、测试或构建。

@@ -28,6 +28,11 @@ jobs:
       - name: 安装依赖
         run: npm ci
 
+      - name: 链接本地 Obsidian 插件
+        run: |
+          mkdir -p .quartz/plugins
+          ln -s "$GITHUB_WORKSPACE/plugins/obsidian-flavored-markdown" ".quartz/plugins/obsidian-flavored-markdown"
+
       - name: 类型检查
         run: npx tsc --noEmit
 
