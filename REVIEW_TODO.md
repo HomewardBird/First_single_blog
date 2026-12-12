@@ -122,7 +122,7 @@
 - [x] P1-2b 审核脚本的警告判断可以被伪造：现已要求同时匹配审核机器人账号与隐藏标记；重复违规仅警告，不自动封禁。
 - [ ] P1-3 `quartz.config.yaml` 把 `obsidian-flavored-markdown` 指向本地 `./plugins/`，而 `quartz.lock.json` 记录的是 GitHub 来源，两者需要统一。
 - [ ] P1-4 工作区是 CRLF 换行，而 `.gitattributes` 要求 LF，导致 `npm run check` 在本地必然失败。执行 `git add --renormalize .` 后重新检出即可。此外，部分文件存在与换行无关的格式差异（例如两个审核脚本），可以单独执行 `npx prettier --write` 修正。
-- [ ] P1-5 部署没有门禁：`push.bat` 用 `git add .` 和固定的提交信息，直接推到 `release-ver`，推送前不跑检查、测试或构建。
+- [ ] P1-5 `push.bat` 会自动暂存所有文件并直接推送到 `release-ver`；默认跳过本地检查（可用 `--full` 手动运行），后续可考虑改为只推送显式暂存的文件。
 - [ ] P1-6 `quartz/static-src/custom/index.js` 有 2500 多行，没有类型检查，项目也没有配置 ESLint。
 - [ ] P1-7 CSP 仍允许内联脚本。`_headers` 注释里的哈希清单已经过期（当前构建有 7 个内联脚本哈希，21 个页面中有 20 个不被覆盖）。严格的做法是在构建时自动计算哈希并写入 `_headers`。
 - [ ] P1-8 CSP 白名单里的 `cdnjs.cloudflare.com` 和 `api.github.com` 在构建产物中没有引用，可以删除。建议 HSTS 增加 `includeSubDomains`，并补充 `Cross-Origin-Opener-Policy` 和 `Cross-Origin-Resource-Policy`。
