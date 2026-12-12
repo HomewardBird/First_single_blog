@@ -7,6 +7,7 @@ import path from "node:path"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const customJs = readFileSync(path.join(__dirname, "..", "static", "custom.js"), "utf8")
+const lightboxJs = readFileSync(path.join(__dirname, "..", "static", "lightbox.js"), "utf8")
 
 const HTML = `<!DOCTYPE html><html><body>
 <div id="top-bar"><div class="top-bar-inner">
@@ -56,6 +57,7 @@ function setup() {
   }
   window.PointerEvent = PointerEventPolyfill as unknown as typeof window.PointerEvent
   window.eval(customJs)
+  window.eval(lightboxJs)
   document.dispatchEvent(new window.Event("DOMContentLoaded") as UIEvent)
   return { window, document }
 }
