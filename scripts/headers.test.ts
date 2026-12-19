@@ -40,6 +40,18 @@ test("字体文件只应用一条一周缓存规则", () => {
   ])
 })
 
+test("nested assets have one policy and fixed URLs remain revalidatable", () => {
+  assert.ok(matches("/*.woff2", "/static/fonts/banner-abc.woff2"))
+  for (const path of ["/static/fonts/banner-abc.woff2", "/static/resource-after-abc.js"]) {
+    assert.deepEqual(resolve(path, "Cache-Control"), ["public, max-age=31536000, immutable"])
+  }
+  assert.deepEqual(resolve("/images/随笔/cover.webp", "Cache-Control"), ["public, max-age=86400"])
+  assert.deepEqual(resolve("/static/custom.js", "Cache-Control"), ["public, no-cache"])
+  assert.deepEqual(resolve("/static/contentIndexSlim.json", "Cache-Control"), [
+    "public, max-age=0, must-revalidate",
+  ])
+})
+
 test("任何路径的 Cache-Control 都只出现一次", () => {
   // 覆盖文件里出现的每条规则路径，以及若干固定路径。
   const paths = [
@@ -86,11 +98,11 @@ function parseHeaders(text: string): Rule[] {
 }
 
 function matches(pattern: string, path: string): boolean {
-  // 线上实测：/* .js 这类规则不会匹配 /static/ 下的文件，即 * 不跨越 /。
+  // Pages splats can span multiple path segments.
   const escaped = pattern
     .split("*")
     .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-    .join("[^/]*")
+    .join(".*")
   return new RegExp(`^${escaped}$`).test(path)
 }
 

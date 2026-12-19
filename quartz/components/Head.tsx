@@ -42,7 +42,9 @@ export default (() => {
     )
     const ogImageDefaultPath = `https://${cfg.baseUrl}/static/og-image.png`
 
-    // 首页头图在 <head> 就预加载，避免首屏头图晚约 1s 才清晰。
+    // Pages turns plain preload links into HTTP Link headers for Early Hints.
+    // Resolve from the site root so extensionless nested URLs use the same assets.
+    const assets = ctx?.hashedResourceNames
 
     return (
       <head>
@@ -61,6 +63,12 @@ export default (() => {
         <link rel="dns-prefetch" href="//giscus.app" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+        {assets && (
+          <>
+            <link rel="preload" as="style" href={joinSegments(path, assets["index.css"])} />
+            <link rel="preload" as="script" href={joinSegments(path, assets["prescript.js"])} />
+          </>
+        )}
         {/* Share the CSS breakpoint and theme choice with SPA home navigation. */}
         <script
           data-persist="true"

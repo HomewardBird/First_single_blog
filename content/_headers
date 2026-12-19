@@ -30,33 +30,41 @@
   Cross-Origin-Resource-Policy: same-origin
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://giscus.app https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src 'self' blob: https:; connect-src 'self' https://giscus.app; frame-src https://giscus.app; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
 
-/*.css
+# Only content-addressed resources get immutable caching. Pages splats
+# also match nested paths, so avoid overlapping extension and folder rules.
+/index-*.css
   Cache-Control: public, max-age=31536000, immutable
-/*.js
+/prescript-*.js
   Cache-Control: public, max-age=31536000, immutable
-# sw.js 同时命中上面的 /*.js。同名的响应头会被用逗号拼接，而不是被覆盖，
-# 浏览器会取第一个 max-age，结果 sw.js 被缓存一年。必须先用 ! 解绑，再写入新值。
+/postscript-*.js
+  Cache-Control: public, max-age=31536000, immutable
+/static/resource-after-*.js
+  Cache-Control: public, max-age=31536000, immutable
+/static/resource-before-*.js
+  Cache-Control: public, max-age=31536000, immutable
+/static/resource-style-*.css
+  Cache-Control: public, max-age=31536000, immutable
+/static/fonts/banner-*.woff2
+  Cache-Control: public, max-age=31536000, immutable
+
 /sw.js
-  ! Cache-Control
   Cache-Control: public, no-cache
   Service-Worker-Allowed: /
-/static/scripts/*
-  Cache-Control: public, max-age=31536000, immutable
-# custom.js 是不带哈希的固定文件名，sw.js 按“会变”处理（网络优先）。
-# 若沿用上面 /*.js 的 immutable，浏览器会一年不回源，改版永远不生效。
-# 说明：页面实际加载的是构建时生成的带哈希副本（/static/scripts/script-N-<hash>.js），
-# 并不请求这个文件；真正按文件名请求、不带版本号的是 lightbox.js 和 egg.js，
-# 它们由 scripts/build-custom-js.mjs 在构建时加上 ?v=<内容哈希>。
 /static/custom.js
-  Cache-Control: public, max-age=0, must-revalidate
-/static/lightbox.js
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, no-cache
 /static/egg.js
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, max-age=86400
+/static/lightbox.js
+  Cache-Control: public, max-age=86400
 /static/music.js
-  Cache-Control: public, max-age=0, must-revalidate
-
-/images/*
+  Cache-Control: public, no-cache
+/static/giscus/*
+  Cache-Control: public, max-age=86400
+/static/fonts/NotoSerifSC-subset.woff2
+  Cache-Control: public, max-age=604800
+/fonts/*
+  Cache-Control: public, max-age=604800
+/static/katex/*
   Cache-Control: public, max-age=86400
 
 /*.webp
@@ -79,22 +87,8 @@
 /*.mp3
   Cache-Control: public, max-age=86400
 
-# 字体：标题用的 woff2 子集约 385KB。以前没有缓存规则，回访用户会反复下载。
-# 字体文件基本不随内容变化，子集命名的 woff2 可以长期缓存。
-/static/fonts/*
-  Cache-Control: public, max-age=31536000, immutable
-/*.woff2
-  Cache-Control: public, max-age=31536000, immutable
-/*.woff
-  Cache-Control: public, max-age=31536000, immutable
-# 可选的整字重字体（20MB+），保守给一周缓存，避免占满用户缓存。
-/fonts/*
-  ! Cache-Control
-  Cache-Control: public, max-age=604800
-
-/static/katex/*
-  Cache-Control: public, max-age=86400
-
+/static/contentIndexSlim.json
+  Cache-Control: public, max-age=0, must-revalidate
 /static/contentIndex.json
   Cache-Control: public, max-age=0, must-revalidate
 /quotes.json
