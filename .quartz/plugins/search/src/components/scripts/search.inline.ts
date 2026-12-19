@@ -19,6 +19,7 @@ interface Item {
 type SearchType = "basic" | "tags";
 let searchType: SearchType = "basic";
 let currentSearchTerm: string = "";
+let searchRequestVersion = 0;
 const numSearchResults = 8;
 const numTagResults = 5;
 const contextWindowWords = 30;
@@ -280,6 +281,7 @@ async function setupSearch() {
     let previewDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 
     const hideSearch = () => {
+      searchRequestVersion++;
       container.classList.remove("active");
       if (sidebar) sidebar.style.zIndex = "";
       searchButton.setAttribute("aria-expanded", "false");
@@ -427,7 +429,9 @@ async function setupSearch() {
     };
 
     const onType = async (e: Event) => {
+      const requestVersion = ++searchRequestVersion;
       await initIndex().catch(() => {});
+      if (requestVersion !== searchRequestVersion) return;
       if (!indexInitialized) return;
       const inputValue = (e.target as HTMLInputElement).value;
       currentSearchTerm = inputValue;
@@ -467,6 +471,7 @@ async function setupSearch() {
       } else {
         searchResults = [];
       }
+      if (requestVersion !== searchRequestVersion) return;
 
       const getByField = (field: string): number[] => {
         const matched = searchResults.filter((x: any) => x.field === field);
@@ -491,7 +496,9 @@ async function setupSearch() {
         parsed.query || (parsed.tags.length > 0 ? parsed.tags.join(" ") : inputValue);
       const finalResults = filteredIds.map((id) => formatForDisplay(displayTerm, id));
 
+      if (requestVersion !== searchRequestVersion) return;
       await displayResults(finalResults.slice(0, numSearchResults));
+      if (requestVersion !== searchRequestVersion) return;
       const resultElements = getResultElements();
       setFocus(resultElements[0] ?? null);
     };

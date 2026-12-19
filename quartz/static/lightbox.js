@@ -313,13 +313,14 @@
     }
   }
 
-  function lbPointerUp(e) {
+  function lbPointerUp(e, cancelled) {
     if (!_lbOpen || !_lbG || !_lbG.pointers || !_lbG.pointers[e.pointerId]) return
     delete _lbG.pointers[e.pointerId]
     var n = Object.keys(_lbG.pointers).length
     if (n === 0) {
       var g = _lbG
       _lbG = null
+      if (cancelled) return
       if (g.tapped) {
         lbTap(e.clientX, e.clientY)
       } else if (g.mode !== "pan" && _lbState.scale <= _lbState.fit * 1.02) {
@@ -384,6 +385,26 @@
     _lb.classList.remove("open")
     document.documentElement.classList.remove("lb-lock")
     restoreFocus()
+  }
+
+  function lbTrapFocus(e) {
+    if (e.key !== "Tab") return
+    var ov = document.getElementById("lightbox")
+    if (!ov) return
+    var focusables = Array.prototype.slice.call(
+      ov.querySelectorAll('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'),
+    )
+    if (!focusables.length) return
+    var first = focusables[0]
+    var last = focusables[focusables.length - 1]
+    var active = document.activeElement
+    if (e.shiftKey && (active === first || !ov.contains(active))) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && (active === last || !ov.contains(active))) {
+      e.preventDefault()
+      first.focus()
+    }
   }
 
   function lbCreate() {
@@ -490,7 +511,9 @@
     stage.addEventListener("pointerdown", lbPointerDown)
     stage.addEventListener("pointermove", lbPointerMove)
     stage.addEventListener("pointerup", lbPointerUp)
-    stage.addEventListener("pointercancel", lbPointerUp)
+    stage.addEventListener("pointercancel", function (e) {
+      lbPointerUp(e, true)
+    })
 
     // 老浏览器（无 PointerEvent）兜底：点击空白处关闭灯箱，避免界面无响应
     if (!window.PointerEvent) {
@@ -518,6 +541,10 @@
   // 键盘：Esc 关闭，方向键切图，+/- 缩放，0 还原，R 右旋
   document.addEventListener("keydown", function (e) {
     if (!_lbOpen) return
+    if (e.key === "Tab") {
+      lbTrapFocus(e)
+      return
+    }
     var k = e.key
     if (k === "Escape") {
       e.stopPropagation()

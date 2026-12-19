@@ -227,6 +227,43 @@ function gitRestore(data) {
   return { ok: true, pushed, pushError, log: gitLogInfo() }
 }
 
+function gitBranchesInfo() {
+  const current = git(["rev-parse", "--abbrev-ref", "HEAD"]).trim()
+  const raw = git([
+    "for-each-ref",
+    "--sort=-committerdate",
+    "--format=%(refname:short)<<<%(objectname:short)<<<%(committerdate:unix)<<<%(contents:subject)",
+    "refs/heads",
+  ])
+  const branches = raw
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [name, short, at, subject] = line.split("<<<")
+      return {
+        name,
+        short,
+        time: Number(at) * 1000,
+        subject,
+        current: name === current,
+        backup: /^backup-squash-/.test(name),
+      }
+    })
+  return { current, branches }
+}
+
+function gitBranchDelete(data) {
+  const name = String(data.branch || "").trim()
+  if (!/^[A-Za-z0-9._\/-]+$/.test(name) || name.startsWith("-")) throw new Error("无效的分支名")
+  const current = git(["rev-parse", "--abbrev-ref", "HEAD"]).trim()
+  if (name === current) throw new Error("不能删除当前所在的分支")
+  if (gitSoft(["rev-parse", "--verify", "refs/heads/" + name]).status !== 0) {
+    throw new Error("分支不存在: " + name)
+  }
+  git(["branch", "-D", name])
+  return { ok: true, branches: gitBranchesInfo() }
+}
+
 http
   .createServer((req, res) => {
     let url = decodeURIComponent(req.url.split("?")[0])
@@ -243,6 +280,73 @@ http
           res.end(String(e && e.message ? e.message : e))
         }
       })
+      return
+    }
+    if (req.method === "GET" && url === "/__posts-covers") {
+      const contentDir = path.join(process.cwd(), "content")
+      const imgRoot = path.join(contentDir, "images")
+      const byName = {}
+      const walkImgs = (dir) => {
+        if (!fs.existsSync(dir)) return
+        for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+          const p = path.join(dir, ent.name)
+          if (ent.isDirectory()) walkImgs(p)
+          else if (ent.isFile()) {
+            const name = ent.name.toLowerCase()
+            if (!byName[name]) byName[name] = p
+          }
+        }
+      }
+      walkImgs(imgRoot)
+      const out = []
+      const walkMd = (dir) => {
+        if (!fs.existsSync(dir)) return
+        for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+          const p = path.join(dir, ent.name)
+          if (ent.isDirectory()) {
+            if (ent.name.startsWith(".")) continue
+            walkMd(p)
+          } else if (ent.isFile() && ent.name.toLowerCase().endsWith(".md")) {
+            const text = fs.readFileSync(p, "utf8")
+            const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
+            if (!fm) continue
+            const body = fm[1]
+            const coverM = /^cover:\s*(.+)$/m.exec(body)
+            if (!coverM) continue
+            let raw = coverM[1].trim().replace(/^["']|["']$/g, "")
+            const wiki = /^!?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/.exec(raw)
+            let fileUrl = ""
+            if (wiki) {
+              const base = path.posix.basename(wiki[1].split("#")[0].trim()).toLowerCase()
+              const hit = byName[base]
+              if (hit) fileUrl = "/images/" + path.relative(imgRoot, hit).split(path.sep).join("/")
+            } else if (/^(https?:)?\/\//i.test(raw)) {
+              fileUrl = raw
+            } else if (raw.startsWith("/")) {
+              fileUrl = raw
+            } else {
+              const base = path.posix.basename(raw).toLowerCase()
+              const hit = byName[base]
+              if (hit) fileUrl = "/images/" + path.relative(imgRoot, hit).split(path.sep).join("/")
+            }
+            if (!fileUrl) continue
+            const titleM = /^title:\s*(.+)$/m.exec(body)
+            const title = titleM
+              ? titleM[1].trim().replace(/^["']|["']$/g, "")
+              : path.basename(p, ".md")
+            out.push({
+              filePath: path.relative(contentDir, p).split(path.sep).join("/"),
+              title,
+              cover: fileUrl,
+              processed: /\.cover\.webp$/i.test(fileUrl),
+            })
+          }
+        }
+      }
+      walkMd(contentDir)
+      out.sort((a, b) => a.filePath.localeCompare(b.filePath, "zh"))
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" })
+      res.end(JSON.stringify(out))
       return
     }
     if (req.method === "GET" && url === "/__cover-processed") {
@@ -273,6 +377,31 @@ http
       list.sort((a, b) => b.originalKB - a.originalKB)
       res.writeHead(200, { "content-type": "application/json" })
       res.end(JSON.stringify(list))
+      return
+    }
+    if (req.method === "GET" && url === "/__git-branches") {
+      try {
+        res.writeHead(200, { "content-type": "application/json" })
+        res.end(JSON.stringify(gitBranchesInfo()))
+      } catch (e) {
+        res.writeHead(500, { "content-type": "text/plain; charset=utf-8" })
+        res.end(String(e && e.message ? e.message : e))
+      }
+      return
+    }
+    if (req.method === "POST" && url === "/__git-branch-delete") {
+      let body = ""
+      req.on("data", (c) => (body += c))
+      req.on("end", () => {
+        try {
+          const out = gitBranchDelete(JSON.parse(body))
+          res.writeHead(200, { "content-type": "application/json" })
+          res.end(JSON.stringify(out))
+        } catch (e) {
+          res.writeHead(500, { "content-type": "text/plain; charset=utf-8" })
+          res.end(String(e && e.message ? e.message : e))
+        }
+      })
       return
     }
     if (req.method === "GET" && url === "/__git-log") {
@@ -328,7 +457,8 @@ http
     }
     if (url.endsWith("/")) url += "index.html"
     const base = path.join(root, url)
-    const candidates = path.extname(url)
+    const hasExtension = /\.[^./]+$/.test(url)
+    const candidates = hasExtension
       ? [base]
       : [base + ".html", path.join(base, "index.html"), base]
     const tryNext = (i) => {

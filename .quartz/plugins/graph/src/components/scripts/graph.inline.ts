@@ -115,6 +115,9 @@ import {
       var data;
       try {
         var dataRaw = await fetchData;
+        if (renderGeneration !== undefined && renderGeneration !== currentRenderGeneration) {
+          return function () {};
+        }
         data = new Map();
         for (var key in dataRaw) {
           data.set(simplifySlug(key), dataRaw[key]);
@@ -238,6 +241,12 @@ import {
         eventMode: "static",
       });
 
+      if (renderGeneration !== undefined && renderGeneration !== currentRenderGeneration) {
+        try {
+          app.destroy(true);
+        } catch (_) {}
+        return function () {};
+      }
       graph.appendChild(app.canvas);
 
       var stage = new PIXI.Container();
@@ -281,6 +290,8 @@ import {
       var hoveredNodeId = null;
       var hoveredNeighbours = new Set();
       var dragStartTime = 0;
+      var dragStartX = 0;
+      var dragStartY = 0;
       var dragging = false;
       var currentTransform = d3.zoomIdentity;
 
@@ -493,6 +504,8 @@ import {
             y: mouseSimY - event.subject.y,
           };
           dragStartTime = Date.now();
+          dragStartX = event.x;
+          dragStartY = event.y;
           dragging = true;
           hoveredNodeId = event.subject.id;
         };
@@ -512,7 +525,8 @@ import {
           updateHoverInfo(null);
           renderPixiFromD3();
 
-          if (Date.now() - dragStartTime < 500) {
+          var dragDistance = Math.hypot(event.x - dragStartX, event.y - dragStartY);
+          if (Date.now() - dragStartTime < 500 && dragDistance < 8) {
             var target = resolveBasePath(event.subject.id);
             window.location.href = target;
           }
@@ -682,7 +696,7 @@ import {
         var graphContainer = container.querySelector(".global-graph-container");
         if (graphContainer) {
           (function (gc) {
-            renderGraph(gc, currentSlug, undefined)
+            renderGraph(gc, currentSlug, currentRenderGeneration)
               .then(function (cleanup) {
                 globalCleanups.push(cleanup);
               })
@@ -791,6 +805,7 @@ import {
       handleNav({ detail: { url: getSlugFromUrl() } });
     }
     document.addEventListener("prenav", function () {
+      ++currentRenderGeneration;
       cleanupLocal();
       cleanupGlobal();
     });

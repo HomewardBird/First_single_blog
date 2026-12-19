@@ -4,7 +4,14 @@ function toggleCallout(this: HTMLElement) {
   const content = outerBlock.getElementsByClassName("callout-content")[0] as HTMLElement;
   if (!content) return;
   const collapsed = outerBlock.classList.contains("is-collapsed");
+  this.setAttribute("aria-expanded", collapsed ? "false" : "true");
   content.style.gridTemplateRows = collapsed ? "0fr" : "1fr";
+}
+
+function toggleCalloutByKeyboard(this: HTMLElement, e: KeyboardEvent) {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault();
+  toggleCallout.call(this);
 }
 
 function setupCallout() {
@@ -21,6 +28,11 @@ function setupCallout() {
 
     const collapsed = div.classList.contains("is-collapsed");
     content.style.gridTemplateRows = collapsed ? "0fr" : "1fr";
+    title.setAttribute("role", "button");
+    title.setAttribute("tabindex", "0");
+    title.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    title.addEventListener("keydown", toggleCalloutByKeyboard);
+    window.addCleanup(() => title.removeEventListener("keydown", toggleCalloutByKeyboard));
   }
 }
 

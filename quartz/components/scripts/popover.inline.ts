@@ -128,6 +128,14 @@ function clearActivePopover() {
   allPopoverElements.forEach((popoverElement) => popoverElement.classList.remove("active-popover"))
 }
 
+function focusHandler(this: HTMLAnchorElement) {
+  const rect = this.getBoundingClientRect()
+  mouseEnterHandler.call(this, {
+    clientX: rect.left + rect.width / 2,
+    clientY: rect.bottom,
+  })
+}
+
 // 页面滚动时关闭浮层，避免固定定位的浮层残留在错误位置（如左上角）
 // capture 阶段拦截，popover 内部滚动不触发关闭
 window.addEventListener(
@@ -148,9 +156,13 @@ function setupPopovers() {
   for (const link of links) {
     link.addEventListener("mouseenter", mouseEnterHandler)
     link.addEventListener("mouseleave", clearActivePopover)
+    link.addEventListener("focusin", focusHandler)
+    link.addEventListener("focusout", clearActivePopover)
     window.addCleanup(() => {
       link.removeEventListener("mouseenter", mouseEnterHandler)
       link.removeEventListener("mouseleave", clearActivePopover)
+      link.removeEventListener("focusin", focusHandler)
+      link.removeEventListener("focusout", clearActivePopover)
     })
   }
 }

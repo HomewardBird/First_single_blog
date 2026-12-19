@@ -55,9 +55,9 @@ a {
   padding: 1rem 0;
 }
 
-/* ====== 正文阅读宽度：长文限制在约 42 字宽，防止大屏/带目录时过宽 ====== */
+/* ====== 正文阅读宽度：宽屏填满中心列，避免阅读区过窄显得空 ====== */
 body:not([data-slug="index"]):not(.cs-page) .page article {
-  max-width: 42rem;
+  max-width: 54rem;
   margin-inline: auto;
 }
 

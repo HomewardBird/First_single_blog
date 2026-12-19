@@ -85,14 +85,29 @@ function initTables(page, cleanupFns) {
         headers.forEach((th) => {
           if (th !== header) th.dataset.sortDirection = "none";
           th.classList.remove("is-sorted-asc", "is-sorted-desc");
+          th.setAttribute("aria-sort", "none");
         });
         header.dataset.sortDirection = next;
         header.classList.toggle("is-sorted-asc", next === "asc");
         header.classList.toggle("is-sorted-desc", next === "desc");
+        header.setAttribute(
+          "aria-sort",
+          next === "asc" ? "ascending" : next === "desc" ? "descending" : "none",
+        );
         sortTable(table, index, next);
       };
+      header.setAttribute("tabindex", "0");
+      header.setAttribute("role", "button");
+      header.setAttribute("aria-sort", header.dataset.sortDirection || "none");
       header.addEventListener("click", handler);
       cleanupFns.push(() => header.removeEventListener("click", handler));
+      const keyHandler = (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        handler();
+      };
+      header.addEventListener("keydown", keyHandler);
+      cleanupFns.push(() => header.removeEventListener("keydown", keyHandler));
     });
   });
 }

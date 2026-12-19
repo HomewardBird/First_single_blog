@@ -45,6 +45,22 @@ html[saved-theme="dark"] .navigation-progress {
 html.is-navigating #quartz-root {
   opacity: 0;
 }
+
+/* ---- SPA 页面交叉：整页平滑淡入淡出，避免旧页到新页的硬切 ---- */
+@keyframes hb-page-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes hb-page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+html.is-page-transition::view-transition-old(root) {
+  animation: hb-page-out 0.22s ease both;
+}
+html.is-page-transition::view-transition-new(root) {
+  animation: hb-page-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
   #quartz-root {
     animation: none !important;

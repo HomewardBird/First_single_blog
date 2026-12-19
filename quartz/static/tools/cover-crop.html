@@ -3,19 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>封面裁剪器 · 羽栖</title>
+<title>博客工具箱 · 羽栖</title>
 <style>
   :root {
     --bg: #faf8f8; --fg: #2b2b2b; --muted: #6b6b6b;
     --line: rgba(17, 24, 39, 0.18); --accent: #284b63; --card: #fff;
+    --warn-bg: rgba(176, 74, 58, 0.08); --warn-fg: #b04a3a;
+    --ok-bg: rgba(47, 125, 79, 0.08); --ok-fg: #2f7d4f;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--fg); }
-  header { padding: 18px 24px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  body { margin: 0; padding-bottom: 60px; font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--fg); }
+  header { padding: 16px 24px 0; border-bottom: 1px solid var(--line); }
   header h1 { font-size: 18px; margin: 0; }
-  header .hint { color: var(--muted); font-size: 12.5px; }
-  main { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; padding: 20px 24px 80px; max-width: 1180px; margin: 0 auto; }
-  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  header .hint { color: var(--muted); font-size: 12.5px; margin: 3px 0 0; }
+  nav.tabs { display: flex; gap: 2px; padding: 12px 24px 0; border-bottom: 1px solid var(--line); }
+  nav.tabs button {
+    font: inherit; font-size: 13.5px; padding: 8px 16px; border: 1px solid transparent; border-bottom: none;
+    border-radius: 6px 6px 0 0; background: transparent; color: var(--muted); cursor: pointer; margin-bottom: -1px;
+  }
+  nav.tabs button:hover { color: var(--fg); }
+  nav.tabs button.active { background: var(--card); border-color: var(--line); color: var(--fg); }
+  section.tab { display: none; }
+  section.tab.active { display: block; }
+  /* ---- 封面裁剪 ---- */
+  #cropWrap { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; padding: 20px 24px 40px; max-width: 1180px; margin: 0 auto; }
+  @media (max-width: 860px) { #cropWrap { grid-template-columns: 1fr; } }
   #list { display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: auto; }
   #list button { display: flex; align-items: center; gap: 9px; border: 1px solid transparent; background: transparent; padding: 5px 7px; border-radius: 6px; cursor: pointer; font: inherit; color: inherit; text-align: left; }
   #list button:hover { background: rgba(40, 75, 99, 0.06); }
@@ -37,12 +49,20 @@
   .ctrl { margin-top: 12px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); max-width: 460px; }
   .ctrl input[type=range] { flex: 1; accent-color: var(--accent); }
   .ctrl output { width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+  /* ---- 通用 ---- */
   .actions { margin-top: 26px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .actions button { font: inherit; font-size: 13.5px; padding: 8px 18px; border-radius: 5px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
-  .actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .actions button:disabled { opacity: .45; cursor: default; }
+  .actions button, select {
+    font: inherit; font-size: 13.5px; padding: 7px 16px; border-radius: 5px;
+    border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer;
+  }
+  .actions button.primary, button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .actions button:disabled, button.primary:disabled { opacity: .45; cursor: default; }
+  button.danger { color: var(--warn-fg); border-color: rgba(176, 74, 58, 0.4); }
   #status { font-size: 13px; color: var(--muted); min-height: 20px; }
-  #status.ok { color: #2f7d4f; } #status.err { color: #b04a3a; }
+  #status.ok { color: var(--ok-fg); } #status.err { color: var(--warn-fg); }
+  .note { margin-top: 18px; font-size: 12.5px; color: var(--muted); line-height: 1.7; border-top: 1px dashed var(--line); padding-top: 12px; max-width: 720px; }
+  code { background: rgba(40, 75, 99, 0.07); padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+  /* ---- 已处理清单 ---- */
   #processed { margin-top: 18px; border-top: 1px dashed var(--line); padding-top: 14px; font-size: 13px; }
   #processed h3 { font-size: 13px; margin: 0 0 4px; }
   #processed .sum { color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
@@ -52,65 +72,178 @@
   #processed td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #processed .path { word-break: break-all; color: var(--muted); font-size: 12px; }
   #processed .warn { color: var(--muted); font-size: 12px; margin-top: 10px; }
-  .note { margin-top: 18px; font-size: 12.5px; color: var(--muted); line-height: 1.7; border-top: 1px dashed var(--line); padding-top: 12px; max-width: 700px; }
-  code { background: rgba(40, 75, 99, 0.07); padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+  /* ---- 提交合并 / 分支 ---- */
+  .gitWrap { max-width: 980px; margin: 0 auto; padding: 18px 24px; }
+  #statusBar:empty { display: none; }
+  #statusBar { padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 13.5px; }
+  #statusBar.warn { background: var(--warn-bg); color: var(--warn-fg); }
+  #statusBar.ok { background: var(--ok-bg); color: var(--ok-fg); }
+  table.grid { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); }
+  table.grid th, table.grid td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; font-size: 13.5px; vertical-align: top; }
+  table.grid th { font-size: 12px; color: var(--muted); font-weight: 600; background: rgba(40, 75, 99, 0.04); }
+  table.grid tr:last-child td { border-bottom: none; }
+  td.hash { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; white-space: nowrap; color: var(--muted); }
+  td.date { white-space: nowrap; color: var(--muted); font-size: 12.5px; }
+  .subject { font-weight: 500; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 3px; margin-left: 6px; vertical-align: 1px; }
+  .badge.pushed { background: rgba(40, 75, 99, 0.1); color: var(--accent); }
+  .badge.local { background: rgba(176, 74, 58, 0.1); color: var(--warn-fg); }
+  .badge.current { background: rgba(47, 125, 79, 0.1); color: var(--ok-fg); }
+  .badge.backup { background: rgba(176, 74, 58, 0.08); color: var(--warn-fg); }
+  td.radio { width: 34px; text-align: center; }
+  td.radio input, td.check input { accent-color: var(--accent); }
+  td.radio input { width: 15px; height: 15px; }
+  td.radio input:disabled { opacity: 0.25; }
+  .controls { margin-top: 16px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+  .controls label { display: flex; align-items: center; gap: 7px; }
+  .row2 { margin-top: 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  #result { margin-top: 16px; font-size: 13px; white-space: pre-wrap; }
+  #result.ok { color: var(--ok-fg); }
+  #result.err { color: var(--warn-fg); }
+  #branchTools { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+  #branchTools .muted { color: var(--muted); font-size: 12.5px; }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #161618; --fg: #ebebec; --muted: #9a9a9d; --line: rgba(255,255,255,.16); --card: #1f1f22; }
     .frame, #list img { background: #2a2a2d; }
     .frame .badge { background: rgba(0,0,0,.6); color: #ebebec; }
+    table.grid th { background: rgba(255,255,255,0.04); }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>封面裁剪器</h1>
-  <span class="hint">拖动图片选好位置，点保存后直接生成裁剪好的封面图文件，并自动改好文章里的封面设置——不往网站代码里塞特例。</span>
+  <h1>博客工具箱</h1>
+  <p class="hint">三块功能互不干扰：封面裁剪、提交合并、分支管理。都只在本机预览服务器（4173）下可用。</p>
 </header>
-<main>
-  <nav id="list"></nav>
-  <section id="editor" class="hidden">
-    <div class="panels">
-      <div class="panel">
-        <h2>电脑卡片</h2>
-        <div class="sub">宽约 460px</div>
-        <div class="frame" id="frame-pc" style="width: 460px">
-          <img id="img-pc" alt="">
-          <span class="badge" id="badge-pc"></span>
-          <span class="hint">整张图都会显示</span>
+<nav class="tabs">
+  <button data-tab="crop" class="active">封面裁剪</button>
+  <button data-tab="squash">提交合并</button>
+  <button data-tab="branches">分支管理</button>
+</nav>
+
+<section class="tab active" id="tab-crop">
+  <div id="cropWrap">
+    <nav id="list"></nav>
+    <div id="editor" class="hidden">
+      <div class="panels">
+        <div class="panel">
+          <h2>电脑卡片</h2>
+          <div class="sub">宽约 460px</div>
+          <div class="frame" id="frame-pc" style="width: 460px">
+            <img id="img-pc" alt="">
+            <span class="badge" id="badge-pc"></span>
+            <span class="hint">整张图都会显示</span>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>手机卡片</h2>
+          <div class="sub">宽约 340px</div>
+          <div class="frame" id="frame-mob" style="width: 340px">
+            <img id="img-mob" alt="">
+            <span class="badge" id="badge-mob"></span>
+            <span class="hint">整张图都会显示</span>
+          </div>
         </div>
       </div>
-      <div class="panel">
-        <h2>手机卡片</h2>
-        <div class="sub">宽约 340px</div>
-        <div class="frame" id="frame-mob" style="width: 340px">
-          <img id="img-mob" alt="">
-          <span class="badge" id="badge-mob"></span>
-          <span class="hint">整张图都会显示</span>
-        </div>
+      <div class="ctrl">
+        <span>上</span><input type="range" id="range" min="0" max="100" value="50"><span>下</span>
+        <output id="out">50%</output>
       </div>
+      <div class="actions">
+        <button class="primary" id="btn-save">保存并生成封面图</button>
+        <button id="btn-center">回到居中</button>
+        <button id="btn-processed">已处理原图清单</button>
+        <span id="status"></span>
+      </div>
+      <div id="processed" hidden></div>
+      <p class="note">
+        保存会做三件事：在图片同目录生成一张 <code>原名.cover.webp</code>（1200px 宽、3:2 取景，原图不动）；
+        把该文章的 <code>cover:</code> 指向新图；本地预览立刻可用。
+        线上部署前需要重新构建（<code>npm run site:build</code> 或告诉我一声）。
+      </p>
     </div>
-    <div class="ctrl">
-      <span>上</span><input type="range" id="range" min="0" max="100" value="50"><span>下</span>
-      <output id="out">50%</output>
+  </div>
+</section>
+
+<section class="tab" id="tab-squash">
+  <div class="gitWrap">
+    <div id="statusBar"></div>
+    <table class="grid">
+      <thead>
+        <tr><th></th><th>合并到</th><th>提交</th><th>时间</th><th>说明</th><th></th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="controls">
+      <label>合并方式
+        <select id="mode">
+          <option value="fixup">只保留目标提交的信息（推荐）</option>
+          <option value="squash">保留全部提交信息</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="push"> 合并后强制推送到 origin</label>
+      <button class="primary" id="btn-go" disabled>合并所选提交</button>
     </div>
-    <div class="actions">
-      <button class="primary" id="btn-save">保存并生成封面图</button>
-      <button id="btn-center">回到居中</button>
-      <button id="btn-processed">已处理原图清单</button>
-      <span id="status"></span>
+    <div class="row2">
+      <button class="danger" id="btn-undo" style="display:none">撤销上次合并</button>
+      <span id="result"></span>
     </div>
-    <div id="processed" hidden></div>
     <p class="note">
-      保存会做三件事：在图片同目录生成一张 <code>原名.cover.webp</code>（1200px 宽、3:2 取景，原图不动）；
-      把该文章的 <code>cover:</code> 指向新图；本地预览立刻可用。
-      线上部署前需要重新构建（<code>npm run site:build</code> 或告诉我一声）。
+      规则：选中的提交之间允许夹着没选的提交（它们保持原样）；「合并到」必须是所有选中提交里最早的那个。
+      若所选提交已经推送到远端，合并会改写历史，只能强制推送；推送含 <code>--force-with-lease</code> 保护，远端有别人的新提交时会拒绝。
+      操作前自动建备份分支（见「分支管理」页），可一键撤销。
     </p>
-  </section>
-</main>
+  </div>
+</section>
+
+<section class="tab" id="tab-branches">
+  <div class="gitWrap">
+    <div id="branchTools">
+      <button id="btn-refresh-branches">刷新</button>
+      <span class="muted" id="branchInfo"></span>
+      <span id="branchResult"></span>
+    </div>
+    <table class="grid">
+      <thead>
+        <tr><th>分支</th><th>最新提交</th><th>时间</th><th>说明</th><th></th></tr>
+      </thead>
+      <tbody id="branchRows"></tbody>
+    </table>
+    <p class="note">
+      当前所在分支不能删除。带「备份」标记的是合并工具自动创建的，确认不再需要即可删掉。
+      删除只是移除本地分支，不影响远端。
+    </p>
+  </div>
+</section>
+
 <script>
 (async function () {
   "use strict"
   var $ = function (id) { return document.getElementById(id) }
+
+  // ---- 标签页切换（用 hash 记住位置，可分享） ----
+  var tabs = document.querySelectorAll("nav.tabs button")
+  function activate(name) {
+    var found = false
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].dataset.tab === name
+      tabs[i].classList.toggle("active", on)
+      document.getElementById("tab-" + tabs[i].dataset.tab).classList.toggle("active", on)
+      if (on) found = true
+    }
+    if (!found) activate("crop")
+    if (name === "branches") loadBranches()
+  }
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].addEventListener("click", function () {
+      location.hash = "tab=" + this.dataset.tab
+      activate(this.dataset.tab)
+    })
+  }
+  var m = /tab=(\w+)/.exec(location.hash)
+  if (m) activate(m[1])
+
+  // ===================== 封面裁剪 =====================
   var listEl = $("list"), editor = $("editor")
   var imgs = { pc: $("img-pc"), mob: $("img-mob") }
   var frames = { pc: $("frame-pc"), mob: $("frame-mob") }
@@ -208,12 +341,10 @@
 
   async function fallbackCrop() {
     var src = current.cover
-    var finished = false
     try {
       var res = await fetch("/__cover-crop", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filePath: current.filePath, cover: current.cover, y: yVal }) })
       if (!res.ok) throw new Error(await res.text())
       var data = await res.json()
-      finished = true
       $("status").textContent = "已生成 " + data.name + "，并更新了文章封面。刷新首页即可看到。"
       $("status").className = "ok"
       current.cover = current.cover.replace(/[^/]+$/, data.name)
@@ -278,12 +409,267 @@
   })
 
   try {
-    var ci = await fetch("/static/contentIndexSlim.json").then(function (r) { return r.json() })
-    posts = Object.values(ci).filter(function (p) { return p.cover })
-    posts.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) })
-  } catch (e) { posts = [] }
+    var r = await fetch("/__posts-covers")
+    if (r.ok) {
+      posts = await r.json()
+    } else {
+      throw new Error()
+    }
+  } catch (e) {
+    try {
+      var ci = await fetch("/static/contentIndexSlim.json").then(function (r) { return r.json() })
+      posts = Object.values(ci).filter(function (p) { return p.cover })
+      posts.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) })
+    } catch (e2) { posts = [] }
+  }
   renderList()
   if (posts.length) loadPost(posts[0])
+
+  // ===================== 提交合并 =====================
+  var rowsEl = $("rows"), statusBar = $("statusBar")
+  var selected = {}
+  var target = ""
+  var lastBackup = ""
+  var branch = ""
+
+  function fmtTime(ms) {
+    var d = new Date(ms)
+    function p(n) { return n < 10 ? "0" + n : String(n) }
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes())
+  }
+
+  function setStatus(html, cls) {
+    statusBar.innerHTML = html || ""
+    statusBar.className = cls || ""
+  }
+
+  function refreshGo() {
+    var n = Object.keys(selected).length
+    $("btn-go").disabled = n < 2 || !target || !selected[target]
+  }
+
+  function render(log) {
+    branch = log.branch
+    rowsEl.innerHTML = ""
+    if (log.dirty) {
+      setStatus("工作区有未提交的修改。请先在别处提交或暂存，否则合并会被拒绝。", "warn")
+    } else if (!log.commits.length) {
+      setStatus("没有读到提交记录。", "warn")
+    } else {
+      setStatus("")
+    }
+    log.commits.forEach(function (c) {
+      var tr = document.createElement("tr")
+      var badge = c.pushed
+        ? '<span class="badge pushed">已推送</span>'
+        : '<span class="badge local">未推送</span>'
+      tr.innerHTML =
+        '<td class="check"><input type="checkbox"></td>' +
+        '<td class="radio"><input type="radio" name="target" disabled></td>' +
+        '<td class="hash">' + c.short + badge + "</td>" +
+        '<td class="date">' + fmtTime(c.time) + "</td>" +
+        '<td><span class="subject"></span></td>' +
+        "<td></td>"
+      tr.querySelector(".subject").textContent = c.subject
+      var chk = tr.querySelector('input[type="checkbox"]')
+      var rad = tr.querySelector('input[type="radio"]')
+      chk.addEventListener("change", function () {
+        if (chk.checked) selected[c.hash] = true
+        else {
+          delete selected[c.hash]
+          if (target === c.hash) {
+            target = ""
+            rad.checked = false
+          }
+        }
+        rad.disabled = !chk.checked
+        updatePushWarn()
+        refreshGo()
+      })
+      rad.addEventListener("change", function () {
+        if (rad.checked) target = c.hash
+        refreshGo()
+      })
+      tr.addEventListener("click", function (e) {
+        if (e.target.tagName === "INPUT") return
+        chk.checked = !chk.checked
+        chk.dispatchEvent(new Event("change"))
+      })
+      rowsEl.appendChild(tr)
+    })
+    refreshGo()
+    updatePushWarn()
+  }
+
+  function updatePushWarn() {
+    var anyPushed = false
+    document.querySelectorAll("#rows tr").forEach(function (tr) {
+      var chk = tr.querySelector('input[type="checkbox"]')
+      if (!chk || !chk.checked) return
+      if (tr.querySelector(".badge.pushed")) anyPushed = true
+    })
+    if (anyPushed) {
+      $("push").checked = true
+      if (!statusBar.innerHTML || !statusBar.innerHTML.includes("强制")) {
+        setStatus("所选提交里有已推送的，合并属于改写历史，推送必须加 --force-with-lease（已自动勾选）。", "warn")
+      }
+    }
+  }
+
+  function loadSquash() {
+    fetch("/__git-log")
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })
+      .then(render)
+      .catch(function (e) {
+        setStatus("读取提交失败：" + e.message + "。请确认用 <code>node tests/visual/serve.mjs</code> 启动的本地服务器打开本页。", "warn")
+      })
+  }
+
+  $("btn-go").addEventListener("click", function () {
+    var commits = Object.keys(selected)
+    var mode = $("mode").value
+    var push = $("push").checked
+    if (!confirm("确定把 " + commits.length + " 个提交合并到 " + target.slice(0, 7) + " 吗？\n（会自动创建备份分支，可撤销）")) return
+    $("btn-go").disabled = true
+    $("result").className = ""
+    $("result").textContent = "处理中…"
+    fetch("/__git-squash", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ commits: commits, target: target, mode: mode, push: push }),
+    })
+      .then(async function (r) {
+        var text = await r.text()
+        if (!r.ok) throw new Error(text || "HTTP " + r.status)
+        return JSON.parse(text)
+      })
+      .then(function (out) {
+        lastBackup = out.backup
+        $("btn-undo").style.display = ""
+        var msg = "合并完成。备份分支：" + out.backup
+        if (out.pushed) msg += "；已强制推送。"
+        else if (push) msg += "；但推送失败：" + (out.pushError || "未知原因")
+        else msg += "。未推送——需要发布时再推送。"
+        $("result").className = "ok"
+        $("result").textContent = msg
+        selected = {}
+        target = ""
+        render(out.log)
+      })
+      .catch(function (e) {
+        $("result").className = "err"
+        $("result").textContent = e.message
+        loadSquash()
+      })
+  })
+
+  $("btn-undo").addEventListener("click", function () {
+    if (!lastBackup) return
+    var push = confirm("撤销后要把本地状态一起重置。\n\n点「确定」= 重置并尝试强制推送\n点「取消」= 只重置本地（不推送）")
+    $("btn-undo").disabled = true
+    fetch("/__git-restore", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ backup: lastBackup, push: push }),
+    })
+      .then(async function (r) {
+        var text = await r.text()
+        if (!r.ok) throw new Error(text || "HTTP " + r.status)
+        return JSON.parse(text)
+      })
+      .then(function (out) {
+        $("result").className = "ok"
+        var msg = "已撤销到 " + lastBackup
+        if (out.pushed) msg += "，并强制推送。"
+        else if (push) msg += "；推送失败：" + (out.pushError || "未知原因")
+        else msg += "（未推送）。"
+        $("result").textContent = msg
+        $("btn-undo").style.display = "none"
+        lastBackup = ""
+        selected = {}
+        target = ""
+        render(out.log)
+      })
+      .catch(function (e) {
+        $("result").className = "err"
+        $("result").textContent = "撤销失败：" + e.message
+      })
+      .finally(function () { $("btn-undo").disabled = false })
+  })
+
+  loadSquash()
+
+  // ===================== 分支管理 =====================
+  var branchRows = $("branchRows")
+  var branchesLoaded = false
+
+  function loadBranches() {
+    if (branchesLoaded) return
+    branchesLoaded = true
+    fetchBranches()
+  }
+
+  function fetchBranches() {
+    $("branchResult").textContent = ""
+    fetch("/__git-branches")
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })
+      .then(function (out) {
+        $("branchInfo").textContent = "当前分支：" + out.current + " · 共 " + out.branches.length + " 个本地分支"
+        branchRows.innerHTML = ""
+        out.branches.forEach(function (b) {
+          var tr = document.createElement("tr")
+          var tags = ""
+          if (b.current) tags += '<span class="badge current">当前</span>'
+          if (b.backup) tags += '<span class="badge backup">备份</span>'
+          tr.innerHTML =
+            '<td class="hash"><span class="bname"></span>' + tags + "</td>" +
+            '<td class="hash">' + b.short + "</td>" +
+            '<td class="date">' + fmtTime(b.time) + "</td>" +
+            '<td><span class="subject"></span></td>' +
+            "<td></td>"
+          tr.querySelector(".bname").textContent = b.name
+          tr.querySelector(".subject").textContent = b.subject
+          var td = tr.lastElementChild
+          if (!b.current) {
+            var btn = document.createElement("button")
+            btn.className = "danger"
+            btn.textContent = "删除"
+            btn.addEventListener("click", function () {
+              if (!confirm("删除本地分支 " + b.name + " 吗？\n（不影响远端，误删可从 git 日志找回，但不保证。）")) return
+              btn.disabled = true
+              fetch("/__git-branch-delete", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ branch: b.name }),
+              })
+                .then(async function (r) {
+                  var text = await r.text()
+                  if (!r.ok) throw new Error(text || "HTTP " + r.status)
+                  return JSON.parse(text)
+                })
+                .then(function () {
+                  $("branchResult").className = "ok"
+                  $("branchResult").textContent = "已删除 " + b.name
+                  branchesLoaded = false
+                  fetchBranches()
+                })
+                .catch(function (e) {
+                  $("branchResult").className = "err"
+                  $("branchResult").textContent = "删除失败：" + e.message
+                  btn.disabled = false
+                })
+            })
+            td.appendChild(btn)
+          }
+          branchRows.appendChild(tr)
+        })
+      })
+      .catch(function (e) {
+        branchRows.innerHTML = '<tr><td colspan="5">读取失败：' + e.message + "（需要本地预览服务器）</td></tr>"
+      })
+  }
+
+  $("btn-refresh-branches").addEventListener("click", function () { branchesLoaded = false; loadBranches() })
 })()
 </script>
 </body>

@@ -26,7 +26,7 @@ const HTML = `<!DOCTYPE html><html><body>
   <button type="button" class="title-button explorer-toggle desktop-explorer"><h2>目录</h2></button>
   <div class="explorer-content" aria-expanded="false"><ul class="explorer-ul"><li><a href="#">item</a></li></ul></div>
 </div></div>
-<div id="quartz-body"><input class="search-bar" /><article>content</article><span id="random-quote"></span></div>
+<div id="quartz-body"><h1 class="site-title">羽栖</h1><input class="search-bar" /><article>content</article><span id="random-quote"></span></div>
 </body></html>`
 
 function setup(url = "http://localhost/") {
@@ -72,7 +72,6 @@ function setup(url = "http://localhost/") {
 }
 
 describe("topbar 交互", () => {
-
   test("右侧按钮：设置面板开关", () => {
     const t = setup()
     t.click("#hamburger-btn")
@@ -111,7 +110,6 @@ describe("topbar 交互", () => {
     t.click("#hamburger-close-btn")
     assert.ok(!t.isMenuOpen(), "点击关闭按钮后关闭")
   })
-
 })
 
 describe("Esc 键统一关闭", () => {
@@ -122,7 +120,6 @@ describe("Esc 键统一关闭", () => {
     t.pressEscape()
     assert.ok(!t.isMenuOpen(), "Esc 关闭设置面板")
   })
-
 })
 
 describe("焦点管理", () => {
@@ -133,14 +130,10 @@ describe("焦点管理", () => {
     t.click("#hamburger-btn")
     const active = t.document.activeElement
     assert.ok(active !== btn, "焦点移入面板")
-    assert.ok(
-      (active?.closest?.("#hamburger-menu") ?? false),
-      "焦点在设置面板内",
-    )
+    assert.ok(active?.closest?.("#hamburger-menu") ?? false, "焦点在设置面板内")
     t.click("#hamburger-btn")
     assert.strictEqual(t.document.activeElement, btn, "关闭后焦点归还按钮")
   })
-
 })
 
 describe("回到顶部按钮", () => {
@@ -171,16 +164,15 @@ describe("回到顶部按钮", () => {
 
 type Quote = { text: string; source?: string; tags?: string[]; cat?: string }
 type QuoteApi = {
-  pickQuote: (
-    qs: Quote[],
-    d?: Date,
-    r?: () => number,
-    recent?: string[],
-  ) => Quote | null
+  pickQuote: (qs: Quote[], d?: Date, r?: () => number, recent?: string[]) => Quote | null
   pickDailyQuote: (qs: Quote[], r?: () => number) => Quote | null
   activeOccasions: (d: Date) => string[]
   seasonNow: (d?: Date) => string
-  solarToLunar: (y: number, m: number, d: number) => {
+  solarToLunar: (
+    y: number,
+    m: number,
+    d: number,
+  ) => {
     y: number
     m: number
     d: number
@@ -329,30 +321,52 @@ describe("引言筛选与抽取", () => {
   })
 })
 
-describe("bird 彩蛋背景幕", () => {
-  test("输入 bird 出现遮罩层，点击后开始淡出", () => {
+describe("隐藏入口", () => {
+  test("输入 bird 不触发搜索彩蛋", () => {
     const t = setup()
     const input = t.document.querySelector(".search-bar") as HTMLInputElement
     input.value = "bird"
     input.dispatchEvent(new t.window.Event("input", { bubbles: true }))
-    const veil = t.document.getElementById("egg-veil")
-    assert.ok(veil, "遮罩层已创建")
-    assert.ok(veil!.classList.contains("show"), "遮罩层已显示")
-    assert.ok(t.document.getElementById("egg-feathers"), "羽毛层已创建")
-    t.document.dispatchEvent(
-      new t.window.Event("pointerdown", { bubbles: true }) as unknown as Parameters<
-        typeof t.document.dispatchEvent
-      >[0],
-    )
-    assert.ok(!veil!.classList.contains("show"), "点击后开始淡出")
+    assert.ok(!t.document.getElementById("egg-veil"), "不创建搜索遮罩")
+    assert.ok(!t.document.getElementById("egg-feathers"), "不创建羽毛层")
+    assert.ok(!t.document.getElementById("egg-poem"), "不创建诗句")
+  })
+
+  test("首页标题三连击仍打开隐藏入口", () => {
+    const t = setup()
+    t.click(".site-title")
+    t.click(".site-title")
+    t.click(".site-title")
+    const dialog = t.document.getElementById("egg-dialog")
+    assert.ok(dialog, "隐藏入口弹窗已创建")
+    assert.ok(dialog!.classList.contains("open"), "三连击后弹窗打开")
+    assert.ok(!dialog!.querySelector(".egg-emblem"), "弹窗不再显示旧鸟形徽章")
+  })
+
+  test("复制失败时显示失败反馈", async () => {
+    const t = setup()
+    t.click(".site-title")
+    t.click(".site-title")
+    t.click(".site-title")
+    Object.defineProperty(t.window.navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: () => Promise.reject(new Error("clipboard denied")),
+      },
+    })
+    t.click("[data-egg-copy]")
+    await new Promise((resolve) => t.window.setTimeout(resolve, 0))
+    const copyBtn = t.document.querySelector<HTMLButtonElement>("[data-egg-copy]")
+    assert.strictEqual(copyBtn!.textContent, "复制失败", "按钮显示失败状态")
     assert.ok(
-      t.document.getElementById("egg-feathers")!.classList.contains("leaving"),
-      "羽毛层开始退场",
+      t.document.getElementById("egg-toast")!.textContent!.includes("复制失败"),
+      "toast 说明复制失败",
     )
   })
 })
 
-describe("quotes 缓存", () => {  test("quotes 加载失败回退文案", async () => {
+describe("quotes 缓存", () => {
+  test("quotes 加载失败回退文案", async () => {
     const t = setup()
     // jsdom 中 fetch 不可用（或 404），应回退到欢迎文案而非抛错
     await new Promise((r) => setTimeout(r, 30))
