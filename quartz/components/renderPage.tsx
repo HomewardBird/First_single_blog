@@ -43,23 +43,15 @@ export function pageResources(
   const prescriptFile = hashedNames?.["prescript.js"] ?? "prescript.js"
   const postscriptFile = hashedNames?.["postscript.js"] ?? "postscript.js"
 
-  const componentCssResources: CSSResource[] = []
-  if (ctx?.componentCssMap) {
-    const seen = new Set<string>()
-    for (const filename of ctx.componentCssMap.values()) {
-      if (seen.has(filename)) continue
-      seen.add(filename)
-      componentCssResources.push({ content: joinSegments(baseDir, filename) })
-    }
-  }
-
   const extracted = ctx?.extractedInlineResources
-  const resolvedCss: CSSResource[] = staticResources.css.map((resource) => {
-    if (!(resource.inline ?? false) || !extracted) return resource
-    const filename = extracted.get(resource.content)
-    if (!filename) return resource
-    return { content: joinSegments(baseDir, filename) }
-  })
+  const resolvedCss: CSSResource[] = staticResources.css
+    .filter((resource) => !(resource.inline && ctx?.bundledStyles?.has(resource.content)))
+    .map((resource) => {
+      if (!(resource.inline ?? false) || !extracted) return resource
+      const filename = extracted.get(resource.content)
+      if (!filename) return resource
+      return { content: joinSegments(baseDir, filename) }
+    })
 
   const resolvedJs: JSResource[] = staticResources.js.map((resource) => {
     if (resource.contentType !== "inline" || !extracted) return resource
@@ -94,7 +86,6 @@ const fetchSearchIndex = function () {
       {
         content: joinSegments(baseDir, cssFile),
       },
-      ...componentCssResources,
       ...resolvedCss,
     ],
     js: [
@@ -436,10 +427,7 @@ export function renderPage(
         .filter((resource) => resource.loadTime === "afterDOMReady")
         .map((res) =>
           res.contentType === "external"
-            ? JSResourceToScriptElement(
-                { ...res, src: localizeResource(res.src) },
-                true,
-              )
+            ? JSResourceToScriptElement({ ...res, src: localizeResource(res.src) }, true)
             : JSResourceToScriptElement(res, true),
         )}
     </html>

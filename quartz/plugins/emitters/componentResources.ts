@@ -365,7 +365,7 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
         chrome: 109 << 16,
       }
 
-      const cssContent = transform({
+      let cssContent = transform({
         filename: "index.css",
         code: Buffer.from(stylesheet),
         minify: true,
@@ -373,10 +373,8 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
         include: Features.MediaQueries,
       }).code.toString()
 
-      // Merge all component CSS into a single file to cut ~18 requests down to 1.
-      // This matters most for the first visit on slow networks: each <link> costs
-      // a full round-trip (DNS/TLS/TTFB) even when the files are small.
-      const cssStringToFilename = new Map<string, string>()
+      // Preserve the cascade and original minification boundaries. All pages
+      // already loaded the entire component sheet from the same directory.
       const componentCssStrings = [...componentResources.componentCssStrings]
       if (componentCssStrings.length > 0) {
         const merged = componentCssStrings.map((s) => `@layer quartz-base {\n${s}\n}`).join("\n")
@@ -388,30 +386,20 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
           include: Features.MediaQueries,
         }).code.toString()
 
-        const hash = hashContent(minified)
-        const slug = `component-${hash}`
-        const filename = `${slug}.css`
-
-        for (const cssString of componentCssStrings) {
-          cssStringToFilename.set(cssString, filename)
-        }
-
-        yield write({
-          ctx,
-          slug: slug as FullSlug,
-          ext: ".css",
-          content: minified,
-        })
+        cssContent += "\n" + minified
       }
 
-      ctx.componentCssMap = cssStringToFilename
-
-      // Extract inline CSS/JS from plugin externalResources() into external files.
-      // This prevents large inline payloads (e.g. theme CSS) from being duplicated
-      // into every HTML page's <head>.
+      // Only merge a contiguous prefix. Moving relative URLs from static/
+      // or moving a rule past an external stylesheet changes its meaning.
+      ctx.bundledStyles = new Set()
+      let canBundle = true
       const extractedInlineResources = new Map<string, string>()
       for (const cssResource of resources.css) {
-        if (!(cssResource.inline ?? false)) continue
+        if (!cssResource.inline) {
+          canBundle = false
+          continue
+        }
+        if (/@import|@charset|@namespace|url\s*\(/i.test(cssResource.content)) canBundle = false
 
         let output: string
         try {
@@ -423,9 +411,15 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
             include: Features.MediaQueries,
           }).code.toString()
         } catch {
+          canBundle = false
           output = cssResource.content
         }
 
+        if (canBundle) {
+          cssContent += "\n" + output
+          ctx.bundledStyles.add(cssResource.content)
+          continue
+        }
         const hash = hashContent(output)
         const slug = `static/resource-style-${hash}`
         const filename = `${slug}.css`

@@ -29,7 +29,7 @@ const getOpts = ({ target }: Event): { url: URL; scroll?: boolean } | undefined 
   if (target.attributes.getNamedItem("target")?.value === "_blank") return
   const a = target.closest("a")
   if (!a) return
-  if ("routerIgnore" in a.dataset) return
+  if ("routerIgnore" in a.dataset || a.hasAttribute("download") || a.target === "_blank") return
   const { href } = a
   if (!isLocalUrl(href)) return
   return { url: new URL(href), scroll: "routerNoscroll" in a.dataset ? false : undefined }
@@ -44,80 +44,127 @@ function notifyNav(url: FullSlug) {
 //  Hover prefetch: pre-download page HTML so navigation feels instant
 // ====================================================================
 const prefetchCache = new Map<string, string>()
+function constrainedNetwork() {
+  const net = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string; downlink?: number }
+    }
+  ).connection
+  return (
+    navigator.onLine === false ||
+    net?.saveData ||
+    /^(slow-2g|2g|3g)$/.test(net?.effectiveType ?? "") ||
+    (net?.downlink ?? Infinity) < 1.5
+  )
+}
+
+function pageKey(url: URL) {
+  return url.origin + url.pathname + url.search
+}
+
 // 记录正在进行的预取请求，避免「touchstart 预取」和随后的点击导航各发一次、重复占用连接。
 const prefetchInflight = new Map<string, Promise<string>>()
 
 function prefetchLink(url: URL): Promise<string> {
-  const cached = prefetchCache.get(url.href)
+  const cached = prefetchCache.get(pageKey(url))
   if (cached !== undefined) return Promise.resolve(cached)
-  const inflight = prefetchInflight.get(url.href)
+  const inflight = prefetchInflight.get(pageKey(url))
   if (inflight) return inflight
-  const req = fetchCanonical(url)
-    .then((res) => res.text())
+  const req = fetchCanonical(url, { signal: AbortSignal.timeout?.(6000), priority: "low" })
+    .then((res) =>
+      res.ok && res.headers.get("content-type")?.startsWith("text/html") ? res.text() : "",
+    )
     .then((text) => {
-      prefetchCache.set(url.href, text)
+      if (!text) return ""
+      const key = pageKey(url)
+      if (prefetchCache.size >= 12) prefetchCache.delete(prefetchCache.keys().next().value!)
+      prefetchCache.set(key, text)
+      setTimeout(() => {
+        if (prefetchCache.get(key) === text) prefetchCache.delete(key)
+      }, 60000)
       return text
     })
     .catch(() => "")
     .finally(() => {
-      prefetchInflight.delete(url.href)
+      prefetchInflight.delete(pageKey(url))
     })
-  prefetchInflight.set(url.href, req)
+  prefetchInflight.set(pageKey(url), req)
   return req
 }
 
-document.addEventListener(
-  "mouseover",
-  (e) => {
-    if (!(e.target instanceof Element)) return
-    if (!window.matchMedia("(hover: hover)").matches) return
-    const opts = getOpts({ target: e.target } as unknown as Event)
-    if (opts) {
-      prefetchLink(opts.url)
-      const p = opts.url.pathname
-      if (p === "/" || p === "" || /^\/index(\.html)?$/.test(p)) {
-        const warm = (window as any).__hbWarmHero
-        if (typeof warm === "function") Promise.resolve(warm()).catch(() => {})
-      }
-    }
-  },
-  true,
-)
-
-// Touch devices have no hover; prefetch on touchstart (usually fires well before click)
-document.addEventListener(
-  "touchstart",
-  (e) => {
-    if (!(e.target instanceof Element)) return
-    const opts = getOpts({ target: e.target } as unknown as Event)
-    if (opts) prefetchLink(opts.url)
-  },
-  true,
-)
-
-// Aggressive prefetch: warm the cache for every internal link in idle time,
-// so even the very first click navigates instantly.
-// 限量：每次最多预热 MAX_IDLE_PREFETCH 个链接，避免切页后瞬间朝服务器连发几十个请求、挤占带宽。
-const MAX_IDLE_PREFETCH = 12
-function prefetchAllLinks() {
-  if (!("requestIdleCallback" in window)) return
-  const links = Array.from(document.querySelectorAll("a[href]")).slice(0, MAX_IDLE_PREFETCH)
-  let i = 0
-  const worker = () => {
-    const end = Math.min(i + 3, links.length)
-    for (; i < end; i++) {
-      const href = links[i].getAttribute("href")
-      if (!href || !isLocalUrl(href)) continue
-      try {
-        prefetchLink(new URL(href, window.location.origin))
-      } catch (e) {}
-    }
-    if (i < links.length) requestIdleCallback(worker)
-  }
-  requestIdleCallback(worker)
+function candidate(target: EventTarget | null) {
+  if (!(target instanceof Element) || constrainedNetwork() || document.hidden) return
+  const a = target.closest<HTMLAnchorElement>("a[href]")
+  if (
+    !(a instanceof HTMLAnchorElement) ||
+    a.hasAttribute("download") ||
+    a.target ||
+    a.dataset.routerIgnore !== undefined
+  )
+    return
+  const url = new URL(a.href, document.baseURI)
+  if (
+    !isLocalUrl(url.href) ||
+    isSamePage(url) ||
+    url.search ||
+    (/\.[a-z0-9]{1,8}$/i.test(url.pathname) && !/\.html?$/i.test(url.pathname))
+  )
+    return
+  return url
 }
-document.addEventListener("DOMContentLoaded", prefetchAllLinks)
-document.addEventListener("nav", prefetchAllLinks)
+
+function prefetchIntent(event: Event) {
+  const url = candidate(event.target)
+  if (!url) return
+  void prefetchLink(url)
+  if (/^\/(index(\.html)?)?$/.test(url.pathname)) {
+    const warm = (window as any).__hbWarmHero
+    if (typeof warm === "function") Promise.resolve(warm()).catch(() => {})
+  }
+}
+document.addEventListener("touchstart", prefetchIntent, { passive: true, capture: true })
+document.addEventListener("focusin", prefetchIntent)
+let hoverTimer: number | undefined
+document.addEventListener("mouseover", (event) => {
+  clearTimeout(hoverTimer)
+  if (window.matchMedia("(hover: hover)").matches && candidate(event.target)) {
+    hoverTimer = window.setTimeout(() => prefetchIntent(event), 100)
+  }
+})
+document.addEventListener("mouseout", () => clearTimeout(hoverTimer))
+
+// One idle request at a time. A new navigation invalidates the old queue.
+let generation = 0
+function scheduleReading() {
+  const current = ++generation
+  if (document.readyState !== "complete" || !window.requestIdleCallback || constrainedNetwork())
+    return
+  window.setTimeout(() => {
+    if (current !== generation || document.hidden) return
+    window.requestIdleCallback(async () => {
+      const links = [
+        ...document.querySelectorAll<HTMLAnchorElement>("a.cn-next, a.post-card, a.pinned-card"),
+      ].filter(
+        (a) =>
+          a.matches(".cn-next") ||
+          (a.getBoundingClientRect().top < innerHeight && a.getBoundingClientRect().bottom > 0),
+      )
+      links.sort((a, b) => Number(b.matches(".cn-next")) - Number(a.matches(".cn-next")))
+      const queued = new Set<string>()
+      for (const link of links) {
+        if (current !== generation || isNavigating || constrainedNetwork() || document.hidden)
+          return
+        const url = candidate(link)
+        if (!url || queued.has(pageKey(url))) continue
+        queued.add(pageKey(url))
+        await prefetchLink(url)
+        if (queued.size >= 2) break
+      }
+    })
+  }, 1200)
+}
+window.addEventListener("load", scheduleReading, { once: true })
+document.addEventListener("nav", scheduleReading)
 
 const cleanupFns: Set<(...args: any[]) => void> = new Set()
 window.addCleanup = (fn) => cleanupFns.add(fn)
@@ -157,7 +204,10 @@ function waitForCards(timeoutMs: number): Promise<void> {
   return new Promise((resolve) => {
     const start = performance.now()
     const check = () => {
-      if (document.querySelector("#latest-posts .post-card") || performance.now() - start > timeoutMs) {
+      if (
+        document.querySelector("#latest-posts .post-card") ||
+        performance.now() - start > timeoutMs
+      ) {
         resolve()
       } else {
         setTimeout(check, 8)
@@ -176,18 +226,15 @@ async function waitForTargetReady(isHome: boolean) {
   if (typeof warmHero === "function") {
     tasks.push(Promise.resolve(warmHero()).catch(() => {}))
   }
-  await Promise.race([
-    Promise.all(tasks),
-    new Promise((resolve) => setTimeout(resolve, 260)),
-  ])
+  await Promise.race([Promise.all(tasks), new Promise((resolve) => setTimeout(resolve, 260))])
 }
 
 async function _navigate(url: URL, isBack: boolean = false) {
   isNavigating = true
   p = p || new DOMParser()
   let contents: string | undefined
-  const cached = prefetchCache.get(url.href)
-  const inflight = prefetchInflight.get(url.href)
+  const cached = prefetchCache.get(pageKey(url))
+  const inflight = prefetchInflight.get(pageKey(url))
   if (cached) {
     // 命中预取缓存时不删除：保留下来，避免下次导航后又把它当"未访问"重新拉一遍。
     contents = cached
@@ -195,7 +242,8 @@ async function _navigate(url: URL, isBack: boolean = false) {
     startLoading()
     // 预取还在路上（移动端 touchstart 触发的常见情况）：等同一个请求，不再重复发。
     contents = await inflight
-  } else {
+  }
+  if (!contents) {
     startLoading()
     contents = await fetchCanonical(url)
       .then((res) => {
@@ -300,32 +348,23 @@ async function _navigate(url: URL, isBack: boolean = false) {
       vt.ready
         .then(() => {
           if (isBack) {
-            document.documentElement.animate(
-              { transform: ["translateX(0)", "translateX(100%)"] },
-              {
-                duration: 380,
-                easing,
-                fill: "forwards",
-                pseudoElement: "::view-transition-old(root)",
-              } as any,
-            )
+            document.documentElement.animate({ transform: ["translateX(0)", "translateX(100%)"] }, {
+              duration: 380,
+              easing,
+              fill: "forwards",
+              pseudoElement: "::view-transition-old(root)",
+            } as any)
           } else {
-            document.documentElement.animate(
-              { transform: ["translateX(0)", "translateX(-8%)"] },
-              {
-                duration: 460,
-                easing,
-                pseudoElement: "::view-transition-old(root)",
-              } as any,
-            )
-            document.documentElement.animate(
-              { transform: ["translateX(100%)", "translateX(0)"] },
-              {
-                duration: 460,
-                easing,
-                pseudoElement: "::view-transition-new(root)",
-              } as any,
-            )
+            document.documentElement.animate({ transform: ["translateX(0)", "translateX(-8%)"] }, {
+              duration: 460,
+              easing,
+              pseudoElement: "::view-transition-old(root)",
+            } as any)
+            document.documentElement.animate({ transform: ["translateX(100%)", "translateX(0)"] }, {
+              duration: 460,
+              easing,
+              pseudoElement: "::view-transition-new(root)",
+            } as any)
           }
         })
         .catch(() => {})

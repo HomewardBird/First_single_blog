@@ -15,6 +15,11 @@
 var VERSION = "v21"
 var CACHE_NAME = "homewardbird-site-" + VERSION
 
+function saveBandwidth() {
+  var net = self.navigator && self.navigator.connection
+  return net && (net.saveData || /^(slow-2g|2g|3g)$/.test(net.effectiveType) || net.downlink < 1.5)
+}
+
 var PRECACHE_URLS = [
   "/quotes.json",
   "/static/contentIndexSlim.json",
@@ -47,7 +52,11 @@ self.addEventListener("install", function (event) {
     caches
       .open(CACHE_NAME)
       .then(function (cache) {
-        var staticPrecache = cache.addAll(PRECACHE_URLS).catch(function () {})
+        // Optional install icons can wait for actual use on a metered connection.
+        var assets = saveBandwidth() ? PRECACHE_URLS.filter(function (path) {
+          return !path.endsWith(".png")
+        }) : PRECACHE_URLS
+        var staticPrecache = cache.addAll(assets).catch(function () {})
 
         // 首页用 no-store 取最新版本：既写入缓存，又解析出其中
         // 带哈希的 css/js 与背景图 URL 一并预缓存（文件名每次构建都会变，
@@ -61,6 +70,9 @@ self.addEventListener("install", function (event) {
           .then(function (html) {
             if (!html) return
             var urls = collectAssetUrls(html, self.location.origin + "/")
+            if (saveBandwidth()) urls = urls.filter(function (url) {
+              return /\.(css|js)$/.test(new URL(url).pathname)
+            })
             if (!urls.length) return
             return Promise.allSettled(
               urls.map(function (u) {
@@ -79,6 +91,10 @@ self.addEventListener("install", function (event) {
 })
 
 self.addEventListener("activate", function (event) {
+  // Start HTML delivery in parallel with a cold worker startup.
+  if (self.registration.navigationPreload) {
+    event.waitUntil(self.registration.navigationPreload.enable().catch(function () {}))
+  }
   event.waitUntil(
     caches
       .keys()
@@ -86,7 +102,7 @@ self.addEventListener("activate", function (event) {
         return Promise.all(
           keys
             .filter(function (k) {
-              return k !== CACHE_NAME
+              return k.startsWith("homewardbird-site-") && k !== CACHE_NAME
             })
             .map(function (k) {
               return caches.delete(k)
@@ -133,7 +149,9 @@ self.addEventListener("fetch", function (event) {
     // 发版后刷新即最新，断网时回退缓存。
     if (request.mode === "navigate") {
       event.respondWith(
-        fetch(request)
+        Promise.resolve(event.preloadResponse)
+          .catch(function () { return undefined })
+          .then(function (early) { return early || fetch(request) })
           .then(function (res) {
             if (res && res.ok) {
               var copy = res.clone()
@@ -198,6 +216,10 @@ self.addEventListener("fetch", function (event) {
   event.respondWith(
     caches.open(CACHE_NAME).then(function (cache) {
       return cache.match(request).then(function (hit) {
+        // Fingerprinted resources change URL on every update.
+        if (hit && /\/(?:index|postscript|prescript|resource-after|banner)-[a-f0-9]{8,}\.(?:css|js|woff2)$/.test(url.pathname)) {
+          return hit
+        }
         var update = fetch(request)
           .then(function (res) {
             if (res && res.ok) {

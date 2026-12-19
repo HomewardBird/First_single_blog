@@ -1938,7 +1938,12 @@
         }
       });
       loadDailyQuote();
-      rq(loadEggScript, { timeout: 2500 });
+      var net = navigator.connection;
+      if (!net || !(net.saveData || /^(slow-2g|2g|3g)$/.test(net.effectiveType) || net.downlink < 1.5)) {
+        rq(loadEggScript, { timeout: 2500 });
+      } else {
+        document.addEventListener("keydown", loadEggScript, { once: true, capture: true });
+      }
       document.addEventListener(
         "pointerdown",
         function() {

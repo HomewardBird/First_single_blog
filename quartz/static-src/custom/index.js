@@ -2013,7 +2013,12 @@ import { esc, collectPosts, cardPage, PAGE_SIZE } from "./cards.mjs"
 
     loadDailyQuote()
     // Easter eggs 较大，首帧后空闲加载；首次交互也立即加载
-    rq(loadEggScript, { timeout: 2500 })
+    var net = navigator.connection
+    if (!net || !(net.saveData || /^(slow-2g|2g|3g)$/.test(net.effectiveType) || net.downlink < 1.5)) {
+      rq(loadEggScript, { timeout: 2500 })
+    } else {
+      document.addEventListener("keydown", loadEggScript, { once: true, capture: true })
+    }
     document.addEventListener(
       "pointerdown",
       function () {

@@ -40,8 +40,8 @@ export interface BuildCtx {
   virtualPages: ProcessedContent[]
   /** Content-hashed asset filenames, populated by ComponentResources emitter */
   hashedResourceNames?: HashedResourceNames
-  /** Maps CSS content strings to their emitted hashed filenames. Populated by ComponentResources. */
-  componentCssMap?: Map<string, string>
+  /** Inline plugin styles already included after the base and component CSS. */
+  bundledStyles?: Set<string>
   /** Maps inline CSS/JS content to extracted external file paths. Populated by ComponentResources. */
   extractedInlineResources?: Map<string, string>
 }

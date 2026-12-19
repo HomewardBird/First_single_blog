@@ -1,3 +1,4 @@
+import bannerPreloads from "../styles/banner-preloads.json"
 import { i18n } from "../i18n"
 import { FullSlug, getFileExtension, joinSegments, pathToRoot } from "../util/path"
 import {
@@ -84,6 +85,17 @@ ${fileData.slug === "index" ? `(function () {
 })();` : ""}`,
           }}
         />
+        {fileData.slug === "index" &&
+          bannerPreloads.map((file) => (
+            <link
+              key={file}
+              rel="preload"
+              as="font"
+              type="font/woff2"
+              crossOrigin="anonymous"
+              href={`/static/fonts/${file}`}
+            />
+          ))}
         <link
           rel="preload"
           as="fetch"
