@@ -769,8 +769,8 @@
     var fontOptions = [
       // bytes：静态字体的实际文件字节数。content-length 会被 Service Worker
       // 转发时剥离，作为进度百分比的分母兜底；替换字体文件后需同步更新。
-      { id: "lxgw", label: "落霞文楷", file: "/fonts/lxgwwenkai-regular.ttf", bytes: 25575676 },
-      { id: "noto", label: "思源黑体", file: "/fonts/noto-sans-sc-variable.ttf", bytes: 17773248 }
+      { id: "lxgw", label: "落霞文楷", file: "/fonts/lxgwwenkai-regular.woff2", bytes: 1989284 },
+      { id: "noto", label: "思源黑体", file: "/fonts/noto-sans-sc-variable.woff2", bytes: 2229668 }
     ];
     function fontFileUrl(option) {
       return getBp() + option.file;
@@ -825,8 +825,8 @@
       var cache = await caches.open(FONT_CACHE_NAME);
       await cache.put(
         url,
-        new Response(new Blob(chunks, { type: "font/ttf" }), {
-          headers: { "Content-Type": "font/ttf" }
+        new Response(new Blob(chunks, { type: "font/woff2" }), {
+          headers: { "Content-Type": "font/woff2" }
         })
       );
     }
@@ -1261,10 +1261,12 @@
             var b = document.querySelector("button.darkmode");
             if (!b) return;
             var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            var root = document.documentElement;
             if (!document.startViewTransition || reduce) {
               b.click();
               return;
             }
+            if (root.classList.contains("hb-theme-vt")) return;
             var r = this.getBoundingClientRect();
             var x = r.left + r.width / 2;
             var y = r.top + r.height / 2;
@@ -1272,11 +1274,29 @@
               Math.max(x, window.innerWidth - x),
               Math.max(y, window.innerHeight - y)
             );
-            var vt = document.startViewTransition(function() {
+            root.style.setProperty("--hb-theme-vt-x", x + "px");
+            root.style.setProperty("--hb-theme-vt-y", y + "px");
+            root.classList.add("hb-theme-vt");
+            var vt;
+            try {
+              vt = document.startViewTransition(function() {
+                b.click();
+              });
+            } catch (e) {
+              root.classList.remove("hb-theme-vt");
+              root.style.removeProperty("--hb-theme-vt-x");
+              root.style.removeProperty("--hb-theme-vt-y");
               b.click();
-            });
+              return;
+            }
+            function cleanupThemeVt() {
+              root.classList.remove("hb-theme-vt");
+              root.style.removeProperty("--hb-theme-vt-x");
+              root.style.removeProperty("--hb-theme-vt-y");
+            }
+            vt.finished.then(cleanupThemeVt, cleanupThemeVt);
             vt.ready.then(function() {
-              document.documentElement.animate(
+              root.animate(
                 {
                   clipPath: [
                     "circle(0px at " + x + "px " + y + "px)",
@@ -1286,9 +1306,11 @@
                 {
                   duration: 480,
                   easing: "cubic-bezier(.4,0,.2,1)",
+                  fill: "forwards",
                   pseudoElement: "::view-transition-new(root)"
                 }
               );
+            }).catch(function() {
             });
           }
         ]

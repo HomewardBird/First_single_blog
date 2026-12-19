@@ -323,51 +323,25 @@ async function _navigate(url: URL, isBack: boolean = false) {
   const animatePage = !prefersReducedMotion()
   const doc = document as any
   const canViewTransition = typeof doc.startViewTransition === "function"
+
   if (animatePage && canViewTransition) {
-    // 页面层级推入/退回（和主题切换的圆形揭幕完全不同的逻辑）：
-    // - 前进：新页像一张纸片从右侧滑入盖住旧页，旧页只向左让出一小段做视差
-    // - 后退：只让旧页向右滑走，新页在下面纹丝不动，避免“两层一起动、新页被盖住”的观感
-    // 只做水平位移，不用缩放/滤镜，快照在合成层上移动，不会卡。
+    // 换页 = 旧页轻轻上浮淡出、露出纸面，新页再带一点上浮淡入；
+    // 顶栏单独成层固定不动，不与页面一起闪。动画都写在 CSS 里，从第一帧就生效。
     const root = document.documentElement
-    const vtClass = isBack ? "hb-vt-back" : "hb-vt-nav"
     let vt: any
     try {
-      root.classList.add(vtClass)
+      root.classList.add("hb-vt-page")
       vt = doc.startViewTransition(async () => {
         applyDom()
         await waitForTargetReady(isHomeTarget)
       })
     } catch (e) {
-      root.classList.remove(vtClass)
+      root.classList.remove("hb-vt-page")
       vt = null
     }
     if (vt) {
-      const easing = "cubic-bezier(0.32, 0.72, 0, 1)"
-      const cleanup = () => root.classList.remove(vtClass)
+      const cleanup = () => root.classList.remove("hb-vt-page")
       vt.finished.then(cleanup, cleanup)
-      vt.ready
-        .then(() => {
-          if (isBack) {
-            document.documentElement.animate({ transform: ["translateX(0)", "translateX(100%)"] }, {
-              duration: 380,
-              easing,
-              fill: "forwards",
-              pseudoElement: "::view-transition-old(root)",
-            } as any)
-          } else {
-            document.documentElement.animate({ transform: ["translateX(0)", "translateX(-8%)"] }, {
-              duration: 460,
-              easing,
-              pseudoElement: "::view-transition-old(root)",
-            } as any)
-            document.documentElement.animate({ transform: ["translateX(100%)", "translateX(0)"] }, {
-              duration: 460,
-              easing,
-              pseudoElement: "::view-transition-new(root)",
-            } as any)
-          }
-        })
-        .catch(() => {})
       await vt.updateCallbackDone.catch(() => {})
       return
     }

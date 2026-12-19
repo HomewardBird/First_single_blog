@@ -35,7 +35,7 @@ test("带内容哈希的 js 仍然长期缓存", () => {
 })
 
 test("字体文件只应用一条一周缓存规则", () => {
-  assert.deepEqual(resolve("/fonts/lxgwwenkai-regular.ttf", "Cache-Control"), [
+  assert.deepEqual(resolve("/fonts/lxgwwenkai-regular.woff2", "Cache-Control"), [
     "public, max-age=604800",
   ])
 })

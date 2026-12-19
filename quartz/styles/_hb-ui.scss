@@ -58,16 +58,68 @@ html.hb-nav-fallback.is-entering #quartz-root {
   transition: none;
 }
 
-/* 推入/退回转场：滑动的页片带一点柔和投影分层；后退时旧页叠在新页上方滑出 */
-html.hb-vt-back::view-transition-old(root) {
-  z-index: 2;
-  box-shadow: -14px 0 32px rgba(0, 0, 0, 0.1);
+/* ---- 换页转场：旧页轻微上浮淡出、纸面隔开、新页再上浮淡入 ----
+ * 两页不同时半透明叠在一起（fade-through），顶栏单独成层固定不动。
+ * 只动 transform / opacity，全部写在 CSS 里，从 View Transition 第一帧就生效。 */
+@keyframes hb-vt-root-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
-html.hb-vt-back::view-transition-new(root) {
+@keyframes hb-vt-root-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+/* 纸面底色放在 ::view-transition 而非新页快照上：旧页先淡出成干净纸面，
+ * 新页再从纸面淡入，两页不会同时半透明叠出重影（fade-through）。 */
+html.hb-vt-page::view-transition {
+  background: #faf8f8;
+}
+html[data-theme="dark"].hb-vt-page::view-transition,
+html[saved-theme="dark"].hb-vt-page::view-transition {
+  background: #1e1e20;
+}
+html.hb-vt-page::view-transition-group(root) {
+  z-index: 0;
+}
+html.hb-vt-page::view-transition-old(root) {
   z-index: 1;
+  mix-blend-mode: normal;
+  animation: hb-vt-root-out 0.13s cubic-bezier(0.4, 0, 1, 1) both;
 }
-html.hb-vt-nav::view-transition-new(root) {
-  box-shadow: -14px 0 32px rgba(0, 0, 0, 0.1);
+html.hb-vt-page::view-transition-new(root) {
+  z-index: 0;
+  mix-blend-mode: normal;
+  animation: hb-vt-root-in 0.24s 0.13s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+}
+
+/* 顶栏：独立成层、固定不动；旧快照隐藏只留新快照，避免半透明顶栏叠两层 */
+html.hb-vt-page #top-bar {
+  view-transition-name: hb-topbar;
+  transform: none !important;
+  transition: none !important;
+}
+html.hb-vt-page::view-transition-group(hb-topbar) {
+  z-index: 30;
+  animation-duration: 0s;
+}
+html.hb-vt-page::view-transition-old(hb-topbar) {
+  display: none;
+}
+html.hb-vt-page::view-transition-new(hb-topbar) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 /* ---- 首页入场：首帧即由动画控制，不会出现“先显示再隐藏”的闪烁 ---- */

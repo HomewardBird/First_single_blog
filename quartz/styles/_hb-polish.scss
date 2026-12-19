@@ -459,6 +459,25 @@ html body .page article table {
   animation: none;
   mix-blend-mode: normal;
 }
+/* 主题揭幕：新快照从第一帧就被裁成 0 半径（脚本在 transition 开始前写入点击坐标），
+ * 动画开始前不会先闪一帧完整的新主题；旧快照不透明垫底。转场期间禁掉颜色过渡，
+ * 否则元素自己的 background-color transition 会独立播放造成闪变。 */
+html.hb-theme-vt::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  z-index: 1;
+}
+html.hb-theme-vt::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  z-index: 2;
+  clip-path: circle(0px at var(--hb-theme-vt-x, 50%) var(--hb-theme-vt-y, 50%));
+}
+html.hb-theme-vt *,
+html.hb-theme-vt *::before,
+html.hb-theme-vt *::after {
+  transition: none !important;
+}
 
 /* 注意：同上，@layer quartz-custom { } 必须包住整个文件，
    这个大括号不能提前闭合，否则后面的规则会变成无层样式压过一切。 */
