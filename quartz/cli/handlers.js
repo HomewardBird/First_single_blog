@@ -455,6 +455,10 @@ export async function handleBuild(argv) {
     // ^ this import is relative, so base "cacheFile" path can't be used
 
     cleanupBuild = await buildQuartz(argv, buildMutex, clientRefresh)
+    if (!argv.serve) {
+      const { renderCards } = await import("../../scripts/render-cards.mjs")
+      renderCards(argv.output)
+    }
     clientRefresh()
   }
 
