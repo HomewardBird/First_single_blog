@@ -268,7 +268,7 @@ async function renderMermaidDiagrams() {
     const showMermaid = () => {
       const container = popupContainer.querySelector("#mermaid-space") as HTMLElement;
       const content = popupContainer.querySelector(".mermaid-content") as HTMLElement;
-      if (!content) return;
+      if (!container || !content) return;
       removeAllChildren(content);
 
       // Clone the mermaid content
@@ -277,16 +277,23 @@ async function renderMermaidDiagrams() {
 
       // Show container
       popupContainer.classList.add("active");
+      popupContainer.setAttribute("aria-modal", "true");
       container.style.cursor = "grab";
 
       // Initialize pan-zoom after showing the popup
       panZoom = new DiagramPanZoom(container, content);
+      const firstControl = popupContainer.querySelector(
+        ".mermaid-control-button",
+      ) as HTMLButtonElement | null;
+      firstControl?.focus();
     };
 
     const hideMermaid = () => {
       popupContainer.classList.remove("active");
+      popupContainer.removeAttribute("aria-modal");
       panZoom?.cleanup();
       panZoom = null;
+      if (document.contains(expandBtn)) expandBtn.focus();
     };
 
     expandBtn.addEventListener("click", showMermaid);

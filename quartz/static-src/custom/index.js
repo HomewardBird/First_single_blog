@@ -1,3 +1,5 @@
+import { animate, inView } from "motion"
+
 ;(function () {
   // ====================================================================
   //  Constants & Keys
@@ -1865,16 +1867,15 @@
     } catch (e) {}
   }
 
-  // 首页头图（light.webp / dark.webp）是按主题用 CSS background-image 切换的：
-  // 手机切黑白时头图要现拉 200–300KB，表现为“卡一下”。这里两张都预热。
+  // 首页头图按设备和主题切换，预热两张对应的轻量版本。
   function primeHeroImages() {
-    // 与 CSS/HTML 保持一致：桌面用高清 hero-*，手机用轻量 light/dark
+    // 与 CSS/HTML 保持一致：桌面用 1920px，手机用 1280px。
     if (window.matchMedia("(max-width:768px)").matches) {
-      warmImage("/static/light.webp?v=hero1")
-      warmImage("/static/dark.webp?v=hero1")
+      warmImage("/static/hero-light-1280.webp?v=hero3")
+      warmImage("/static/hero-dark-1280.webp?v=hero3")
     } else {
-      warmImage("/static/hero-light.webp?v=hero2")
-      warmImage("/static/hero-dark.webp?v=hero2")
+      warmImage("/static/hero-light-1920.webp?v=hero3")
+      warmImage("/static/hero-dark-1920.webp?v=hero3")
     }
   }
 
@@ -2336,12 +2337,22 @@
           "</span>" +
           (desc ? '<span class="post-card-desc">' + esc(desc) + "</span>" : "")
         if (p.cover) {
+          var coverSrc = p.cover
+          var coverPath = coverSrc.split(/[?#]/)[0]
+          if (coverPath.startsWith("/images/")) {
+            var basePath =
+              (document.body && document.body.getAttribute("data-basepath")) || ""
+            coverSrc =
+              basePath +
+              "/static/covers/" +
+              coverPath.slice("/images/".length).replace(/\.[^.]+$/, ".webp")
+          }
           return (
             '<a class="post-card has-cover" href="' +
             esc(p.url) +
             '">' +
             '<span class="post-card-thumb"><img src="' +
-            esc(p.cover) +
+            esc(coverSrc) +
             '" alt="" loading="lazy"></span>' +
             '<span class="post-card-body">' +
             inner +
@@ -2504,7 +2515,8 @@
             renderInto(b.el, ci, b.sections)
           })
         })
-        .catch(function () {
+        .catch(function (e) {
+          console.error("文章列表加载失败", e)
           boxes.forEach(function (b) {
             b.el.innerHTML = '<p class="latest-empty">文章列表加载失败</p>'
           })
@@ -2555,10 +2567,13 @@
     _tbLastY = y
   }
 
-  var io = null
+  var motionCleanups = []
   function setupReveal() {
     if (reduce || typeof IntersectionObserver === "undefined") return
-    if (io) io.disconnect()
+    motionCleanups.forEach(function (cleanup) {
+      cleanup()
+    })
+    motionCleanups = []
 
     var nodes = []
     if (document.body && document.body.getAttribute("data-slug") === "index") {
@@ -2568,30 +2583,38 @@
         if (f) nodes.push(f)
         var pc = hm.querySelector(".pinned-card")
         if (pc) nodes.push(pc)
-        var cards = hm.querySelectorAll(".post-card")
-        for (var i = 0; i < cards.length; i++) nodes.push(cards[i])
+        // 最新文章由动态列表写入，元素在加载后可能被多次替换。
+        // 此处不再对它们运行 Motion 进场，避免动画与动态渲染争抢时卡住。
       }
     }
 
     if (!nodes.length) return
 
-    io = new IntersectionObserver(
-      function (entries) {
-        for (var k = 0; k < entries.length; k++) {
-          if (entries[k].isIntersecting) {
-            entries[k].target.classList.add("hb-in")
-            io.unobserve(entries[k].target)
-          }
-        }
-      },
-      { threshold: 0.1, rootMargin: "0px 0px -6% 0px" }
-    )
-
     for (var n = 0; n < nodes.length; n++) {
       var el = nodes[n]
-      el.classList.add("hb-reveal")
-      el.style.transitionDelay = Math.min(n, 8) * 38 + "ms"
-      io.observe(el)
+      if (el.dataset.hbMotionSeen === "true") continue
+      animate(el, { opacity: 0, y: 18 }, { duration: 0 })
+      ;(function (target, index) {
+        motionCleanups.push(
+          inView(
+            target,
+            function (visibleTarget) {
+              if (visibleTarget.dataset.hbMotionSeen === "true") return
+              visibleTarget.dataset.hbMotionSeen = "true"
+              animate(
+                visibleTarget,
+                { opacity: [0, 1], y: [18, 0] },
+                {
+                  duration: 0.55,
+                  delay: Math.min(index, 8) * 0.06,
+                  ease: [0.22, 1, 0.36, 1],
+                }
+              )
+            },
+            { amount: 0.1, margin: "0px 0px -6% 0px" }
+          )
+        )
+      })(el, n)
     }
   }
 

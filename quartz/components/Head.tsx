@@ -112,7 +112,7 @@ export default (() => {
         {fileData.slug === "index" && (
           <script
             dangerouslySetInnerHTML={{
-              __html: `(function(){try{var d=document.documentElement.getAttribute('saved-theme')==='dark';var m=window.matchMedia('(max-width:768px)').matches;var l=document.createElement('link');l.rel='preload';l.as='image';l.setAttribute('fetchpriority','high');l.href=m?('/static/'+(d?'dark':'light')+'.webp?v=hero1'):('/static/'+(d?'hero-dark':'hero-light')+'.webp?v=hero2');document.head.appendChild(l);}catch(e){}})();`,
+              __html: `(function(){try{var d=document.documentElement.getAttribute('saved-theme')==='dark';var m=window.matchMedia('(max-width:768px)').matches;var l=document.createElement('link');l.rel='preload';l.as='image';l.setAttribute('fetchpriority','high');l.href=m?('/static/hero-'+(d?'dark':'light')+'-1280.webp?v=hero3'):('/static/hero-'+(d?'dark':'light')+'-1920.webp?v=hero3');document.head.appendChild(l);}catch(e){}})();`,
             }}
           />
         )}

@@ -13,10 +13,32 @@ export function registerEscapeHandler(outsideContainer: HTMLElement | null, cb: 
     cb()
   }
 
+  function trapFocus(e: HTMLElementEventMap["keydown"]) {
+    if (e.key !== "Tab" || !outsideContainer?.classList.contains("active")) return
+    const focusables = Array.from(
+      outsideContainer.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    )
+    if (focusables.length === 0) return
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    const active = document.activeElement
+    if (e.shiftKey && (active === first || !outsideContainer.contains(active))) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && (active === last || !outsideContainer.contains(active))) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+
   outsideContainer?.addEventListener("click", click)
   window.addCleanup(() => outsideContainer?.removeEventListener("click", click))
   document.addEventListener("keydown", esc)
   window.addCleanup(() => document.removeEventListener("keydown", esc))
+  document.addEventListener("keydown", trapFocus)
+  window.addCleanup(() => document.removeEventListener("keydown", trapFocus))
 }
 
 export function removeAllChildren(node: HTMLElement) {

@@ -202,17 +202,32 @@ async function _navigate(url: URL, isBack: boolean = false) {
   announcer.dataset.persist = ""
   html.body.appendChild(announcer)
 
-  // 内容淡出 → 替换 → 淡入，消除视觉跳变（尊重减少动态效果偏好）
-  // 命中预取缓存时内容已经在内存里，不必再等淡出，直接替换 → 切页几乎即时。
-  // 需要走网络时才保留一小段淡出，避免旧页突然消失。
-  const fade = !prefersReducedMotion()
-  if (fade) {
-    document.documentElement.classList.add("is-navigating")
-    if (!fromCache) await new Promise((resolve) => setTimeout(resolve, 90))
-  }
-  micromorph(document.body, html.body)
-  if (fade) {
-    requestAnimationFrame(() => document.documentElement.classList.remove("is-navigating"))
+  // 支持 View Transition 时让整页平滑交叉；否则保留原有淡出/淡入兜底。
+  const viewTransition =
+    !prefersReducedMotion() && typeof document.startViewTransition === "function"
+  const updatePage = () => micromorph(document.body, html.body)
+  if (viewTransition) {
+    document.documentElement.classList.add("is-page-transition")
+    const transition = document.startViewTransition(updatePage)
+    try {
+      await transition.finished
+    } catch (error) {
+      if (!(error instanceof DOMException) || error.name !== "AbortError") throw error
+    } finally {
+      document.documentElement.classList.remove("is-page-transition")
+    }
+  } else {
+    const fade = !prefersReducedMotion()
+    if (fade) {
+      document.documentElement.classList.add("is-navigating")
+      if (!fromCache) await new Promise((resolve) => setTimeout(resolve, 90))
+    }
+    updatePage()
+    if (fade) {
+      requestAnimationFrame(() =>
+        document.documentElement.classList.remove("is-navigating"),
+      )
+    }
   }
 
   // scroll into place and add history

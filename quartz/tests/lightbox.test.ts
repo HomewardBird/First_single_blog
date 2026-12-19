@@ -144,6 +144,34 @@ describe("lightbox", () => {
     assert.ok(lb && !lb.classList.contains("open"), "Esc 后灯箱关闭")
   })
 
+  test("pointercancel 不会被当作点击关闭灯箱", () => {
+    const { window, document } = setup()
+    document
+      .getElementById("img1")!
+      .dispatchEvent(new window.MouseEvent("click", { bubbles: true }))
+    const stage = document.getElementById("lightbox-stage")!
+    stage.dispatchEvent(
+      new window.PointerEvent("pointerdown", {
+        pointerId: 1,
+        clientX: 100,
+        clientY: 100,
+        bubbles: true,
+      }),
+    )
+    stage.dispatchEvent(
+      new window.PointerEvent("pointercancel", {
+        pointerId: 1,
+        clientX: 160,
+        clientY: 130,
+        bubbles: true,
+      }),
+    )
+    assert.ok(
+      document.getElementById("lightbox")!.classList.contains("open"),
+      "手势取消后灯箱仍保持打开",
+    )
+  })
+
   test("加载中显示 spinner，加载完成隐藏", () => {
     const { window, document } = setup()
     document

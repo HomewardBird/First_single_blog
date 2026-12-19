@@ -172,6 +172,24 @@ let cachedTrie = null;
 let cachedTreeHtml = null;
 let cachedDataFnsKey = null;
 
+function loadFileTreeState(): Array<{ path: string; collapsed: boolean }> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem("fileTree") || "[]");
+    if (
+      !Array.isArray(parsed) ||
+      !parsed.every(
+        (item) => item && typeof item.path === "string" && typeof item.collapsed === "boolean",
+      )
+    ) {
+      throw new Error("Invalid fileTree data");
+    }
+    return parsed;
+  } catch (error) {
+    console.error("[Explorer] Error loading saved state:", error);
+    return [];
+  }
+}
+
 function applyActiveAndState(explorerUl, currentSlug, savedState) {
   const simplifiedCurrentSlug = simplifySlug(currentSlug);
 
@@ -193,8 +211,9 @@ function applyActiveAndState(explorerUl, currentSlug, savedState) {
     const isCollapsed = savedState[path] !== undefined ? savedState[path] : true;
     const simpleFolderPath = simplifySlug(path);
     const isPrefix =
-      simpleFolderPath &&
-      simpleFolderPath === simplifiedCurrentSlug.slice(0, simpleFolderPath.length);
+      !!simpleFolderPath &&
+      (simplifiedCurrentSlug === simpleFolderPath ||
+        simplifiedCurrentSlug.startsWith(simpleFolderPath + "/"));
     outer.classList.toggle("open", !isCollapsed || isPrefix);
   }
 }
@@ -240,8 +259,9 @@ function renderTree(node, container, currentSlug, folderBehavior, savedState, pa
     // if this folder is a prefix of the current path we want to open it anyways
     const simpleFolderPath = simplifySlug(node.slug);
     const folderIsPrefixOfCurrentSlug =
-      simpleFolderPath &&
-      simpleFolderPath === simplifiedCurrentSlug.slice(0, simpleFolderPath.length);
+      !!simpleFolderPath &&
+      (simplifiedCurrentSlug === simpleFolderPath ||
+        simplifiedCurrentSlug.startsWith(simpleFolderPath + "/"));
 
     if ((!isCollapsed || folderIsPrefixOfCurrentSlug) && folderOuter) {
       folderOuter.classList.add("open");
@@ -276,14 +296,9 @@ async function handleNavOrRender(e) {
     const allExplorers = document.querySelectorAll("div.explorer");
 
     const savedState = {};
-    try {
-      const saved = JSON.parse(localStorage.getItem("fileTree") || "[]");
-      saved.forEach((item) => {
-        savedState[item.path] = item.collapsed;
-      });
-    } catch (e) {
-      console.error("[Explorer] Error loading saved state:", e);
-    }
+    loadFileTreeState().forEach((item) => {
+      savedState[item.path] = item.collapsed;
+    });
 
     const firstExplorer = allExplorers[0];
     const dataFns = firstExplorer?.dataset.dataFns || null;
@@ -292,8 +307,10 @@ async function handleNavOrRender(e) {
     // Only rebuild the tree when the data functions config changes;
     // otherwise reuse the cached trie (content index never changes mid-session)
     if (!cachedTrie || cachedDataFnsKey !== dataFnsKey) {
+      const trie = await buildFileTrie(dataFns);
+      if (thisGeneration !== currentRenderGeneration) return;
       cachedDataFnsKey = dataFnsKey;
-      cachedTrie = await buildFileTrie(dataFns);
+      cachedTrie = trie;
       cachedTreeHtml = null;
     }
 
@@ -365,7 +382,7 @@ async function handleNavOrRender(e) {
           const isCollapsed = !childFolderContainer.classList.contains("open");
 
           const folderPath = folderContainer.dataset.folderpath;
-          const savedState = JSON.parse(localStorage.getItem("fileTree") || "[]");
+          const savedState = loadFileTreeState();
           const existingIndex = savedState.findIndex((item) => item.path === folderPath);
 
           if (existingIndex >= 0) {
@@ -402,7 +419,7 @@ async function handleNavOrRender(e) {
             childFolderContainer.classList.toggle("open");
             const isCollapsed = !childFolderContainer.classList.contains("open");
 
-            const savedState = JSON.parse(localStorage.getItem("fileTree") || "[]");
+            const savedState = loadFileTreeState();
             const existingIndex = savedState.findIndex((item) => item.path === folderPath);
 
             if (existingIndex >= 0) {

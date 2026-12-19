@@ -198,6 +198,7 @@ function initCanvas() {
       container.addEventListener("touchstart", onTouchStart, { passive: false });
       container.addEventListener("touchmove", onTouchMove, { passive: false });
       container.addEventListener("touchend", onTouchEnd);
+      container.addEventListener("touchcancel", onTouchEnd);
 
       cleanupFns.push(() => {
         container.removeEventListener("wheel", onWheel);
@@ -207,6 +208,7 @@ function initCanvas() {
         container.removeEventListener("touchstart", onTouchStart);
         container.removeEventListener("touchmove", onTouchMove);
         container.removeEventListener("touchend", onTouchEnd);
+        container.removeEventListener("touchcancel", onTouchEnd);
       });
     }
 

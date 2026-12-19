@@ -116,34 +116,6 @@ html[saved-theme="dark"] #egg-dialog .egg-card {
     0 30px 70px rgba(0, 0, 0, 0.5);
 }
 
-/* 图标徽章：复刻首页卡片图标（柔色圆底 + 线性矢量鸟） */
-#egg-dialog .egg-emblem {
-  color: #2f6db3;
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 1rem;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(47, 109, 179, 0.12);
-  box-shadow:
-    inset 0 0 0 1px rgba(47, 109, 179, 0.1),
-    0 10px 22px -8px rgba(47, 109, 179, 0.45);
-}
-#egg-dialog .egg-emblem svg {
-  width: 32px;
-  height: 32px;
-}
-html[data-theme="dark"] #egg-dialog .egg-emblem,
-html[saved-theme="dark"] #egg-dialog .egg-emblem {
-  color: #6d9bd0;
-  background: rgba(109, 155, 208, 0.16);
-  box-shadow:
-    inset 0 0 0 1px rgba(109, 155, 208, 0.14),
-    0 10px 22px -8px rgba(109, 155, 208, 0.35);
-}
-
 /* 标题与描述 */
 #egg-dialog .egg-title {
   font-size: 1.08rem;

@@ -344,7 +344,7 @@ html body[data-slug="index"] .friend-link:focus-visible {
   border-radius: 20px;
   overflow: hidden;
   background-color: #1b2430;
-  background-image: url("/static/hero-light.webp?v=hero2");
+  background-image: url("/static/hero-light-1920.webp?v=hero3");
   background-size: cover;
   background-position: center 30%;
   background-repeat: no-repeat;
@@ -366,7 +366,7 @@ html body[data-slug="index"] .friend-link:focus-visible {
 }
 html[data-theme="dark"] .home-hero,
 html[saved-theme="dark"] .home-hero {
-  background-image: url("/static/hero-dark.webp?v=hero2");
+  background-image: url("/static/hero-dark-1920.webp?v=hero3");
 }
 @media (max-width: 768px) {
   html body[data-slug="index"] .home-wrapper {
@@ -392,12 +392,12 @@ html[saved-theme="dark"] .home-hero {
     border-radius: 0;
     box-shadow: none;
     /* 改用横图：横图在宽扁的横幅里按高度铺满，纵向不裁切，人物头不会被切 */
-    background-image: url("/static/light.webp?v=hero1");
+    background-image: url("/static/hero-light-1280.webp?v=hero3");
     background-position: center center;
   }
   html[data-theme="dark"] .home-hero,
   html[saved-theme="dark"] .home-hero {
-    background-image: url("/static/dark.webp?v=hero1");
+    background-image: url("/static/hero-dark-1280.webp?v=hero3");
     background-position: center center;
   }
   .home-hero::after {

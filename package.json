@@ -20,7 +20,9 @@
     "profile": "0x -D prof ./quartz/bootstrap-cli.mjs build --concurrency=1",
     "install-plugins": "npx tsx ./quartz/plugins/loader/install-plugins.ts",
     "custom-js:build": "node scripts/build-custom-js.mjs",
-    "site:build": "npm run custom-js:build && node quartz/bootstrap-cli.mjs build",
+    "home-images:build": "node scripts/optimize-home-images.mjs",
+    "card-images:build": "node scripts/optimize-card-images.mjs",
+    "site:build": "npm run home-images:build && npm run card-images:build && npm run custom-js:build && node quartz/bootstrap-cli.mjs build",
     "visual:baseline": "playwright test --update-snapshots",
     "visual:test": "playwright test",
     "prebuild": "npm run install-plugins"
@@ -56,6 +58,7 @@
     "lightningcss": "^1.31.1",
     "micromorph": "^0.4.5",
     "minimatch": "^11.0.12",
+    "motion": "^15.0.3",
     "preact": "^10.28.2",
     "preact-render-to-string": "^6.6.5",
     "pretty-bytes": "^7.1.0",

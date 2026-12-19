@@ -319,10 +319,8 @@ html body .page article table {
   box-shadow: var(--hb-shadow-sm);
 }
 
-/* ---- 滚动揭示已停用 ----
- * 过去 .hb-reveal 先把元素设为 opacity:0，等 IntersectionObserver 加 .hb-in 才显示。
- * 在 SPA/慢网/移动端，观察器时序不稳会导致卡片/内容长期不可见（表现为"刷新后才出现"）。
- * 这里不再隐藏，内容始终可见；类名保留仅为兼容 JS。 */
+/* ---- 滚动揭示兼容层 ----
+ * Motion 负责进场动画；这里保留旧类名的可见兜底，避免库加载失败时内容被隐藏。 */
 .hb-reveal {
   opacity: 1;
   transform: none;
