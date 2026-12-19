@@ -1,3 +1,4 @@
+import { visit } from "unist-util-visit"
 import { render } from "preact-render-to-string"
 import { QuartzComponent, QuartzComponentProps } from "./types"
 import BodyConstructor from "./Body"
@@ -331,6 +332,15 @@ export function renderPage(
       transform(root, slug, componentData)
     }
   }
+
+  // Emit hints before the browser's preload scanner discovers article images.
+  let firstImage = true
+  visit(root, "element", (node) => {
+    if (node.tagName !== "img") return
+    node.properties.loading ??= firstImage ? "eager" : "lazy"
+    node.properties.decoding ??= "async"
+    firstImage = false
+  })
 
   // set componentData.tree to the edited html that has transclusions rendered
   componentData.tree = root

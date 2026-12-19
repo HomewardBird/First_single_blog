@@ -624,14 +624,7 @@
     function getSlug() {
       return window.location.pathname.replace(/^\/|\/$/g, "") || "index";
     }
-    function lazyLoadImages() {
-      document.querySelectorAll(".page article img:not([loading])").forEach(function(img) {
-        img.setAttribute("loading", "lazy");
-        img.setAttribute("decoding", "async");
-      });
-    }
     function handleNav() {
-      lazyLoadImages();
       injectHomeLink();
       injectMobileNavMenu();
       hideNavItem("个人博客");
@@ -1763,19 +1756,9 @@
       _warmCache[src] = { img: pre, promise };
       return promise;
     }
-    function primeHeroImages() {
-      if (window.matchMedia("(max-width:768px)").matches) {
-        return Promise.all([
-          warmImage("/static/hero-light-1280.webp?v=hero3"),
-          warmImage("/static/hero-dark-1280.webp?v=hero3")
-        ]);
-      }
-      return Promise.all([
-        warmImage("/static/hero-light-1920.webp?v=hero3"),
-        warmImage("/static/hero-dark-1920.webp?v=hero3")
-      ]);
-    }
-    window.__hbWarmHero = primeHeroImages;
+    window.__hbWarmHero = function() {
+      return typeof window.__hbHeroSrc === "function" ? warmImage(window.__hbHeroSrc()) : Promise.resolve();
+    };
     function loadEggScript() {
       if (window.__eggLoaded) return;
       window.__eggLoaded = true;
@@ -1861,7 +1844,6 @@
       var rq = window.requestIdleCallback || function(fn) {
         setTimeout(fn, 2e3);
       };
-      rq(primeHeroImages, { timeout: 2500 });
       applyAutoBg(getSlug());
       document.addEventListener("click", function(e) {
         var sidebar = document.querySelector(".left.sidebar");
@@ -1874,7 +1856,6 @@
         }
       });
       loadDailyQuote();
-      lazyLoadImages();
       rq(loadEggScript, { timeout: 2500 });
       document.addEventListener(
         "pointerdown",
@@ -2117,7 +2098,7 @@
         }
         var page = 0;
         var pages = Math.ceil(posts.length / PAGE_SIZE);
-        function cardHTML(p) {
+        function cardHTML(p, index) {
           var desc = p.desc ? String(p.desc).replace(/\s+/g, " ").trim() : excerpt(p.text);
           var meta = fmtDate(p.date);
           var wc = wordCount(p.text);
@@ -2130,7 +2111,7 @@
               var basePath = document.body && document.body.getAttribute("data-basepath") || "";
               coverSrc = basePath + "/static/covers/" + coverPath.slice("/images/".length).replace(/\.[^.]+$/, ".webp");
             }
-            return '<a class="post-card has-cover" href="' + esc(p.url) + '"><span class="post-card-thumb"><img src="' + esc(coverSrc) + '" alt="" loading="lazy"></span><span class="post-card-body">' + inner + "</span></a>";
+            return '<a class="post-card has-cover" href="' + esc(p.url) + '"><span class="post-card-thumb"><img src="' + esc(coverSrc) + '" alt="" decoding="async" loading="' + (index < 2 ? "eager" : "lazy") + '"></span><span class="post-card-body">' + inner + "</span></a>";
           }
           return '<a class="post-card" href="' + esc(p.url) + '">' + inner + "</a>";
         }
@@ -2138,8 +2119,8 @@
           var start = page * PAGE_SIZE;
           var slice = posts.slice(start, start + PAGE_SIZE);
           var html = '<div class="post-cards">';
-          slice.forEach(function(p) {
-            html += cardHTML(p);
+          slice.forEach(function(p, index) {
+            html += cardHTML(p, index);
           });
           html += "</div>";
           if (pages > 1) {

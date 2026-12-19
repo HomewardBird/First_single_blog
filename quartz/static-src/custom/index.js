@@ -505,16 +505,7 @@
     return window.location.pathname.replace(/^\/|\/$/g, "") || "index"
   }
 
-  // 正文图片懒加载：文章切换时只拉视口内的图，大幅加快跳转
-  function lazyLoadImages() {
-    document.querySelectorAll(".page article img:not([loading])").forEach(function (img) {
-      img.setAttribute("loading", "lazy")
-      img.setAttribute("decoding", "async")
-    })
-  }
-
   function handleNav() {
-    lazyLoadImages()
     injectHomeLink()
     injectMobileNavMenu()
     hideNavItem("个人博客")
@@ -1877,21 +1868,10 @@
     return promise
   }
 
-  // 首屏/切页都预热两张头图：在文章页待一会儿再切回首页，顶图也已经解码好。
-  function primeHeroImages() {
-    // 与 CSS/HTML 保持一致：桌面用 1920px，手机用 1280px。
-    if (window.matchMedia("(max-width:768px)").matches) {
-      return Promise.all([
-        warmImage("/static/hero-light-1280.webp?v=hero3"),
-        warmImage("/static/hero-dark-1280.webp?v=hero3"),
-      ])
-    }
-    return Promise.all([
-      warmImage("/static/hero-light-1920.webp?v=hero3"),
-      warmImage("/static/hero-dark-1920.webp?v=hero3"),
-    ])
+  // 仅在用户准备返回首页时预热当前主题，避免抢占正文图片带宽。
+  window.__hbWarmHero = function () {
+    return typeof window.__hbHeroSrc === "function" ? warmImage(window.__hbHeroSrc()) : Promise.resolve()
   }
-  window.__hbWarmHero = primeHeroImages
 
   // ====================================================================
   //  Easter eggs：拆分到 static/egg.js，首帧后按需加载（减少首屏解析）
@@ -2000,14 +1980,11 @@
 
     /* 首页自动锁定滚动已停用，保持浏览器默认滚动行为。 */
 
-    // 不等 window.load：首帧渲染后立即用低优先级预载另一主题的图，
-    // 首次切主题时基本已缓存，不会卡。
     var rq =
       window.requestIdleCallback ||
       function (fn) {
         setTimeout(fn, 2000)
       }
-    rq(primeHeroImages, { timeout: 2500 })
 
     applyAutoBg(getSlug())
 
@@ -2033,7 +2010,6 @@
     })
 
     loadDailyQuote()
-    lazyLoadImages()
     // Easter eggs 较大，首帧后空闲加载；首次交互也立即加载
     rq(loadEggScript, { timeout: 2500 })
     document.addEventListener(
@@ -2337,7 +2313,7 @@
       }
       var page = 0
       var pages = Math.ceil(posts.length / PAGE_SIZE)
-      function cardHTML(p) {
+      function cardHTML(p, index) {
         var desc = p.desc ? String(p.desc).replace(/\s+/g, " ").trim() : excerpt(p.text)
         var meta = fmtDate(p.date)
         var wc = wordCount(p.text)
@@ -2367,7 +2343,9 @@
             '">' +
             '<span class="post-card-thumb"><img src="' +
             esc(coverSrc) +
-            '" alt="" loading="lazy"></span>' +
+            '" alt="" decoding="async" loading="' +
+            (index < 2 ? "eager" : "lazy") +
+            '"></span>' +
             '<span class="post-card-body">' +
             inner +
             "</span>" +
@@ -2380,8 +2358,8 @@
         var start = page * PAGE_SIZE
         var slice = posts.slice(start, start + PAGE_SIZE)
         var html = '<div class="post-cards">'
-        slice.forEach(function (p) {
-          html += cardHTML(p)
+        slice.forEach(function (p, index) {
+          html += cardHTML(p, index)
         })
         html += "</div>"
         if (pages > 1) {

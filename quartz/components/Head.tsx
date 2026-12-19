@@ -60,6 +60,30 @@ export default (() => {
         <link rel="dns-prefetch" href="//giscus.app" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+        {/* Share the CSS breakpoint and theme choice with SPA home navigation. */}
+        <script
+          data-persist="true"
+          dangerouslySetInnerHTML={{
+            __html: `window.__hbHeroSrc = function () {
+  var root = document.documentElement;
+  var theme = root.getAttribute("saved-theme");
+  if (!theme) {
+    try { theme = localStorage.getItem("theme"); } catch (_) {}
+  }
+  var dark = theme ? theme === "dark" : !matchMedia("(prefers-color-scheme: light)").matches;
+  var width = matchMedia("(max-width: 768px)").matches ? 1280 : 1920;
+  return "/static/hero-" + (dark ? "dark" : "light") + "-" + width + ".webp?v=hero3";
+};
+${fileData.slug === "index" ? `(function () {
+  var link = document.createElement("link");
+  link.rel = "preload";
+  link.as = "image";
+  link.fetchPriority = "high";
+  link.href = window.__hbHeroSrc();
+  document.head.appendChild(link);
+})();` : ""}`,
+          }}
+        />
         <meta name="og:site_name" content={cfg.pageTitle}></meta>
         <meta property="og:title" content={title} />
         <meta property="og:type" content="website" />
@@ -109,13 +133,7 @@ export default (() => {
               ? JSResourceToScriptElement({ ...res, src: localizeResource(res.src) }, true)
               : JSResourceToScriptElement(res, true),
           )}
-        {fileData.slug === "index" && (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `(function(){try{var d=document.documentElement.getAttribute('saved-theme')==='dark';var m=window.matchMedia('(max-width:768px)').matches;var l=document.createElement('link');l.rel='preload';l.as='image';l.setAttribute('fetchpriority','high');l.href=m?('/static/hero-'+(d?'dark':'light')+'-1280.webp?v=hero3'):('/static/hero-'+(d?'dark':'light')+'-1920.webp?v=hero3');document.head.appendChild(l);}catch(e){}})();`,
-            }}
-          />
-        )}
+
         {additionalHead.map((resource) => {
           if (typeof resource === "function") {
             return resource(fileData)
