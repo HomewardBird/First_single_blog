@@ -1,3 +1,5 @@
+import { esc, collectPosts, cardPage, PAGE_SIZE } from "./cards.mjs"
+
 ;(function () {
   // ====================================================================
   //  Constants & Keys
@@ -2192,36 +2194,6 @@
     }
 
     /* --- 文章卡片列表（首页抓随笔+杂谈；分区页抓本区） --- */
-    function esc(s) {
-      return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
-      })
-    }
-    function sectionLabel(seg) {
-      if (seg === "计算机入门指南") return "计算机专栏"
-      if (seg === "随笔") return "随笔"
-      if (seg === "杂谈") return "杂谈"
-      return ""
-    }
-    function excerpt(s) {
-      var t = String(s == null ? "" : s)
-        .replace(/<[^>]*>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-      if (t.length > 110) t = t.slice(0, 110) + "…"
-      return t
-    }
-    function fmtDate(d) {
-      if (!d) return ""
-      var dt = new Date(d)
-      if (isNaN(dt.getTime())) return ""
-      var m = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
-      return m[dt.getMonth()] + " " + ("0" + dt.getDate()).slice(-2) + ", " + dt.getFullYear()
-    }
-    function wordCount(s) {
-      return String(s == null ? "" : s).replace(/\s+/g, "").length
-    }
-    var PAGE_SIZE = 12
     // 两列瀑布流：短列优先、齐平归左。图片懒加载后高度才确定，
     // 因此每张封面 load 完都重新分列一次（幂等，顺序始终按 DOM 里的文章顺序）。
     function masonrify(el) {
@@ -2284,101 +2256,14 @@
     }
 
     function renderInto(el, ci, sections) {
-      var posts = []
-      Object.keys(ci).forEach(function (k) {
-        var segs = k.split("/")
-        if (segs[segs.length - 1] === "index") return
-        var section = segs.length > 1 ? segs[0] : ""
-        if (sections && sections.indexOf(section) === -1) return
-        var item = ci[k] || {}
-        posts.push({
-          title: item.title || segs[segs.length - 1],
-          url: "/" + k,
-          section: section,
-          text: item.content || "",
-          date: item.date || "",
-          desc: item.description || "",
-          cover: item.cover || "",
-        })
-      })
-      posts.sort(function (a, b) {
-        var ta = a.date ? new Date(a.date).getTime() : 0
-        var tb = b.date ? new Date(b.date).getTime() : 0
-        if (ta !== tb) return tb - ta
-        return a.url.localeCompare(b.url, undefined, { numeric: true })
-      })
-      if (!posts.length) {
-        el.innerHTML = '<p class="latest-empty">暂无文章</p>'
-        return
-      }
+      if (el.__hbCardsReady && el.__hbCardsReady === el.firstElementChild) return
+      var posts = collectPosts(ci, sections)
       var page = 0
       var pages = Math.ceil(posts.length / PAGE_SIZE)
-      function cardHTML(p, index) {
-        var desc = p.desc ? String(p.desc).replace(/\s+/g, " ").trim() : excerpt(p.text)
-        var meta = fmtDate(p.date)
-        var wc = wordCount(p.text)
-        if (wc) meta += (meta ? " · " : "") + wc + " 字"
-        var inner =
-          '<span class="post-card-meta">' +
-          esc(meta) +
-          "</span>" +
-          '<span class="post-card-title">' +
-          esc(p.title) +
-          "</span>" +
-          (desc ? '<span class="post-card-desc">' + esc(desc) + "</span>" : "")
-        if (p.cover) {
-          var coverSrc = p.cover
-          var coverPath = coverSrc.split(/[?#]/)[0]
-          if (coverPath.startsWith("/images/")) {
-            var basePath =
-              (document.body && document.body.getAttribute("data-basepath")) || ""
-            coverSrc =
-              basePath +
-              "/static/covers/" +
-              coverPath.slice("/images/".length).replace(/\.[^.]+$/, ".webp")
-          }
-          return (
-            '<a class="post-card has-cover" href="' +
-            esc(p.url) +
-            '">' +
-            '<span class="post-card-thumb"><img src="' +
-            esc(coverSrc) +
-            '" alt="" decoding="async" loading="' +
-            (index < 2 ? "eager" : "lazy") +
-            '"></span>' +
-            '<span class="post-card-body">' +
-            inner +
-            "</span>" +
-            "</a>"
-          )
-        }
-        return '<a class="post-card" href="' + esc(p.url) + '">' + inner + "</a>"
-      }
       function paint() {
-        var start = page * PAGE_SIZE
-        var slice = posts.slice(start, start + PAGE_SIZE)
-        var html = '<div class="post-cards">'
-        slice.forEach(function (p, index) {
-          html += cardHTML(p, index)
-        })
-        html += "</div>"
-        if (pages > 1) {
-          html +=
-            '<div class="post-pager">' +
-            '<button type="button" class="pager-btn" data-dir="prev"' +
-            (page === 0 ? " disabled" : "") +
-            ">上一页</button>" +
-            '<span class="pager-info">' +
-            (page + 1) +
-            " / " +
-            pages +
-            "</span>" +
-            '<button type="button" class="pager-btn" data-dir="next"' +
-            (page >= pages - 1 ? " disabled" : "") +
-            ">下一页</button>" +
-            "</div>"
-        }
-        el.innerHTML = html
+        var html = cardPage(posts, page, bp)
+        if (el.innerHTML !== html) el.innerHTML = html
+        el.__hbCardsReady = el.firstElementChild
         masonrify(el)
         animateCards(el)
       }
@@ -2530,6 +2415,7 @@
       getSlim()
         .then(function (ci) {
           boxes.forEach(function (b) {
+            if (!Object.keys(ci).length && b.el.querySelector('.post-card')) return
             renderInto(b.el, ci, b.sections)
           })
           if (window.__hbEnsureSectionHead) window.__hbEnsureSectionHead()
@@ -2537,7 +2423,7 @@
         .catch(function (e) {
           console.error("文章列表加载失败", e)
           boxes.forEach(function (b) {
-            b.el.innerHTML = '<p class="latest-empty">文章列表加载失败</p>'
+            if (!b.el.querySelector('.post-card')) b.el.innerHTML = '<p class="latest-empty">文章列表加载失败</p>'
           })
         })
     }

@@ -84,6 +84,20 @@ ${fileData.slug === "index" ? `(function () {
 })();` : ""}`,
           }}
         />
+        <link
+          rel="preload"
+          as="fetch"
+          crossOrigin="anonymous"
+          href={joinSegments(baseDir, "static/contentIndexSlim.json")}
+        />
+        {fileData.slug === "index" && (
+          <link
+            rel="preload"
+            as="fetch"
+            crossOrigin="anonymous"
+            href={joinSegments(baseDir, "quotes.json")}
+          />
+        )}
         <meta name="og:site_name" content={cfg.pageTitle}></meta>
         <meta property="og:title" content={title} />
         <meta property="og:type" content="website" />

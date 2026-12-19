@@ -22,7 +22,7 @@
     "custom-js:build": "node scripts/build-custom-js.mjs",
     "home-images:build": "node scripts/optimize-home-images.mjs",
     "card-images:build": "node scripts/optimize-card-images.mjs",
-    "site:build": "npm run home-images:build && npm run card-images:build && npm run custom-js:build && node quartz/bootstrap-cli.mjs build",
+    "site:build": "npm run home-images:build && npm run card-images:build && npm run custom-js:build && node quartz/bootstrap-cli.mjs build && node scripts/render-cards.mjs",
     "visual:baseline": "playwright test --update-snapshots",
     "visual:test": "playwright test",
     "prebuild": "npm run install-plugins"
@@ -58,6 +58,7 @@
     "lightningcss": "^1.31.1",
     "micromorph": "^0.4.5",
     "minimatch": "^11.0.12",
+    "parse5": "^7.3.0",
     "preact": "^10.28.2",
     "preact-render-to-string": "^6.6.5",
     "pretty-bytes": "^7.1.0",

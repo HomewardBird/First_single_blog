@@ -546,7 +546,7 @@ html[saved-theme="dark"] .cs-nav a.active {
     display: inline-flex;
     align-items: baseline;
     gap: 0.3rem;
-    font-family: "HB-NotoSerifSC", "Noto Serif SC", "Source Han Serif SC", serif;
+    font-family: "HB-Banner", "Noto Serif SC", "Source Han Serif SC", serif;
     font-size: 1.46rem;
     font-weight: 300;
     letter-spacing: 0.2em;
@@ -663,17 +663,9 @@ html[saved-theme="dark"] .cs-nav a.active {
 /* ==================================================================
    Banner 衬线：子集化 Noto Serif SC（与正文黑体形成反差）
    ================================================================== */
-@font-face {
-  font-family: "HB-NotoSerifSC";
-  src: url("/static/fonts/NotoSerifSC-subset.woff2?v=1") format("woff2");
-  font-weight: 200 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 html body[data-slug="index"] .home-hero h1.site-title {
   font-family:
-    "HB-NotoSerifSC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+    "HB-Banner", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
   font-weight: 300;
   font-size: clamp(2.1rem, 5.4vw, 3.4rem);
   letter-spacing: 0.24em;
@@ -681,7 +673,7 @@ html body[data-slug="index"] .home-hero h1.site-title {
 }
 html body[data-slug="index"] .home-hero .random-quote {
   font-family:
-    "HB-NotoSerifSC", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+    "HB-Banner", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
   font-weight: 300;
   font-size: clamp(0.92rem, 1.5vw, 1.08rem);
   letter-spacing: 0.14em;
