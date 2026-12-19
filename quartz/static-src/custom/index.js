@@ -1,5 +1,3 @@
-import { animate, inView } from "motion"
-
 ;(function () {
   // ====================================================================
   //  Constants & Keys
@@ -79,6 +77,16 @@ import { animate, inView } from "motion"
   // 供本文件后续 IIFE 复用同一总线，避免各自再挂 nav/render 监听
   window.__hbOnNav = onNav
   window.__hbOnRender = onRender
+
+  // SPA 切页时，新页面在圆形揭幕里整页出现，卡片不再单独播入场动画，
+  // 避免截图/揭幕时卡片还是 opacity:0、揭幕完才闪出来。
+  var _spaNav = false
+  document.addEventListener("prenav", function () {
+    _spaNav = true
+  })
+  window.__hbIsSpaNav = function () {
+    return _spaNav
+  }
 
   var _toastTimer = null
   function createToast(text, link, dur, cls) {
@@ -1855,29 +1863,35 @@ import { animate, inView } from "motion"
   window.addEventListener("scroll", rpOnScroll, { passive: true })
   onNav(ensureReadingProgress)
 
-  // 预热一张图：拉取 + 解码进内存，切主题替换 background-image 时不再现拉现解。
+  // 预热一张图：拉取 + 解码并常驻内存，切主题/切回首页时不再现拉现解。
+  var _warmCache = {}
   function warmImage(src) {
-    if (!src) return
-    try {
-      var pre = new Image()
-      pre.fetchPriority = "low"
-      pre.decoding = "async"
-      pre.src = src
-      if (pre.decode) pre.decode().catch(function () {})
-    } catch (e) {}
+    if (!src) return Promise.resolve()
+    if (_warmCache[src]) return _warmCache[src].promise
+    var pre = new Image()
+    pre.fetchPriority = "low"
+    pre.decoding = "async"
+    pre.src = src
+    var promise = pre.decode ? pre.decode().catch(function () {}) : Promise.resolve()
+    _warmCache[src] = { img: pre, promise: promise }
+    return promise
   }
 
-  // 首页头图按设备和主题切换，预热两张对应的轻量版本。
+  // 首屏/切页都预热两张头图：在文章页待一会儿再切回首页，顶图也已经解码好。
   function primeHeroImages() {
     // 与 CSS/HTML 保持一致：桌面用 1920px，手机用 1280px。
     if (window.matchMedia("(max-width:768px)").matches) {
-      warmImage("/static/hero-light-1280.webp?v=hero3")
-      warmImage("/static/hero-dark-1280.webp?v=hero3")
-    } else {
-      warmImage("/static/hero-light-1920.webp?v=hero3")
-      warmImage("/static/hero-dark-1920.webp?v=hero3")
+      return Promise.all([
+        warmImage("/static/hero-light-1280.webp?v=hero3"),
+        warmImage("/static/hero-dark-1280.webp?v=hero3"),
+      ])
     }
+    return Promise.all([
+      warmImage("/static/hero-light-1920.webp?v=hero3"),
+      warmImage("/static/hero-dark-1920.webp?v=hero3"),
+    ])
   }
+  window.__hbWarmHero = primeHeroImages
 
   // ====================================================================
   //  Easter eggs：拆分到 static/egg.js，首帧后按需加载（减少首屏解析）
@@ -1993,7 +2007,7 @@ import { animate, inView } from "motion"
       function (fn) {
         setTimeout(fn, 2000)
       }
-    if (isHomeSlug(getSlug())) rq(primeHeroImages, { timeout: 2500 })
+    rq(primeHeroImages, { timeout: 2500 })
 
     applyAutoBg(getSlug())
 
@@ -2388,6 +2402,32 @@ import { animate, inView } from "motion"
         }
         el.innerHTML = html
         masonrify(el)
+        animateCards(el)
+      }
+      function animateCards(root) {
+        if (!root || typeof root.querySelectorAll !== "function") return
+        var list = root.querySelectorAll(".post-card:not([data-hb-entered])")
+        if (!list.length) return
+        var skip =
+          (window.__hbIsSpaNav && window.__hbIsSpaNav()) ||
+          (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+        for (var i = 0; i < list.length; i++) {
+          var card = list[i]
+          card.setAttribute("data-hb-entered", "true")
+          if (skip || typeof card.animate !== "function") continue
+          card.animate(
+            [
+              { opacity: 0, transform: "translateY(10px)" },
+              { opacity: 1, transform: "translateY(0)" },
+            ],
+            {
+              duration: 560,
+              delay: 120 + Math.min(i, 5) * 55,
+              easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+              fill: "backwards",
+            }
+          )
+        }
       }
       el.onclick = function (ev) {
         var t = ev.target && ev.target.closest ? ev.target.closest(".pager-btn") : null
@@ -2514,6 +2554,7 @@ import { animate, inView } from "motion"
           boxes.forEach(function (b) {
             renderInto(b.el, ci, b.sections)
           })
+          if (window.__hbEnsureSectionHead) window.__hbEnsureSectionHead()
         })
         .catch(function (e) {
           console.error("文章列表加载失败", e)
@@ -2543,9 +2584,6 @@ import { animate, inView } from "motion"
    PREMIUM POLISH：滚动进场 / 顶栏滚动状态 / Esc 关闭抽屉
    ================================================================== */
 ;(function () {
-  var reduce =
-    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
-
   var _tbLastY = 0
   function topbarScroll() {
     var bar = document.getElementById("top-bar")
@@ -2567,57 +2605,6 @@ import { animate, inView } from "motion"
     _tbLastY = y
   }
 
-  var motionCleanups = []
-  function setupReveal() {
-    if (reduce || typeof IntersectionObserver === "undefined") return
-    motionCleanups.forEach(function (cleanup) {
-      cleanup()
-    })
-    motionCleanups = []
-
-    var nodes = []
-    if (document.body && document.body.getAttribute("data-slug") === "index") {
-      var hm = document.querySelector('[data-slug="index"] .home-main')
-      if (hm) {
-        var f = hm.querySelector(".friend-link")
-        if (f) nodes.push(f)
-        var pc = hm.querySelector(".pinned-card")
-        if (pc) nodes.push(pc)
-        // 最新文章由动态列表写入，元素在加载后可能被多次替换。
-        // 此处不再对它们运行 Motion 进场，避免动画与动态渲染争抢时卡住。
-      }
-    }
-
-    if (!nodes.length) return
-
-    for (var n = 0; n < nodes.length; n++) {
-      var el = nodes[n]
-      if (el.dataset.hbMotionSeen === "true") continue
-      animate(el, { opacity: 0, y: 18 }, { duration: 0 })
-      ;(function (target, index) {
-        motionCleanups.push(
-          inView(
-            target,
-            function (visibleTarget) {
-              if (visibleTarget.dataset.hbMotionSeen === "true") return
-              visibleTarget.dataset.hbMotionSeen = "true"
-              animate(
-                visibleTarget,
-                { opacity: [0, 1], y: [18, 0] },
-                {
-                  duration: 0.55,
-                  delay: Math.min(index, 8) * 0.06,
-                  ease: [0.22, 1, 0.36, 1],
-                }
-              )
-            },
-            { amount: 0.1, margin: "0px 0px -6% 0px" }
-          )
-        )
-      })(el, n)
-    }
-  }
-
   function sectionHead() {
     var lp = document.getElementById("latest-posts")
     if (!lp || !lp.querySelector(".post-card")) return
@@ -2630,9 +2617,10 @@ import { animate, inView } from "motion"
     lp.parentNode.insertBefore(h, lp)
   }
 
+  window.__hbEnsureSectionHead = sectionHead
+
   function onNav() {
     topbarScroll()
-    setupReveal()
     sectionHead()
   }
 

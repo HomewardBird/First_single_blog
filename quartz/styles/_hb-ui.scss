@@ -38,36 +38,77 @@ html[saved-theme="dark"] .navigation-progress {
   box-shadow: 0 0 8px rgba(123, 151, 170, 0.5);
 }
 
-/* ---- 页面转场：仅 SPA 切换时淡出→替换→淡入（首屏不再做压暗闪动） ---- */
-#quartz-root {
-  transition: opacity 0.16s ease;
+/* ---- 页面转场：支持 View Transition 的浏览器走同主题切换的圆形揭幕（见 spa.inline.ts），
+ * 这里只保留不支持时的淡出淡入兜底，避免两套动画叠加。 ---- */
+html.hb-nav-fallback #quartz-root {
+  transition:
+    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
-html.is-navigating #quartz-root {
+html.hb-nav-fallback.is-navigating #quartz-root {
   opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.14s ease,
+    transform 0.14s ease;
+}
+html.hb-nav-fallback.is-entering #quartz-root {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: none;
 }
 
-/* ---- SPA 页面交叉：整页平滑淡入淡出，避免旧页到新页的硬切 ---- */
-@keyframes hb-page-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
+/* 推入/退回转场：滑动的页片带一点柔和投影分层；后退时旧页叠在新页上方滑出 */
+html.hb-vt-back::view-transition-old(root) {
+  z-index: 2;
+  box-shadow: -14px 0 32px rgba(0, 0, 0, 0.1);
 }
-@keyframes hb-page-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+html.hb-vt-back::view-transition-new(root) {
+  z-index: 1;
 }
-html.is-page-transition::view-transition-old(root) {
-  animation: hb-page-out 0.22s ease both;
+html.hb-vt-nav::view-transition-new(root) {
+  box-shadow: -14px 0 32px rgba(0, 0, 0, 0.1);
 }
-html.is-page-transition::view-transition-new(root) {
-  animation: hb-page-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+/* ---- 首页入场：首帧即由动画控制，不会出现“先显示再隐藏”的闪烁 ---- */
+@keyframes hb-home-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
+html:not(.hb-spa-nav) body[data-slug="index"] .home-hero .hero-inner,
+html:not(.hb-spa-nav) body[data-slug="index"] .home-main .friend-link,
+html:not(.hb-spa-nav) body[data-slug="index"] .home-main .pinned-card {
+  animation: hb-home-rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+html:not(.hb-spa-nav) body[data-slug="index"] .home-main .friend-link {
+  animation-delay: 0.06s;
+}
+html:not(.hb-spa-nav) body[data-slug="index"] .home-main .pinned-card {
+  animation-delay: 0.12s;
+}
+/* 文章卡片由 custom.js 用 Web Animations API 首次挂载时播放入场，
+ * DOM 移动/瀑布流重排不会重播。 */
+
 @media (prefers-reduced-motion: reduce) {
   #quartz-root {
     animation: none !important;
     transition: none !important;
   }
-  html.is-navigating #quartz-root {
+  html.hb-nav-fallback.is-navigating #quartz-root,
+  html.hb-nav-fallback.is-entering #quartz-root {
     opacity: 1 !important;
+    transform: none !important;
+  }
+  html body[data-slug="index"] .home-hero .hero-inner,
+  html body[data-slug="index"] .home-main .friend-link,
+  html body[data-slug="index"] .home-main .pinned-card {
+    animation: none !important;
   }
 }
 
