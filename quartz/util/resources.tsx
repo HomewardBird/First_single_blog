@@ -2,6 +2,9 @@ import { randomUUID } from "crypto"
 import { JSX } from "preact/jsx-runtime"
 import { QuartzPluginData } from "../plugins/vfile"
 
+// 旧版 Service Worker 在首次回访时仍控制页面。换一次缓存键，避免它把旧索引交给新页面。
+export const slimIndexResource = "static/contentIndexSlim.json?v=2"
+
 // Localize CDN resources so community plugins stay untouched.
 // KaTeX assets are vendored into /static/katex/.
 const KATEX_CSS_URL = "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"

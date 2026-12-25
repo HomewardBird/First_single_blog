@@ -4,7 +4,8 @@ import path from "node:path"
 import { spawnSync } from "node:child_process"
 
 const root = path.join(process.cwd(), "public")
-const port = Number(process.env.PORT || 4173)
+const readOnly = process.argv.includes("--read-only")
+const port = Number(process.env.PORT || (readOnly ? 4174 : 4173))
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",
@@ -266,7 +267,29 @@ function gitBranchDelete(data) {
 
 http
   .createServer((req, res) => {
-    let url = decodeURIComponent(req.url.split("?")[0])
+    let url
+    try {
+      url = decodeURIComponent(req.url.split("?")[0])
+    } catch {
+      res.writeHead(400)
+      res.end()
+      return
+    }
+    if (url.includes("\\") || url.includes("\0") || url.split("/").includes("..")) {
+      res.writeHead(400)
+      res.end()
+      return
+    }
+    if (readOnly && (url.startsWith("/__") || url.startsWith("/static/tools/") ||
+        !["GET", "HEAD"].includes(req.method))) {
+      res.writeHead(404)
+      res.end()
+      return
+    }
+    if (url === "/static/tools/cover-crop.html" || url === "/static/tools/git-squash.html") {
+      send(res, path.join(process.cwd(), "quartz", url))
+      return
+    }
     if (req.method === "POST" && url === "/__cover-crop") {
       let body = ""
       req.on("data", (c) => (body += c))

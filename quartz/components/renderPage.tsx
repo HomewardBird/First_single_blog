@@ -7,6 +7,7 @@ import {
   JSResource,
   JSResourceToScriptElement,
   localizeResource,
+  slimIndexResource,
   StaticResources,
 } from "../util/resources"
 import { FullSlug, RelativeURL, joinSegments, normalizeHastElement } from "../util/path"
@@ -66,20 +67,10 @@ export function pageResources(
     }
   })
 
-  const contentIndexPath = joinSegments(baseDir, "static/contentIndexSlim.json")
-  const searchIndexPath = joinSegments(baseDir, "static/contentIndex.json")
-  // 目录树 / 首页卡片 / 上一章下一章只需要标题、日期、路径等轻量字段，
-  // 全文搜索才需要完整正文。以前每个页面都会立刻下载约 145KB 的全量索引；
-  // 这里默认只拉瘦身后的目录索引（几 KB），搜索首次打开时才按需拉全文。
-  // fetch 本身异步，不阻塞首屏渲染。
-  const contentIndexScript = `const fetchData = fetch("${contentIndexPath}").then(function (r) { return r.json() });
-let __qztSearchIndexPromise
-const fetchSearchIndex = function () {
-  if (!__qztSearchIndexPromise) {
-    __qztSearchIndexPromise = fetch("${searchIndexPath}").then(function (r) { return r.json() })
-  }
-  return __qztSearchIndexPromise
-}`
+  const contentIndexPath = joinSegments(baseDir, slimIndexResource)
+  const searchIndexPath = joinSegments(baseDir, "static/contentIndex.json?v=2")
+  // 在首次加载时解析两个相对路径，切页后仍从同一站点目录读取索引。
+  const contentIndexScript = `const fetchData = globalThis.initContentIndex(${JSON.stringify(contentIndexPath)}, ${JSON.stringify(searchIndexPath)})`
 
   const resources: StaticResources = {
     css: [

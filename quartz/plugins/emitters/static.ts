@@ -8,7 +8,8 @@ export const Static: QuartzEmitterPlugin = () => ({
   name: "Static",
   async *emit({ argv, cfg }) {
     const staticPath = joinSegments(QUARTZ, "static")
-    const fps = await glob("**", staticPath, cfg.configuration.ignorePatterns)
+    // 本地工具箱由本机服务直接读取，发布目录只包含访客所需资源。
+    const fps = await glob("**", staticPath, [...cfg.configuration.ignorePatterns, "tools/**"])
     const outputStaticPath = joinSegments(argv.output, "static")
     await fs.promises.mkdir(outputStaticPath, { recursive: true })
     for (const fp of fps) {

@@ -6,8 +6,9 @@
    上一篇 / 下一篇：两个等宽矩形卡片，整块可点
    （覆盖 folder-page 插件里那条较窄的行内布局）
    ================================================================ */
+body.cs-page .page-pagination { display: flex; }
 .page-pagination {
-  display: flex;
+  display: none;
   justify-content: space-between;
   align-items: stretch;
   gap: 1rem;
@@ -237,81 +238,9 @@ article p.math-scroll > .katex {
   }
 }
 
-/* ================================================================
-   2026-10 精修：首页可读性、移动端密度、键盘可达性
-   ================================================================ */
-
-/* 公告卡：提高不透明度与文字对比，联系方式单独成行 */
-html body[data-slug="index"] .welcome-pill {
-  background: rgba(255, 255, 255, 0.82);
-  border-color: rgba(255, 255, 255, 0.6);
-  color: #374151;
-  box-shadow: 0 10px 30px rgba(31, 45, 61, 0.1);
-}
-
-html body[data-slug="index"] .notice-list li + li {
-  margin-top: 0.18rem;
-}
-
-html body[data-slug="index"] .notice-list .notice-contact {
-  margin-top: 0.55rem;
-  padding-top: 0.55rem;
-  border-top: 1px dashed rgba(128, 128, 128, 0.28);
-}
-
-html[data-theme="dark"] body[data-slug="index"] .welcome-pill,
-html[saved-theme="dark"] body[data-slug="index"] .welcome-pill {
-  background: rgba(22, 22, 24, 0.6);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #d6d6d6;
-}
-
-/* 移动端：压缩卡片高度与留白，让三张卡与友链更快进入视野 */
-@media (max-width: 800px) {
-  html body[data-slug="index"] .home-header {
-    margin-bottom: 1.8rem;
-  }
-
-  html body[data-slug="index"] .welcome-pill {
-    padding: 1rem 1.1rem;
-    font-size: 0.88rem;
-    line-height: 1.75;
-  }
-
-  html body[data-slug="index"] .card-grid {
-    gap: 0.85rem;
-    margin-bottom: 2rem;
-  }
-
-  html body[data-slug="index"] .glass-card {
-    min-height: 0;
-    padding: 1.15rem 1rem;
-  }
-
-  html body[data-slug="index"] .card-icon {
-    width: 48px;
-    height: 48px;
-    margin-bottom: 0.55rem;
-  }
-
-  html body[data-slug="index"] .card-icon svg {
-    width: 22px;
-    height: 22px;
-  }
-
-  html body[data-slug="index"] .card-desc {
-    line-height: 1.6;
-  }
-
-  html body[data-slug="index"] .friend-link {
-    margin-top: 2rem;
-  }
-}
-
 /* 键盘焦点：顶栏按钮、卡片与正文链接都给出清晰轮廓 */
 #top-bar button:focus-visible,
 #hamburger-menu button:focus-visible,
-html body[data-slug="index"] .glass-card:focus-visible,
 html body[data-slug="index"] .friend-link:focus-visible {
   outline: 2px solid var(--secondary);
   outline-offset: 3px;
@@ -344,7 +273,7 @@ html body[data-slug="index"] .friend-link:focus-visible {
   border-radius: 20px;
   overflow: hidden;
   background-color: #1b2430;
-  background-image: url("/static/hero-light.webp?v=hero5");
+  background-image: var(--hero-light);
   background-size: cover;
   background-position: center 30%;
   background-repeat: no-repeat;
@@ -366,7 +295,7 @@ html body[data-slug="index"] .friend-link:focus-visible {
 }
 html[data-theme="dark"] .home-hero,
 html[saved-theme="dark"] .home-hero {
-  background-image: url("/static/hero-dark.webp?v=hero5");
+  background-image: var(--hero-dark);
 }
 @media (max-width: 768px) {
   html body[data-slug="index"] .home-wrapper {
@@ -392,12 +321,6 @@ html[saved-theme="dark"] .home-hero {
     border-radius: 0;
     box-shadow: none;
     /* 改用横图：横图在宽扁的横幅里按高度铺满，纵向不裁切，人物头不会被切 */
-    background-image: url("/static/light.webp?v=hero5");
-    background-position: center center;
-  }
-  html[data-theme="dark"] .home-hero,
-  html[saved-theme="dark"] .home-hero {
-    background-image: url("/static/dark.webp?v=hero5");
     background-position: center center;
   }
   .home-hero::after {
@@ -432,30 +355,6 @@ html[saved-theme="dark"] .home-hero {
     rgba(0, 0, 0, 0) 72%
   );
 }
-html body[data-slug="index"] .home-hero .site-title {
-  color: #bfb0f7 ;
-  background: none ;
-  -webkit-background-clip: border-box ;
-  background-clip: border-box ;
-  -webkit-text-fill-color: #bfb0f7 ;
-  font-size: clamp(2rem, 5vw, 3.1rem) ;
-  letter-spacing: 0.12em ;
-  margin: 0 0 0.7rem ;
-  /* 深紫窄边(可读性) + 很浅的淡紫光晕(梦幻) */
-  text-shadow:
-    0 1px 2px rgba(40, 14, 90, 0.6),
-    0 0 2px rgba(40, 14, 90, 0.75),
-    0 0 26px rgba(210, 196, 255, 0.5) ;
-}
-/* 黑夜：蓝紫色文字 + 很浅的光晕 */
-html[data-theme="dark"] body[data-slug="index"] .home-hero .site-title,
-html[saved-theme="dark"] body[data-slug="index"] .home-hero .site-title {
-  color: #8f90ff ;
-  -webkit-text-fill-color: #8f90ff ;
-  text-shadow:
-    0 0 12px rgba(150, 150, 255, 0.5),
-    0 2px 18px rgba(0, 0, 0, 0.4) ;
-}
 /* 首页引言（白天/黑夜统一白色 + 深色投影）。
    注意：这里靠“分层 + 更高优先级”获胜，不要加 !important。
    如果以后白字又变暗，多半是某个规则掉出了 @layer（无层样式会压过分层样式），
@@ -471,120 +370,28 @@ html body[data-slug="index"] .page article .home-hero .random-quote {
   margin: 0;
 }
 
-/* 头图下方内容走干净底色 */
-html body[data-slug="index"] .home-main {
-  position: relative;
-  z-index: 1;
+/* 站名使用独立的两字文楷，明暗头图共用暖白。引言保留细宋体。 */
+html body[data-slug="index"] .home-hero h1.site-title {
+  font-family: "HB-Wordmark", "Kaiti SC", "KaiTi", "HB-Banner", serif;
+  font-weight: 400;
+  font-size: clamp(2.6rem, 5.4vw, 4rem);
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  margin: 0 0 0.7rem;
+  color: #fffaf0;
+  text-shadow: 0 2px 8px rgba(12, 19, 25, 0.48);
+}
+html body[data-slug="index"] .home-hero .random-quote {
+  font-family:
+    "HB-Banner", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+  font-weight: 300;
+  font-size: clamp(0.92rem, 1.5vw, 1.08rem);
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  opacity: 0.96;
 }
 
-/* 卡片：去三色、去光环，实色细边 + 单层柔和投影 */
-html body[data-slug="index"] .glass-card {
-  background: #ffffff ;
-  border: 1px solid rgba(17, 24, 39, 0.08) ;
-  border-radius: 16px ;
-  box-shadow:
-    0 1px 2px rgba(17, 24, 39, 0.04),
-    0 14px 30px -20px rgba(17, 24, 39, 0.28) ;
-  margin-top: 0 ;
-  opacity: 1 ;
-}
-html[data-theme="dark"] body[data-slug="index"] .glass-card,
-html[saved-theme="dark"] body[data-slug="index"] .glass-card {
-  background: #1d1e22 ;
-  border-color: rgba(255, 255, 255, 0.08) ;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) ;
-}
-@media (hover: hover) {
-  html body[data-slug="index"] .glass-card:hover {
-    transform: translateY(-4px);
-    border-color: rgba(17, 24, 39, 0.14) ;
-    box-shadow:
-      0 1px 2px rgba(17, 24, 39, 0.04),
-      0 22px 44px -22px rgba(17, 24, 39, 0.34) ;
-  }
-  html[data-theme="dark"] body[data-slug="index"] .glass-card:hover,
-  html[saved-theme="dark"] body[data-slug="index"] .glass-card:hover {
-    border-color: rgba(255, 255, 255, 0.14) ;
-    box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.6) ;
-  }
-}
-
-/* 三张卡统一：去掉彩色描边与光环变量 */
-html body[data-slug="index"] .card-accent-blue,
-html body[data-slug="index"] .card-accent-teal,
-html body[data-slug="index"] .card-accent-violet {
-  border-color: rgba(17, 24, 39, 0.08) ;
-  --card-ring: 17, 24, 39;
-}
-
-/* 图标统一为单一主色，不再蓝/青/紫三色 */
-html body[data-slug="index"] .glass-card .card-icon {
-  background: rgba(40, 75, 99, 0.08) ;
-  color: var(--secondary) ;
-}
-html[data-theme="dark"] body[data-slug="index"] .glass-card .card-icon,
-html[saved-theme="dark"] body[data-slug="index"] .glass-card .card-icon {
-  background: rgba(123, 151, 170, 0.16) ;
-  color: #8ab0d9 ;
-}
-
-/* 公告：收窄居中的紧凑卡片 */
-html body[data-slug="index"] .welcome-pill {
-  width: 100% ;
-  max-width: 600px ;
-  margin: 0 auto 2.25rem ;
-  padding: 1.1rem 1.5rem 1.2rem ;
-  background: #ffffff ;
-  border: 1px solid rgba(17, 24, 39, 0.08) ;
-  border-radius: 14px ;
-  box-shadow: 0 12px 30px -20px rgba(17, 24, 39, 0.3) ;
-  text-align: left;
-}
-html body[data-slug="index"] .welcome-pill .notice-header {
-  margin: 0 0 0.55rem ;
-}
-html body[data-slug="index"] .welcome-pill .notice-title {
-  font-size: 0.75rem ;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  color: var(--secondary) ;
-  text-transform: none;
-}
-html body[data-slug="index"] .welcome-pill .notice-list {
-  margin: 0 ;
-  padding: 0 ;
-  list-style: none ;
-  font-size: 0.9rem;
-  line-height: 1.72;
-  color: var(--darkgray);
-}
-html body[data-slug="index"] .welcome-pill .notice-list li {
-  margin: 0 ;
-  padding: 0 ;
-}
-html body[data-slug="index"] .welcome-pill .notice-list li + li {
-  margin-top: 0.16rem ;
-}
-html body[data-slug="index"] .welcome-pill .notice-list .notice-lead {
-  font-size: 0.94rem;
-  font-weight: 600;
-  color: var(--dark);
-}
-html[data-theme="dark"] body[data-slug="index"] .welcome-pill,
-html[saved-theme="dark"] body[data-slug="index"] .welcome-pill {
-  background: #1d1e22 ;
-  border-color: rgba(255, 255, 255, 0.08) ;
-  box-shadow: 0 12px 30px -20px rgba(0, 0, 0, 0.7) ;
-  color: #d6d6d6;
-}
-
-/* 友链：去掉胶囊卡片，回归一行文字 */
-html body[data-slug="index"] .friend-link {
-  background: transparent ;
-  border: none ;
-  box-shadow: none ;
-  color: var(--gray) ;
-}
 
 /* 中文标题字距收紧，层级更利落 */
 h1,
@@ -593,14 +400,11 @@ h3 {
   letter-spacing: 0.02em;
 }
 
-/* ================================================================
-   A 方案：桌面端头图满宽（横跨整个视口），侧栏与内容下移到头图之下
-   ================================================================ */
+/* 宽屏首页头图紧贴固定顶栏，正文从头图下方开始。 */
 @media (min-width: 1200px) {
   html body[data-slug="index"] {
-    --hero-h: clamp(300px, 40vh, 460px);
+    --hero-h: clamp(220px, 27vh, 320px);
   }
-
   /* 解除 .home-wrapper 的定位，让 hero 相对视口（初始包含块）定位 */
   html body[data-slug="index"] .home-wrapper {
     position: static ;
@@ -618,58 +422,12 @@ h3 {
     max-height: none ;
     margin: 0 ;
     border-radius: 0 ;
-    box-shadow: none ;
     z-index: 0 ;
-    background-position: center 38% ;
+    background-position: center 42% ;
   }
-
-  /* 首页取消"固定左栏 + 内容让位"，恢复三栏网格，
-     这样侧栏会自然流到头图下方，而不是盖在头图上 */
   html body[data-slug="index"] .page > #quartz-body {
-    margin-left: 0 ;
-  }
-  /* 右栏在首页为空，原规则会退化成单列并把左栏挤出网格；
-     这里显式改成"左栏 + 正文"两栏，让左栏留在正文左侧 */
-  html body[data-slug="index"] #quartz-body {
-    grid-template-columns: 320px minmax(0, 1fr) ;
-    grid-template-rows: auto auto ;
-    grid-template-areas:
-      "grid-sidebar-left grid-center"
-      "grid-sidebar-left grid-footer" ;
-    /* 把网格整体下移到头图底部，侧栏与正文从图下开始 */
-    padding-top: calc(44px + var(--hero-h)) ;
-  }
-  html body[data-slug="index"] .page > #quartz-body:has(.right.sidebar:empty) {
-    grid-template-columns: 320px minmax(0, 1fr) ;
-    grid-template-rows: auto auto ;
-    grid-template-areas:
-      "grid-sidebar-left grid-center"
-      "grid-sidebar-left grid-footer" ;
-  }
-  html body[data-slug="index"] #quartz-body:has(.explorer.collapsed) {
-    grid-template-columns: 320px minmax(0, 1fr) ;
-    grid-template-rows: auto auto ;
-    grid-template-areas:
-      "grid-sidebar-left grid-center"
-      "grid-sidebar-left grid-footer" ;
-  }
-  html body[data-slug="index"] .left.sidebar {
-    position: sticky ;
-    top: 44px ;
-    left: auto ;
-    bottom: auto ;
-    width: auto ;
-    height: 100vh ;
-    overflow: visible ;
-    background: transparent ;
-    border-right: none ;
-    box-shadow: none ;
-    padding-top: 0.75rem ;
-  }
-
-  /* 头图下方留一点呼吸，正文不再紧贴 */
-  html body[data-slug="index"] .home-main {
-    padding-top: 0.5rem;
+    margin-top: 0;
+    padding-top: calc(44px + var(--hero-h));
   }
 }
 }

@@ -50,17 +50,6 @@ a {
   }
 }
 
-/* ====== 非首页内容页的内边距 ====== */
-.page:not([data-slug="index"]) article {
-  padding: 1rem 0;
-}
-
-/* ====== 正文阅读宽度：宽屏填满中心列，避免阅读区过窄显得空 ====== */
-body:not([data-slug="index"]):not(.cs-page) .page article {
-  max-width: 54rem;
-  margin-inline: auto;
-}
-
 /* ====== 移动端响应式（统一 800px 断点） ====== */
 @media (max-width: 800px) {
   /* --- 移动端弹性布局 --- */
@@ -71,42 +60,6 @@ body:not([data-slug="index"]):not(.cs-page) .page article {
   [data-slug="index"] .page > #quartz-body {
     gap: 0;
   }
-
-  /* --- 极窄屏 padding 压缩 --- */
-  [data-slug="index"] .explorer,
-  [data-slug="index"] .sidebar.left {
-    padding: 0.5rem !important;
-  }
-
-  /* --- 顶部导航栏：全宽半透明 --- */
-  .sidebar.left {
-    background: rgba(255, 255, 255, 0.88);
-    margin: 0;
-    border-radius: 0;
-    border: none;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
-    width: 100%;
-    max-width: 100%;
-    padding: 0.5rem 1rem;
-    /* sticky 会创建层叠上下文，抽屉的 z-index 被关在里面；
-       提升侧栏本身层级，保证全屏抽屉盖在正文之上（低于顶栏 10010） */
-    z-index: 10005;
-    @include dark {
-      background: rgba(22, 22, 24, 0.92);
-      border-bottom-color: rgba(255, 255, 255, 0.06);
-    }
-  }
-
-  /* Explorer 抽屉（插件原生全屏滑入面板）：接近不透明的底色，
-     背景图不穿透，弱机不做 backdrop-filter */
-  .explorer .explorer-content {
-    background: var(--light);
-  }
-  html[data-theme="dark"] .explorer .explorer-content,
-  html[saved-theme="dark"] .explorer .explorer-content {
-    background: var(--light);
-  }
-
   .page-title a {
     font-size: 1.1rem;
     font-weight: 800;

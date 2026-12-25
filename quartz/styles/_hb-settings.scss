@@ -1,0 +1,428 @@
+@use "hb-mixins" as *;
+
+@layer quartz-custom {
+  /* ====== 汉堡菜单面板 ====== */
+  #hamburger-menu {
+    position: fixed;
+    top: calc(44px + 0.5rem);
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
+    width: 300px;
+    max-width: calc(100vw - 1.5rem);
+    /* 用 dvh 约束面板高度：vh 在平板/手机等于“大视口”，地址栏收起时面板
+     底部会落在屏幕外，滚到底也看不到最下面的功能；dvh 随可见区域实时变化 */
+    max-height: calc(100vh - (44px + 1rem));
+    max-height: calc(100dvh - (44px + 1rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    z-index: 10013;
+    background: var(--light);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 14px;
+    padding: 0.8rem;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.12);
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+    pointer-events: none;
+    transition:
+      opacity 0.25s ease,
+      transform 0.25s ease;
+  }
+
+  .hb-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.12);
+  }
+
+  /* PC 端（≥1200px）使用右上角汉堡按钮再次点击关闭面板，不显示重复的关闭符号。
+   平板（801-1199px）是全高抽屉，保留 ✕ 关闭按钮便于触摸用户关闭。 */
+  @media (min-width: 1200px) {
+    .hb-header {
+      justify-content: flex-start;
+    }
+
+    .hb-close-btn {
+      display: none;
+    }
+  }
+
+  .hb-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--dark);
+  }
+
+  .hb-font-manager-toggle {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .hb-font-manager-toggle span {
+    float: right;
+    transition: transform 0.2s ease;
+  }
+
+  .hb-font-manager-toggle[aria-expanded="true"] span {
+    transform: rotate(180deg);
+  }
+
+  .hb-font-manager-list {
+    display: grid;
+    gap: 0.7rem;
+  }
+
+  .hb-font-manager-list[hidden] {
+    display: none;
+  }
+
+  .hb-font-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem 0.7rem;
+    align-items: center;
+  }
+
+  .hb-font-item strong,
+  .hb-font-status {
+    display: block;
+  }
+
+  .hb-font-item strong {
+    font-size: 0.82rem;
+    color: var(--dark);
+  }
+
+  .hb-font-status {
+    margin-top: 0.12rem;
+    font-size: 0.74rem;
+    color: var(--darkgray);
+  }
+
+  .hb-font-manager-btn {
+    min-width: 4.2rem;
+    min-height: 34px;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid rgba(128, 128, 128, 0.2);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.5);
+    color: var(--dark);
+    cursor: pointer;
+  }
+
+  .hb-font-manager-btn:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+
+  .hb-font-manager-btn.ready,
+  .hb-font-manager-btn.active {
+    border-color: var(--secondary);
+  }
+
+  .hb-install-card {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.6rem;
+    border: 1px solid rgba(128, 128, 128, 0.18);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.32);
+    @include dark {
+      background: rgba(255, 255, 255, 0.055);
+    }
+  }
+
+  .hb-install-icon {
+    display: block;
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: 8px;
+  }
+
+  .hb-install-copy {
+    display: grid;
+    min-width: 0;
+    gap: 0.12rem;
+  }
+
+  .hb-install-copy strong {
+    overflow: hidden;
+    color: var(--dark);
+    font-size: 0.82rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hb-install-copy span {
+    color: var(--darkgray);
+    font-size: 0.7rem;
+  }
+
+  .hb-install-btn {
+    min-width: 3.4rem;
+    min-height: 34px;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--secondary);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--secondary);
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .hb-install-btn:hover:not(:disabled) {
+    background: rgba(128, 128, 128, 0.1);
+  }
+
+  .hb-install-btn:disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
+
+  html[data-theme="dark"] .hb-install-copy strong,
+  html[saved-theme="dark"] .hb-install-copy strong {
+    color: #ebebec;
+  }
+
+  .hb-install-help {
+    margin-top: 0.45rem;
+    color: var(--darkgray);
+    font-size: 0.75rem;
+    line-height: 1.5;
+  }
+
+  .hb-font-progress {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 5px;
+    accent-color: var(--secondary);
+  }
+
+  html[data-theme="dark"] .hb-font-item strong,
+  html[saved-theme="dark"] .hb-font-item strong,
+  html[data-theme="dark"] .hb-font-manager-btn,
+  html[saved-theme="dark"] .hb-font-manager-btn {
+    color: #d4d4d4;
+  }
+
+  html[data-theme="dark"] .hb-font-manager-btn,
+  html[saved-theme="dark"] .hb-font-manager-btn {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .hb-close-btn {
+    border: none;
+    background: rgba(128, 128, 128, 0.08);
+    color: var(--dark);
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+
+  .hb-close-btn:hover {
+    background: rgba(128, 128, 128, 0.16);
+  }
+
+  html[data-theme="dark"] #hamburger-menu,
+  html[saved-theme="dark"] #hamburger-menu {
+    background: var(--light);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  html[data-theme="dark"] .hb-title,
+  html[saved-theme="dark"] .hb-title,
+  html[data-theme="dark"] .hb-close-btn,
+  html[saved-theme="dark"] .hb-close-btn {
+    color: #ebebec;
+  }
+
+  #hamburger-menu.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  /* ====== 汉堡菜单遮罩（压暗/盖住页面内容，点击可关闭） ====== */
+  #hamburger-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10012;
+    background: rgba(0, 0, 0, 0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  #hamburger-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .hb-section {
+    margin-bottom: 0.8rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.12);
+  }
+  .hb-section:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+
+  .hb-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--darkgray);
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  html[data-theme="dark"] .hb-title,
+  html[saved-theme="dark"] .hb-title {
+    color: #a8a8a8;
+  }
+
+  .hb-sub {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--darkgray);
+    margin: 0.65rem 0 0.35rem;
+  }
+
+  .hb-row {
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  .hb-row button {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: 40px;
+    padding: 0.4rem 0;
+    border: 1px solid rgba(128, 128, 128, 0.2);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.5);
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--dark);
+    transition:
+      border-color 0.2s ease,
+      background 0.2s ease;
+    @include dark {
+      background: rgba(255, 255, 255, 0.08);
+      color: #d4d4d4;
+    }
+  }
+
+  .hb-row button:hover {
+    border-color: var(--secondary);
+  }
+
+  #hamburger-menu .hb-row button.active {
+    border-color: var(--secondary);
+    background: var(--secondary);
+    color: var(--light);
+  }
+
+  .hb-bg-btn::before {
+    content: "";
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    background-color: var(--swatch);
+    border: 1px solid rgba(128, 128, 128, 0.55);
+  }
+
+  @media (max-width: 800px) {
+    .hb-row button {
+      min-height: 44px;
+    }
+  }
+
+  /* ====== 移动端适配 ====== */
+  @media (max-width: 800px) {
+    #hamburger-menu {
+      top: 44px;
+      left: 0;
+      right: 0;
+      width: 100%;
+      max-width: none;
+      height: calc(100vh - 44px);
+      height: calc(100dvh - 44px);
+      max-height: calc(100vh - 44px);
+      max-height: calc(100dvh - 44px);
+      border-radius: 0;
+      border: none;
+      box-shadow: none;
+      background: rgba(255, 255, 255, 0.97);
+      // 让内边距包含在面板宽度内。
+      box-sizing: border-box;
+    }
+    html[data-theme="dark"] #hamburger-menu,
+    html[saved-theme="dark"] #hamburger-menu {
+      background: rgba(22, 22, 24, 0.97);
+    }
+  }
+  @media (max-width: 480px) {
+    #hamburger-menu {
+      padding: 0.6rem;
+    }
+  }
+
+  /* ====== 平板（801-1199px）：汉堡菜单改为右侧全高抽屉 ======
+ * 面板高度=可见视口高度，滚动区即整块面板；vh 地址栏偏差不再导致
+ * 面板底部落到屏幕外、功能永远滚不出来的问题。 */
+  @media (min-width: 801px) and (max-width: 1199px) {
+    #hamburger-menu {
+      top: 44px;
+      bottom: auto;
+      right: 0;
+      left: auto;
+      width: min(21rem, 88vw);
+      height: calc(100vh - 44px);
+      height: calc(100dvh - 44px);
+      max-height: none;
+      max-width: none;
+      border-radius: 0;
+      border: none;
+      border-left: 1px solid rgba(128, 128, 128, 0.18);
+      box-shadow: -12px 0 40px rgba(0, 0, 0, 0.16);
+      padding: 0.8rem 0.9rem;
+      transform: translateX(100%);
+      transition:
+        opacity 0.25s ease,
+        transform 0.25s ease;
+    }
+    html[data-theme="dark"] #hamburger-menu,
+    html[saved-theme="dark"] #hamburger-menu {
+      border-left-color: rgba(255, 255, 255, 0.1);
+      box-shadow: -12px 0 40px rgba(0, 0, 0, 0.5);
+    }
+    #hamburger-menu.open {
+      transform: translateX(0);
+    }
+  }
+}

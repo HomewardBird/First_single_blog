@@ -1,6 +1,6 @@
-# First Single Blog
+## First Single Blog
 
-> “写作是思考的延伸，而分享是思想的碰撞。” —— 改编自 Richard Hamming
+> 写作是思考的延伸，而分享是思想的碰撞。
 
 本项目是一个基于 [Quartz v5](https://quartz.jzhao.xyz/) 构建的个人博客，用于科普计算机知识和记录日常思考、技术笔记与生活感悟。
 
@@ -8,7 +8,7 @@
 📖 Quartz 官方文档：https://quartz.jzhao.xyz/  
 💬 加入 Quartz 中文社区（欢迎交流）：[Discord](https://discord.gg/cRFFHYye7t)
 
-## 贡献者
+### 贡献者
 
 感谢以下小伙伴为这个博客付出的努力：
 

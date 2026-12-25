@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
@@ -33,14 +34,23 @@ jobs:
           mkdir -p .quartz/plugins
           ln -s "$GITHUB_WORKSPACE/plugins/obsidian-flavored-markdown" ".quartz/plugins/obsidian-flavored-markdown"
 
+      - name: 完整构建
+        run: npm run site:build
+
+      - name: 检查自定义脚本生成物
+        run: git diff --exit-code -- quartz/static/custom.js
+
       - name: 类型检查
         run: npx tsc --noEmit
 
       - name: 单元测试
         run: npm test
 
-      - name: 完整构建
-        run: npm run site:build
+      - name: 安装浏览器
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: 浏览器功能回归
+        run: npm run visual:smoke
 
       - name: 依赖审计
         run: npm audit --omit=dev

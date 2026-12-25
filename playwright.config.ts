@@ -7,8 +7,8 @@ export default defineConfig({
   reporter: "list",
   timeout: 60_000,
   use: {
-    baseURL: "http://127.0.0.1:4173",
-    channel: "chrome",
+    baseURL: "http://127.0.0.1:4174",
+    channel: process.env.CI ? undefined : "chrome",
     viewport: { width: 1440, height: 900 },
     deviceScaleFactor: 1,
     serviceWorkers: "block",
@@ -24,9 +24,9 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: "node tests/visual/serve.mjs",
-    url: "http://127.0.0.1:4173",
-    reuseExistingServer: !process.env.CI,
+    command: "node tests/visual/serve.mjs --read-only",
+    url: "http://127.0.0.1:4174",
+    reuseExistingServer: false,
     timeout: 30_000,
   },
 })

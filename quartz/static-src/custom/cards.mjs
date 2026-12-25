@@ -23,6 +23,10 @@ function wordCount(s) {
 }
 export const PAGE_SIZE = 12
 
+// 预渲染和浏览器共用固定的 URL 排序，避免发布时间相同的卡片随系统语言换位。
+// 仅比较链接，不改变访客看到的日期格式。
+const urlOrder = new Intl.Collator("en-US", { numeric: true })
+
 export function collectPosts(ci, sections) {
   var posts = []
   Object.keys(ci).forEach(function (k) {
@@ -45,7 +49,7 @@ export function collectPosts(ci, sections) {
     var ta = a.date ? new Date(a.date).getTime() : 0
     var tb = b.date ? new Date(b.date).getTime() : 0
     if (ta !== tb) return tb - ta
-    return a.url.localeCompare(b.url, undefined, { numeric: true })
+    return urlOrder.compare(a.url, b.url)
   })
   return posts
 }

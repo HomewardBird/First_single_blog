@@ -1,93 +1,65 @@
 @use "hb-mixins" as *;
 
 @layer quartz-custom {
-/* 字体颜色模式 (深色/浅色/灰色/复古/蓝调) */
-html body[data-font-dark="true"] {
-  @include fc-override {
-    color: #2b2b2b ;
+  /* 自动文字颜色随明暗主题切换 */
+  html body[data-bg-light="true"] {
+    @include fc-override {
+      color: #2b2b2b;
+    }
   }
-}
-html body[data-font-dark="true"] a {
-  color: #284b63 ;
-}
-html body[data-font-dark="true"] .card-desc,
-html body[data-font-dark="true"] .shelf-desc,
-html body[data-font-dark="true"] .shelf-header h2,
-html body[data-font-dark="true"] .content-meta {
-  color: #4e4e4e ;
-}
-
-html body[data-font-light="true"] {
-  @include fc-override {
-    color: #ebebec ;
+  html body[data-bg-light="true"] a {
+    color: #284b63;
   }
-}
-html body[data-font-light="true"] a {
-  color: #a4c8f0 ;
-}
-html body[data-font-light="true"] .card-desc,
-html body[data-font-light="true"] .shelf-desc,
-html body[data-font-light="true"] .shelf-header h2,
-html body[data-font-light="true"] .content-meta {
-  color: #b8b8b8 ;
-}
-
-html body[data-font-gray="true"] {
-  @include fc-override {
-    color: #4e4e4e ;
+  html body[data-bg-light="true"] .card-desc,
+  html body[data-bg-light="true"] .shelf-desc,
+  html body[data-bg-light="true"] .shelf-header h2,
+  html body[data-bg-light="true"] .content-meta {
+    color: #4e4e4e;
   }
-}
-html body[data-font-gray="true"] a {
-  color: #4e4e4e ;
-}
 
-html body[data-font-sepia="true"] {
-  @include fc-override {
-    color: #8b6914 ;
+  html body[data-bg-dark="true"] {
+    @include fc-override {
+      color: #ebebec;
+    }
   }
-}
-html body[data-font-sepia="true"] a {
-  color: #7b5900 ;
-}
-
-html body[data-font-blue="true"] {
-  @include fc-override {
-    color: #88aacc ;
+  html body[data-bg-dark="true"] a {
+    color: #a4c8f0;
   }
-}
-html body[data-font-blue="true"] a {
-  color: #6699cc ;
-}
-
-/* 背景自适应字体颜色 */
-html body[data-bg-light="true"] {
-  @include fc-override {
-    color: #2b2b2b ;
+  html body[data-bg-dark="true"] .card-desc,
+  html body[data-bg-dark="true"] .shelf-desc,
+  html body[data-bg-dark="true"] .shelf-header h2,
+  html body[data-bg-dark="true"] .content-meta {
+    color: #b8b8b8;
   }
-}
-html body[data-bg-light="true"] a {
-  color: #284b63 ;
-}
-html body[data-bg-light="true"] .card-desc,
-html body[data-bg-light="true"] .shelf-desc,
-html body[data-bg-light="true"] .shelf-header h2,
-html body[data-bg-light="true"] .content-meta {
-  color: #4e4e4e ;
-}
 
-html body[data-bg-dark="true"] {
-  @include fc-override {
-    color: #ebebec ;
+  html body[data-font-gray="true"] {
+    --reading-ink: #4e4e4e;
+    --reading-link: var(--reading-ink);
   }
-}
-html body[data-bg-dark="true"] a {
-  color: #a4c8f0 ;
-}
-html body[data-bg-dark="true"] .card-desc,
-html body[data-bg-dark="true"] .shelf-desc,
-html body[data-bg-dark="true"] .shelf-header h2,
-html body[data-bg-dark="true"] .content-meta {
-  color: #b8b8b8 ;
-}
 
+  /* 同一文字偏好在明暗底色上使用不同深浅，避免浅底浅字或深底深字。 */
+  html body[data-font-sepia="true"] {
+    --reading-ink: #644711;
+    --reading-link: #593702;
+  }
+  html body[data-font-blue="true"] {
+    --reading-ink: #284b63;
+    --reading-link: #153e60;
+  }
+  html:is([saved-theme="dark"], [data-theme="dark"]) body[data-font-sepia="true"] {
+    --reading-ink: #dfc394;
+    --reading-link: #f2d19f;
+  }
+  html:is([saved-theme="dark"], [data-theme="dark"]) body[data-font-blue="true"] {
+    --reading-ink: #a4c8f0;
+    --reading-link: #b4d8fa;
+  }
+  html body:is([data-font-gray="true"], [data-font-sepia="true"], [data-font-blue="true"]) {
+    @include fc-override {
+      color: var(--reading-ink);
+    }
+    a {
+      color: var(--reading-link);
+    }
+  }
 }

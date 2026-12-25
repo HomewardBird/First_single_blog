@@ -10,11 +10,6 @@
   padding: 1rem 1.5rem 4rem;
 }
 
-.home-header {
-  text-align: center;
-  margin-bottom: 3.5rem;
-}
-
 .site-title {
   font-size: 2.4rem;
   font-weight: 700;
@@ -64,34 +59,6 @@
     transform: scale(1);
   }
 }
-html body[data-slug="index"] h1.site-title {
-  color: #223a5e ;
-}
-/* 支持 background-clip:text 的浏览器使用渐变标题（不支持时回退纯色） */
-@supports (-webkit-background-clip: text) or (background-clip: text) {
-  html body[data-slug="index"] h1.site-title {
-    color: #223a5e ;
-    background: linear-gradient(135deg, #223a5e 0%, #4f5aa0 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-}
-html[data-theme="dark"] body[data-slug="index"] h1.site-title,
-html[saved-theme="dark"] body[data-slug="index"] h1.site-title {
-  color: #8ab0d9 ;
-}
-@supports (-webkit-background-clip: text) or (background-clip: text) {
-  html[data-theme="dark"] body[data-slug="index"] h1.site-title,
-  html[saved-theme="dark"] body[data-slug="index"] h1.site-title {
-    color: #8ab0d9 ;
-    background: linear-gradient(135deg, #6d9bd0 0%, #a18fd6 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-}
-
 .random-quote {
   display: inline-flex;
   align-items: center;

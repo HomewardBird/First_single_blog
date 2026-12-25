@@ -190,9 +190,7 @@ html.lb-lock body {
  * 半径减到 8px 仍是实时模糊，治标不治本；移动端直接禁用并提高底色不透明度（视觉差异极小）。
  */
 @media (max-width: 768px) {
-  .glass-card,
   .shelf-card,
-  .welcome-pill,
   #hamburger-menu,
   .search > .search-container,
   .sidebar.left:has(.explorer:not(.collapsed)) {
@@ -200,19 +198,10 @@ html.lb-lock body {
     backdrop-filter: none ;
   }
 
-  .glass-card,
-  .shelf-card,
-  .welcome-pill {
+  .shelf-card {
     background: rgba(255, 255, 255, 0.86);
     @include dark {
       background: rgba(22, 22, 24, 0.74);
-    }
-  }
-
-  .sidebar.left:has(.explorer:not(.collapsed)) {
-    background: rgba(255, 255, 255, 0.92) ;
-    @include dark {
-      background: rgba(22, 22, 24, 0.88) ;
     }
   }
 
@@ -310,12 +299,14 @@ h6[id] {
   position: fixed;
   top: 0;
   left: 0;
-  width: 0%;
+  width: 100%;
+  transform-origin: left;
+  transform: scaleX(0);
   height: 3px;
   z-index: 12000;
   pointer-events: none;
   background: linear-gradient(90deg, var(--secondary), var(--tertiary));
-  transition: width 0.12s linear;
+  transition: transform 0.12s linear;
 }
 
 /* ====== 适配减少动效偏好 ====== */
@@ -326,18 +317,6 @@ h6[id] {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-}
-
-/* 移动端最终覆盖：目录抽屉只显示列表，颜色统一使用主题底色。 */
-@media (max-width: 800px) {
-  html body .page > #quartz-body .sidebar.left .explorer .desktop-explorer {
-    display: none ;
-  }
-
-  html body .page > #quartz-body .sidebar.left,
-  html body .page > #quartz-body .sidebar.left:has(.explorer:not(.collapsed)) {
-    background: var(--light) ;
   }
 }
 

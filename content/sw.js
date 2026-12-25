@@ -1,16 +1,6 @@
-/* Service Worker：弱网 / 学校机房环境下加速页面跳转与图片加载
- *
- * 策略：
- *  - 页面（HTML，含 SPA 跳转与链接预览）：网络优先
- *    —— 永远先取最新页面，仅断网/请求失败时回退缓存，
- *    避免发版后用户第一次打开仍停留在旧页面
- *  - 其余站内 GET（带内容哈希的 css/js、带 ?v= 哈希的图片、json）：
- *    stale-while-revalidate —— 先读缓存秒开，后台自动更新；
- *    这类 URL 内容变化时文件名/查询串会变，缓存天然不过期
- *  - 安装时解析首页 HTML，把其引用的 css/js 与 /static/ 图片（含 ?v= 哈希）
- *    一并预缓存，二次进入时 HTML + 全部静态资源都命中缓存 → 秒开
- *  - 音频（mp3/m4a 等）与字体（/fonts/）：不拦截
- *  - 背景图 ?v= 由构建时的内容哈希生成，换图后 URL 自动变化，无需手改版本
+/* 整页、文章索引和未带版本的 custom.js 联网优先，失败时读离线副本。
+ * 站内文章请求同样联网优先。普通静态文件先读缓存再更新。带内容哈希的资源命中即可复用。
+ * 保留现有缓存名称，更新策略时不清空访客已离线保存的文章。
  */
 var VERSION = "v21"
 var CACHE_NAME = "homewardbird-site-" + VERSION
@@ -22,8 +12,10 @@ function saveBandwidth() {
 
 var PRECACHE_URLS = [
   "/quotes.json",
-  "/static/contentIndexSlim.json",
+  // 与 slimIndexResource 保持一致，支持首次访问后的离线刷新。
+  "/static/contentIndexSlim.json?v=2",
   "/static/site.webmanifest",
+  "/static/icon.png",
   "/static/pwa-icon-192-v19.png",
   "/static/pwa-icon-512-v19.png",
   "/static/pwa-icon-maskable-v19.png",
@@ -53,26 +45,31 @@ self.addEventListener("install", function (event) {
       .open(CACHE_NAME)
       .then(function (cache) {
         // Optional install icons can wait for actual use on a metered connection.
-        var assets = saveBandwidth() ? PRECACHE_URLS.filter(function (path) {
-          return !path.endsWith(".png")
-        }) : PRECACHE_URLS
-        var staticPrecache = cache.addAll(assets).catch(function () {})
+        var assets = saveBandwidth()
+          ? PRECACHE_URLS.filter(function (path) {
+              return (
+                !path.endsWith(".png") ||
+                path === "/static/icon.png" ||
+                path === "/static/pwa-icon-192-v19.png"
+              )
+            })
+          : PRECACHE_URLS
+        var staticPrecache = Promise.allSettled(assets.map((asset) => cache.add(asset)))
 
-        // 首页用 no-store 取最新版本：既写入缓存，又解析出其中
-        // 带哈希的 css/js 与背景图 URL 一并预缓存（文件名每次构建都会变，
-        // 所以只能动态解析，不能写死）
+        // 从最新首页解析随构建变化的样式、脚本和封面地址。
         var indexPrecache = fetch("/", { cache: "no-store" })
           .then(function (res) {
             if (!res || !res.ok) return null
-            cache.put("/", res.clone()).catch(function () {})
+            event.waitUntil(cache.put("/", res.clone()).catch(() => {}))
             return res.text()
           })
           .then(function (html) {
             if (!html) return
             var urls = collectAssetUrls(html, self.location.origin + "/")
-            if (saveBandwidth()) urls = urls.filter(function (url) {
-              return /\.(css|js)$/.test(new URL(url).pathname)
-            })
+            if (saveBandwidth())
+              urls = urls.filter(function (url) {
+                return /\.(css|js)$/.test(new URL(url).pathname)
+              })
             if (!urls.length) return
             return Promise.allSettled(
               urls.map(function (u) {
@@ -93,7 +90,11 @@ self.addEventListener("install", function (event) {
 self.addEventListener("activate", function (event) {
   // Start HTML delivery in parallel with a cold worker startup.
   if (self.registration.navigationPreload) {
-    event.waitUntil(self.registration.navigationPreload.enable().catch(function () {}))
+    // Firefox 的预加载在断网时可能直接中止导航，无法交给缓存兜底。
+    // 老访客已启用过该选项，升级时需要显式关闭。
+    const preload = self.registration.navigationPreload
+    const firefox = /Firefox\//.test(self.navigator?.userAgent || "")
+    event.waitUntil((firefox ? preload.disable() : preload.enable()).catch(function () {}))
   }
   event.waitUntil(
     caches
@@ -115,15 +116,99 @@ self.addEventListener("activate", function (event) {
   )
 })
 
+// 首次直接打开文章时，导航发生在离线程序接管前。只保存发消息的窗口本身，
+// 不从消息中接受任意页面地址，也不把重定向或错误页当成文章。
+async function cacheEntryPage(cache, client) {
+  if (client?.type !== "window") return
+  const url = new URL(client.url)
+  url.hash = ""
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/__")) return
+  // 安装时只预存 /，带查询参数的首页要按原地址匹配，预存失败时也能补齐。
+  if (await cache.match(url.href)) return
+  const response = await fetch(url, {
+    mode: "same-origin",
+    cache: saveBandwidth() ? "only-if-cached" : "force-cache",
+    redirect: "error",
+  })
+  if (response.ok && response.headers.get("content-type")?.startsWith("text/html"))
+    await cache.put(url.href, response)
+}
+
+// 安装时从首页预取的文件可能下载失败，或和打开的文章属于不同构建。
+// 只补当前页面实际请求的带指纹文件，不扫描其他版本。
+const buildResource =
+  /^\/(?:(?:pre|post)script-[a-f0-9]{8,}\.js|index-[a-f0-9]{8,}\.css|static\/resource-after-[a-f0-9]{8,}\.js)$/
+
+// 公式资源由文章按需引入，首页的预缓存清单不含这些文件。
+const mathResource =
+  /^\/static\/katex\/(?:katex\.min\.css|copy-tex\.min\.js|fonts\/KaTeX_[\w-]+\.woff2)$/
+
+// 不遍历整站图片或字体。只补齐接管前页面用过、且离线缓存中缺少的资源。
+self.addEventListener("message", function (event) {
+  if (event.data?.type !== "cache-current-assets" || !Array.isArray(event.data.urls)) return
+  const assets =
+    /^\/(?:static\/(?:hero-[\w-]+\.webp|(?:light|dark)\.webp|fonts\/[\w.-]+\.woff2|covers\/.+\.webp|previews\/[\da-f]+\.webp|(?:egg|lightbox)\.js)|images\/.+\.(?:jpe?g|webp|png))$/i
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      // 入口页回源慢时，仍可并行保存已加载的图片和字体。
+      const entry = cacheEntryPage(cache, event.source).catch(() => {})
+      for (const href of new Set(event.data.urls)) {
+        try {
+          const url = new URL(href)
+          if (url.origin !== self.location.origin) continue
+          if (
+            !assets.test(url.pathname) &&
+            !buildResource.test(url.pathname) &&
+            !mathResource.test(url.pathname)
+          )
+            continue
+          if (await cache.match(url.href)) continue
+          // 省流量模式仅使用现有 HTTP 缓存，避免额外下载。
+          await cache.add(
+            new Request(url, {
+              mode: "same-origin",
+              cache: saveBandwidth() ? "only-if-cached" : "force-cache",
+            }),
+          )
+        } catch {
+          // 一个资源不可用不影响剩余资源或已缓存的文章。
+        }
+      }
+      await entry
+    }),
+  )
+})
+
 var AUDIO_RE = /\.(mp3|m4a|aac|ogg|oga|wav|flac|opus)(\?|#|$)/i
 
-// 页面请求：顶层导航（navigate）、无扩展名的站内路径（SPA 跳转 / 链接预览），
-// 以及 .html 结尾的请求。带扩展名的资源一律走静态资源分支。
-function isPageRequest(request, url) {
-  if (request.mode === "navigate") return true
-  if (url.pathname.indexOf("/static/") === 0) return false
-  if (/\.html?$/i.test(url.pathname)) return true
-  return !/\.[a-z0-9]+$/i.test(url.pathname)
+// 索引会被页面复用到下次刷新。先返回旧值再后台更新，会让新文章整次访问都不可见。
+async function networkFirst(event, article) {
+  const request = event.request
+  const early = await Promise.resolve(event.preloadResponse).catch(() => undefined)
+  const lookup = () => caches.match(request, { cacheName: CACHE_NAME }).catch(() => undefined)
+  // 首次阅读没有副本可回退，不能因慢网提前中断正文请求。
+  const fallback = article && !early ? await lookup() : undefined
+  let response
+  try {
+    const options = fallback ? { signal: AbortSignal.timeout?.(4000) } : undefined
+    response = early || (await fetch(request, options))
+  } catch (error) {
+    const offline = fallback || (await lookup())
+    if (offline) return offline
+    throw error
+  }
+  if (response.ok) {
+    const copy = response.clone()
+    event.waitUntil(
+      caches
+        .open(CACHE_NAME)
+        .then((cache) => cache.put(request, copy))
+        .catch((error) => console.warn("无法保存离线副本", error)),
+    )
+  } else if (response.status >= 500) {
+    return fallback || (await lookup()) || response
+  }
+  return response
 }
 
 self.addEventListener("fetch", function (event) {
@@ -139,98 +224,52 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return
   if (AUDIO_RE.test(url.pathname)) return
   if (url.pathname.indexOf("/cdn-cgi/") === 0) return
-  // 字体由页面自身的 FONT_CACHE 管理（可选下载/按需缓存），SW 再存一份会
-  // 造成 ~86MB 磁盘双份冗余；直接放行走网络，content-length 透传，
-  // 下载进度也能按真实响应头计算
+  // 可选阅读字体由设置面板单独缓存，保留原响应头供下载进度使用。
   if (url.pathname.indexOf("/fonts/") === 0) return
 
-  if (isPageRequest(request, url)) {
-    // 整页导航（地址栏 / 刷新 / 前进后退）：网络优先。
-    // 发版后刷新即最新，断网时回退缓存。
-    if (request.mode === "navigate") {
-      event.respondWith(
-        Promise.resolve(event.preloadResponse)
-          .catch(function () { return undefined })
-          .then(function (early) { return early || fetch(request) })
-          .then(function (res) {
-            if (res && res.ok) {
-              var copy = res.clone()
-              caches
-                .open(CACHE_NAME)
-                .then(function (cache) {
-                  cache.put(request, copy).catch(function () {})
-                })
-                .catch(function () {})
-            }
-            return res
-          })
-          .catch(function () {
-            return caches.match(request)
-          }),
-      )
-      return
-    }
-    // SPA 切换与悬停/空闲预取（同源 fetch，无扩展名）：缓存优先 + 后台更新。
-    // 命中即秒开，未命中再走网络；后台照常刷新缓存。
-    // 这样每次切文章不再强制一次服务器往返（之前是网络优先，慢的根因之一）。
-    event.respondWith(
-      caches.open(CACHE_NAME).then(function (cache) {
-        return cache.match(request).then(function (hit) {
-          var update = fetch(request)
-            .then(function (res) {
-              if (res && res.ok) {
-                var copy = res.clone()
-                cache.put(request, copy).catch(function () {})
-              }
-              return res
-            })
-            .catch(function () {
-              return hit
-            })
-          return hit || update
-        })
-      }),
-    )
+  const index = /^\/static\/contentIndex(?:Slim)?\.json$/.test(url.pathname)
+  const article = request.headers?.get("accept") === "text/html"
+  if (request.mode === "navigate" || article || index || url.pathname === "/static/custom.js") {
+    event.respondWith(networkFirst(event, article))
     return
   }
 
-  // custom.js 无内容哈希、每次构建都可能变化：网络优先，
-  // 保证改版后普通刷新即生效；离线/弱网时回退缓存。
-  if (url.pathname.endsWith("/static/custom.js")) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then(function (cache) {
-        return fetch(request)
-          .then(function (res) {
-            if (res && res.ok) cache.put(request, res.clone()).catch(function () {})
-            return res
-          })
-          .catch(function () {
-            return cache.match(request)
-          })
-      }),
-    )
-    return
-  }
-
-  // 其余静态资源：stale-while-revalidate，缓存秒开 + 后台更新。
+  // 普通静态资源命中时立即返回，后台更新离线副本。
   event.respondWith(
     caches.open(CACHE_NAME).then(function (cache) {
       return cache.match(request).then(function (hit) {
-        // Fingerprinted resources change URL on every update.
-        if (hit && /\/(?:index|postscript|prescript|resource-after|banner)-[a-f0-9]{8,}\.(?:css|js|woff2)$/.test(url.pathname)) {
+        // 灯箱和彩蛋的版本由构建脚本按内容生成。离线命中时不再发起后台请求。
+        if (
+          hit &&
+          /^\/static\/(?:lightbox|egg)\.js$/.test(url.pathname) &&
+          /^\?v=[a-f0-9]{10}$/.test(url.search)
+        )
           return hit
-        }
+        // 头图随内容哈希换地址，命中后无需再次回源。
+        if (
+          hit &&
+          /^\/static\/(?:hero-(?:mobile-)?)?(?:light|dark)\.webp$/.test(url.pathname) &&
+          /^\?v=[a-f0-9]{8}$/.test(url.search)
+        )
+          return hit
+        if (
+          hit &&
+          (buildResource.test(url.pathname) ||
+            /^\/static\/fonts\/banner-[a-f0-9]{8,}\.woff2$/.test(url.pathname))
+        )
+          return hit
         var update = fetch(request)
           .then(function (res) {
             if (res && res.ok) {
               var copy = res.clone()
-              cache.put(request, copy).catch(function () {})
+              event.waitUntil(cache.put(request, copy).catch(() => {}))
             }
             return res
           })
           .catch(function () {
             return hit
           })
+        if (hit) event.waitUntil(update)
         return hit || update
       })
     }),

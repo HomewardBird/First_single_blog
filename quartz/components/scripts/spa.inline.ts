@@ -43,6 +43,8 @@ function notifyNav(url: FullSlug) {
 // ====================================================================
 //  Hover prefetch: pre-download page HTML so navigation feels instant
 // ====================================================================
+// 只给站内页面请求标明 HTML，供离线程序区分文章和普通资源。
+const pageRequest = { headers: { Accept: "text/html" }, cache: "no-cache" } as const
 const prefetchCache = new Map<string, string>()
 function constrainedNetwork() {
   const net = (
@@ -70,7 +72,11 @@ function prefetchLink(url: URL): Promise<string> {
   if (cached !== undefined) return Promise.resolve(cached)
   const inflight = prefetchInflight.get(pageKey(url))
   if (inflight) return inflight
-  const req = fetchCanonical(url, { signal: AbortSignal.timeout?.(6000), priority: "low" })
+  const req = fetchCanonical(url, {
+    ...pageRequest,
+    signal: AbortSignal.timeout?.(6000),
+    priority: "low",
+  })
     .then((res) =>
       res.ok && res.headers.get("content-type")?.startsWith("text/html") ? res.text() : "",
     )
@@ -142,14 +148,15 @@ function scheduleReading() {
   window.setTimeout(() => {
     if (current !== generation || document.hidden) return
     window.requestIdleCallback(async () => {
+      const next = "body.cs-page .page-pagination a.pagination-next"
       const links = [
-        ...document.querySelectorAll<HTMLAnchorElement>("a.cn-next, a.post-card, a.pinned-card"),
+        ...document.querySelectorAll<HTMLAnchorElement>(next + ", a.post-card, a.pinned-card"),
       ].filter(
         (a) =>
-          a.matches(".cn-next") ||
+          a.matches(next) ||
           (a.getBoundingClientRect().top < innerHeight && a.getBoundingClientRect().bottom > 0),
       )
-      links.sort((a, b) => Number(b.matches(".cn-next")) - Number(a.matches(".cn-next")))
+      links.sort((a, b) => Number(b.matches(next)) - Number(a.matches(next)))
       const queued = new Set<string>()
       for (const link of links) {
         if (current !== generation || isNavigating || constrainedNetwork() || document.hidden)
@@ -197,23 +204,27 @@ function stopLoading() {
   }, 180)
 }
 
+let activeTransition: ViewTransition | undefined
 let isNavigating = false
+let navigationId = 0
+let displayedPage = pageKey(new URL(location.href))
 let p: DOMParser
 
+// 静态页面已有卡片，只有需要异步填充的首页才观察 DOM。
 function waitForCards(timeoutMs: number): Promise<void> {
+  const list = document.getElementById("latest-posts")
+  if (!list || list.querySelector(".post-card, .latest-empty")) return Promise.resolve()
   return new Promise((resolve) => {
-    const start = performance.now()
-    const check = () => {
-      if (
-        document.querySelector("#latest-posts .post-card") ||
-        performance.now() - start > timeoutMs
-      ) {
-        resolve()
-      } else {
-        setTimeout(check, 8)
-      }
+    function done() {
+      observer.disconnect()
+      clearTimeout(timer)
+      resolve()
     }
-    check()
+    const observer = new MutationObserver(() => {
+      if (list.querySelector(".post-card, .latest-empty")) done()
+    })
+    const timer = window.setTimeout(done, timeoutMs)
+    observer.observe(list, { childList: true, subtree: true })
   })
 }
 
@@ -229,62 +240,48 @@ async function waitForTargetReady(isHome: boolean) {
   await Promise.race([Promise.all(tasks), new Promise((resolve) => setTimeout(resolve, 260))])
 }
 
-async function _navigate(url: URL, isBack: boolean = false) {
-  isNavigating = true
+async function _navigate(url: URL, isBack: boolean, id: number) {
   p = p || new DOMParser()
-  let contents: string | undefined
-  const cached = prefetchCache.get(pageKey(url))
-  const inflight = prefetchInflight.get(pageKey(url))
-  if (cached) {
-    // 命中预取缓存时不删除：保留下来，避免下次导航后又把它当"未访问"重新拉一遍。
-    contents = cached
-  } else if (inflight) {
-    startLoading()
-    // 预取还在路上（移动端 touchstart 触发的常见情况）：等同一个请求，不再重复发。
-    contents = await inflight
-  }
+  const key = pageKey(url)
+  const cached = prefetchCache.get(key)
+  startLoading()
+  // 点击时复用仍在途的请求。已完成的预取只用于断网、超时与服务器故障，
+  // 正常联网时让浏览器按 HTTP 缓存策略向服务器确认正文是否有更新。
+  let contents = await prefetchInflight.get(key)
+  if (id !== navigationId) return
   if (!contents) {
-    startLoading()
-    contents = await fetchCanonical(url)
-      .then((res) => {
-        const contentType = res.headers.get("content-type")
-        if (contentType?.startsWith("text/html")) {
-          return res.text()
-        }
-        window.location.assign(url)
-        return undefined
+    try {
+      const res = await fetchCanonical(url, {
+        ...pageRequest,
+        signal: cached ? AbortSignal.timeout?.(4500) : undefined,
       })
-      .catch(() => {
-        window.location.assign(url)
-        return undefined
-      })
+      if (res.status >= 500) contents = cached
+      else if (res.headers.get("content-type")?.startsWith("text/html")) contents = await res.text()
+    } catch {
+      contents = cached
+    }
   }
-
-  if (!contents) return
-
-  // notify about to nav
-  const event: CustomEventMap["prenav"] = new CustomEvent("prenav", { detail: {} })
-  document.dispatchEvent(event)
+  if (id !== navigationId) return
+  if (!contents) {
+    window.location.assign(url)
+    return
+  }
+  prefetchCache.delete(key)
 
   const html = p.parseFromString(contents, "text/html")
   normalizeRelativeURLs(html, url)
 
-  let title = html.querySelector("title")?.textContent
-  if (title) {
-    document.title = title
-  } else {
-    const h1 = document.querySelector("h1")
-    title = h1?.innerText ?? h1?.textContent ?? url.pathname
-  }
-  if (announcer.textContent !== title) {
-    announcer.textContent = title
-  }
-  announcer.dataset.persist = ""
-  html.body.appendChild(announcer)
-
+  const title = html.querySelector("title")?.textContent
   const isHomeTarget = html.body.getAttribute("data-slug") === "index"
 
   const applyDom = () => {
+    // 转场回调也可能在下一次点击后才执行。只有最终生效的页面能清理旧页、写标题及历史。
+    if (id !== navigationId) return
+    document.dispatchEvent(new CustomEvent("prenav", { detail: {} }))
+    document.title = title || html.querySelector("h1")?.textContent || url.pathname
+    if (announcer.textContent !== document.title) announcer.textContent = document.title
+    announcer.dataset.persist = ""
+    html.body.appendChild(announcer)
     // cleanup old
     cleanupFns.forEach((fn) => fn())
     cleanupFns.clear()
@@ -297,7 +294,7 @@ async function _navigate(url: URL, isBack: boolean = false) {
         const el = document.getElementById(decodeURIComponent(url.hash.substring(1)))
         el?.scrollIntoView()
       } else {
-        window.scrollTo({ top: 0 })
+        window.scrollTo({ top: 0, behavior: "instant" })
       }
     }
 
@@ -313,6 +310,7 @@ async function _navigate(url: URL, isBack: boolean = false) {
       history.pushState({}, "", url)
     }
 
+    displayedPage = key
     notifyNav(getFullSlug(window))
     delete announcer.dataset.persist
   }
@@ -321,26 +319,30 @@ async function _navigate(url: URL, isBack: boolean = false) {
   document.documentElement.classList.add("hb-spa-nav")
 
   const animatePage = !prefersReducedMotion()
-  const doc = document as any
-  const canViewTransition = typeof doc.startViewTransition === "function"
+  const canViewTransition = typeof document.startViewTransition === "function"
 
   if (animatePage && canViewTransition) {
     // 换页 = 旧页轻轻上浮淡出、露出纸面，新页再带一点上浮淡入；
     // 顶栏单独成层固定不动，不与页面一起闪。动画都写在 CSS 里，从第一帧就生效。
     const root = document.documentElement
-    let vt: any
+    let vt: ViewTransition | undefined
     try {
       root.classList.add("hb-vt-page")
-      vt = doc.startViewTransition(async () => {
+      vt = document.startViewTransition(async () => {
         applyDom()
         await waitForTargetReady(isHomeTarget)
       })
     } catch (e) {
       root.classList.remove("hb-vt-page")
-      vt = null
+      vt = undefined
     }
     if (vt) {
-      const cleanup = () => root.classList.remove("hb-vt-page")
+      activeTransition = vt
+      const cleanup = () => {
+        if (activeTransition !== vt) return
+        activeTransition = undefined
+        root.classList.remove("hb-vt-page")
+      }
       vt.finished.then(cleanup, cleanup)
       await vt.updateCallbackDone.catch(() => {})
       return
@@ -351,8 +353,10 @@ async function _navigate(url: URL, isBack: boolean = false) {
     // 不支持 View Transition 的浏览器退回淡出淡入，同样两段不重叠。
     document.documentElement.classList.add("hb-nav-fallback", "is-navigating")
     await new Promise((resolve) => setTimeout(resolve, 140))
+    if (id !== navigationId) return
     applyDom()
     await waitForTargetReady(isHomeTarget)
+    if (id !== navigationId) return
     document.documentElement.classList.remove("is-navigating")
     document.documentElement.classList.add("is-entering")
     void document.documentElement.offsetWidth
@@ -366,16 +370,28 @@ async function _navigate(url: URL, isBack: boolean = false) {
 }
 
 async function navigate(url: URL, isBack: boolean = false) {
-  if (isNavigating) return
+  const id = ++navigationId
+  if (isNavigating) {
+    activeTransition?.skipTransition()
+    document.documentElement.classList.remove("hb-nav-fallback", "is-navigating", "is-entering")
+  }
   isNavigating = true
   try {
-    await _navigate(url, isBack)
+    if (pageKey(url) === displayedPage && (isBack || url.hash)) {
+      if (!isBack) history.pushState({}, "", url)
+      if (url.hash) document.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView()
+      return
+    }
+    await _navigate(url, isBack, id)
   } catch (e) {
+    if (id !== navigationId) return
     console.error(e)
     window.location.assign(url)
   } finally {
-    stopLoading()
-    isNavigating = false
+    if (id === navigationId) {
+      stopLoading()
+      isNavigating = false
+    }
   }
 }
 
@@ -389,21 +405,11 @@ function createRouter() {
       if (!url || event.ctrlKey || event.metaKey) return
       event.preventDefault()
 
-      if (isSamePage(url) && url.hash) {
-        const el = document.getElementById(decodeURIComponent(url.hash.substring(1)))
-        el?.scrollIntoView()
-        history.pushState({}, "", url)
-        return
-      }
-
       navigate(url, false)
     })
 
-    window.addEventListener("popstate", (event) => {
-      const { url } = getOpts(event) ?? {}
-      if (window.location.hash && window.location.pathname === url?.pathname) return
-      navigate(new URL(window.location.toString()), true)
-      return
+    window.addEventListener("popstate", () => {
+      navigate(new URL(window.location.href), true)
     })
   }
 

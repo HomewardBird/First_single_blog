@@ -25,6 +25,8 @@
     "site:build": "npm run home-images:build && npm run card-images:build && npm run custom-js:build && node quartz/bootstrap-cli.mjs build",
     "visual:baseline": "playwright test --update-snapshots",
     "visual:test": "playwright test",
+    "visual:cross": "playwright test -c playwright.cross.config.ts --update-snapshots=none",
+    "visual:smoke": "playwright test build.spec indexes.spec routing.spec reading.spec resilience.spec --update-snapshots=none",
     "prebuild": "npm run install-plugins"
   },
   "engines": {

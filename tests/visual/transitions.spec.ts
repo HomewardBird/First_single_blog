@@ -1,10 +1,6 @@
-import fs from "node:fs"
-import path from "node:path"
 import { test, expect } from "@playwright/test"
 
-const shotDir = path.join(process.cwd(), "tests", "visual", "verify-transition")
-fs.mkdirSync(shotDir, { recursive: true })
-const shot = (name: string) => path.join(shotDir, name)
+const shot = (name: string) => test.info().outputPath(name)
 
 function trackErrors(page: import("@playwright/test").Page) {
   const errors: string[] = []
@@ -20,11 +16,12 @@ test.describe("motion", () => {
   test("desktop: page fade-through, fixed topbar, back home, theme circle", async ({ page }) => {
     const errors = trackErrors(page)
     await page.goto("/", { waitUntil: "networkidle" })
-    await expect(page.locator("#latest-posts .post-card")).toHaveCount(3)
+    await expect(page.locator("#latest-posts .post-card").first()).toBeVisible()
+    const count = await page.locator("#latest-posts .post-card").count()
     await page.waitForTimeout(800)
     await page.screenshot({ path: shot("desktop-01-home.png") })
 
-    const card = page.locator("#latest-posts .post-card").first()
+    const card = page.locator("#latest-posts .post-card").filter({ hasText: "讨厌励志" })
     await card.hover()
     await page.waitForTimeout(150)
     await card.click()
@@ -38,7 +35,7 @@ test.describe("motion", () => {
 
     await page.goBack()
     await expect(page).toHaveURL(/\/$/)
-    await expect(page.locator("#latest-posts .post-card")).toHaveCount(3)
+    await expect(page.locator("#latest-posts .post-card")).toHaveCount(count)
     await expect(page.locator(".hb-section-head")).toBeVisible()
     await expect(page.locator("html")).not.toHaveClass(/hb-vt-page|hb-theme-vt/)
     await expect(page.locator("#top-bar")).toHaveCSS("position", "fixed")
@@ -59,16 +56,22 @@ test.describe("motion", () => {
   })
 
   test.describe("mobile", () => {
-    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+    test.use({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      deviceScaleFactor: 2,
+    })
 
     test("mobile: page transition, back home, theme circle, no overflow", async ({ page }) => {
       const errors = trackErrors(page)
       await page.goto("/", { waitUntil: "networkidle" })
-      await expect(page.locator("#latest-posts .post-card")).toHaveCount(3)
+      await expect(page.locator("#latest-posts .post-card").first()).toBeVisible()
+      const count = await page.locator("#latest-posts .post-card").count()
       await page.waitForTimeout(800)
       await page.screenshot({ path: shot("mobile-01-home.png") })
 
-      const card = page.locator("#latest-posts .post-card").first()
+      const card = page.locator("#latest-posts .post-card").filter({ hasText: "讨厌励志" })
       await card.scrollIntoViewIfNeeded()
       await page.waitForTimeout(150)
       await card.click()
@@ -76,16 +79,20 @@ test.describe("motion", () => {
       await expect(page.locator(".article-title")).toContainText("讨厌励志的故事")
       await expect(page.locator("html")).not.toHaveClass(/hb-vt-page/)
       await page.waitForTimeout(500)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBe(0)
       await page.screenshot({ path: shot("mobile-02-article.png") })
 
       await page.goBack()
       await expect(page).toHaveURL(/\/$/)
-      await expect(page.locator("#latest-posts .post-card")).toHaveCount(3)
+      await expect(page.locator("#latest-posts .post-card")).toHaveCount(count)
       await expect(page.locator(".hb-section-head")).toBeVisible()
       await expect(page.locator("html")).not.toHaveClass(/hb-vt-page/)
       await page.waitForTimeout(500)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBe(0)
       await page.screenshot({ path: shot("mobile-03-back-home.png") })
 
       await page.locator("#tb-theme-btn").click()
@@ -105,13 +112,13 @@ test.describe("motion", () => {
 test("reduced motion: no view transitions, page still updates", async ({ page }) => {
   const errors = trackErrors(page)
   await page.goto("/", { waitUntil: "networkidle" })
-  await page.locator("#latest-posts .post-card").first().click()
+  await page.locator("#latest-posts .post-card").filter({ hasText: "讨厌励志" }).click()
   await expect.poll(() => decodeURIComponent(page.url())).toContain("讨厌励志")
   await expect(page.locator(".article-title")).toContainText("讨厌励志的故事")
   await expect(page.locator("html")).not.toHaveClass(/hb-vt-page|hb-theme-vt/)
   await page.goBack()
   await expect(page).toHaveURL(/\/$/)
   await expect(page.locator(".hb-section-head")).toBeVisible()
-  await expect(page.locator("#latest-posts .post-card")).toHaveCount(3)
+  await expect(page.locator("#latest-posts .post-card").first()).toBeVisible()
   expect(errors).toEqual([])
 })

@@ -32,3 +32,17 @@ test("card pagination preserves order, eager limit and empty state", () => {
   assert.ok(last.includes("post-" + PAGE_SIZE))
   assert.match(cardPage([], 0, ""), /暂无文章/)
 })
+
+test("同一发布时间的链接在不同索引顺序下保持一致，数字按自然顺序排列", () => {
+  const date = "2026-12-12T16:01:10Z"
+  const paths = ["随笔/杭州", "杂谈/安巢鸟", "随笔/讨厌", "杂谈/10", "杂谈/2"]
+  const entries = paths.map((path) => [path, { date }])
+  const expected = ["/杂谈/2", "/杂谈/10", "/杂谈/安巢鸟", "/随笔/杭州", "/随笔/讨厌"]
+  for (const order of [entries, [...entries].reverse()]) {
+    const posts = collectPosts(Object.fromEntries(order), ["随笔", "杂谈"])
+    assert.deepEqual(
+      posts.map((post) => post.url),
+      expected,
+    )
+  }
+})

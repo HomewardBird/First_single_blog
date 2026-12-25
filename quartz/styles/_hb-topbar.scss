@@ -1,533 +1,229 @@
-@use "hb-mixins" as *;
-@use "hb-vars" as *;
 @layer quartz-custom {
-/* ====== 固定顶栏 ====== */
- #top-bar {
-   position: fixed;
-   top: 0;
-   left: 0;
-   right: 0;
-   height: 44px;
-   z-index: 10010;
-  background: var(--light);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-   border-bottom: 1px solid rgba(255, 255, 255, 0.22);
-   transition:
-     background 0.3s ease,
-     border-color 0.3s ease;
- }
-
- html[data-theme="dark"] #top-bar,
- html[saved-theme="dark"] #top-bar {
-  background: var(--light);
-   border-bottom-color: rgba(255, 255, 255, 0.06);
- }
-
-.top-bar-inner {
-  display: flex;
-  align-items: center;
-  /* 标题栏文字被全局隐藏，space-between 会让中间按钮“孤悬居中”；
+  .top-bar-inner {
+    display: flex;
+    align-items: center;
+    /* 标题栏文字被全局隐藏，space-between 会让中间按钮“孤悬居中”；
      固定左对齐：☰/🔍 贴左成组，右侧按钮组由 .top-bar-right 的 margin-left:auto 推到最右 */
-  justify-content: flex-start;
-  height: 100%;
-  padding: 0 1rem;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.top-bar-title {
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--dark);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 60vw;
-}
-
-html[data-theme="dark"] .top-bar-title,
-html[saved-theme="dark"] .top-bar-title {
-  color: #ebebec;
-}
-
-/* ====== 汉堡按钮 (三条线) ====== */
-.hamburger-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  transition: background 0.2s ease;
-  min-width: 44px;
-  min-height: 44px;
-}
-
-.hamburger-btn:hover {
-  background: rgba(128, 128, 128, 0.12);
-}
-
-.hamburger-line {
-  display: block;
-  width: 20px;
-  height: 2px;
-  background: var(--dark);
-  border-radius: 2px;
-  transition:
-    transform 0.3s ease,
-    opacity 0.3s ease;
-}
-
-html[data-theme="dark"] .hamburger-line,
-html[saved-theme="dark"] .hamburger-line {
-  background: #d4d4d4;
-}
-
-/* ====== 汉堡菜单面板 ====== */
-#hamburger-menu {
-  position: fixed;
-  top: calc(44px + 0.5rem);
-  right: max(0.75rem, env(safe-area-inset-right, 0px));
-  width: 300px;
-  max-width: calc(100vw - 1.5rem);
-  /* 用 dvh 约束面板高度：vh 在平板/手机等于“大视口”，地址栏收起时面板
-     底部会落在屏幕外，滚到底也看不到最下面的功能；dvh 随可见区域实时变化 */
-  max-height: calc(100vh - (44px + 1rem));
-  max-height: calc(100dvh - (44px + 1rem));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  z-index: 10013;
-  background: var(--light);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 14px;
-  padding: 0.8rem;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.12);
-  opacity: 0;
-  transform: translateY(-8px) scale(0.97);
-  pointer-events: none;
-  transition:
-    opacity 0.25s ease,
-    transform 0.25s ease;
-}
-
-.hb-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-  padding-bottom: 0.55rem;
-  border-bottom: 1px solid rgba(128, 128, 128, 0.12);
-}
-
-/* PC 端（≥1200px）使用右上角汉堡按钮再次点击关闭面板，不显示重复的关闭符号。
-   平板（801-1199px）是全高抽屉，保留 ✕ 关闭按钮便于触摸用户关闭。 */
-@media (min-width: 1200px) {
-  .hb-header {
     justify-content: flex-start;
+    height: 100%;
+    padding: 0 0.5rem;
+    max-width: 1200px;
+    margin: 0 auto;
   }
 
-  .hb-close-btn {
-    display: none ;
+  /* 顶栏标题：PC 与移动端均隐藏 */
+  .top-bar-title {
+    display: none;
   }
-}
+  .top-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 0.1rem;
+    margin-left: auto;
+  }
+  /* ====== 顶栏快捷按钮统一样式 ====== */
+  .tb-action-btn,
+  .hamburger-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    background: none;
+    border: none;
+    cursor: pointer;
+  }
+  .tb-action-btn {
+    padding: 12px 8px;
+    color: var(--dark);
+    line-height: 1;
+  }
+  .hamburger-btn {
+    padding: 10px;
+    flex-direction: column;
+    gap: 4px;
+  }
+  @media (max-width: 480px) {
+    .hamburger-btn {
+      padding: 4px;
+    }
+  }
+  html[data-theme="dark"] .tb-action-btn,
+  html[saved-theme="dark"] .tb-action-btn {
+    color: #d4d4d4;
+  }
 
-.hb-title {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--dark);
-}
+  /* 主题按钮图标切换 */
+  #tb-theme-btn .icon-dark {
+    display: inline;
+  }
+  #tb-theme-btn .icon-light {
+    display: none;
+  }
+  html[data-theme="dark"] #tb-theme-btn .icon-dark,
+  html[saved-theme="dark"] #tb-theme-btn .icon-dark {
+    display: none;
+  }
+  html[data-theme="dark"] #tb-theme-btn .icon-light,
+  html[saved-theme="dark"] #tb-theme-btn .icon-light {
+    display: inline;
+  }
 
-.hb-font-manager-toggle {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-}
+  #nav-toggle-btn.is-open {
+    background: rgba(128, 128, 128, 0.08);
+    border: 1px solid rgba(128, 128, 128, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
 
-.hb-font-manager-toggle span {
-  float: right;
-  transition: transform 0.2s ease;
-}
+  /* 顶部导航：默认隐藏，移动端继续用汉堡抽屉 */
+  .top-nav {
+    display: none;
+  }
 
-.hb-font-manager-toggle[aria-expanded="true"] span {
-  transform: rotate(180deg);
-}
+  @media (min-width: 801px) {
+    .top-bar-inner {
+      position: relative;
+    }
+    .top-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      position: absolute;
+      left: 50%;
+      top: 0;
+      height: 44px;
+      transform: translateX(-50%);
+      margin: 0;
+      min-width: 0;
+    }
+    .top-nav a {
+      display: inline-flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 0.95rem;
+      font-size: 0.98rem;
+      letter-spacing: 0.02em;
+      color: var(--darkgray);
+      text-decoration: none;
+      white-space: nowrap;
+      position: relative;
+    }
+    .top-nav a:hover {
+      color: var(--secondary);
+    }
+    .top-nav a[aria-current="page"] {
+      color: var(--dark);
+      font-weight: 600;
+    }
+    html[data-theme="dark"] .top-nav a,
+    html[saved-theme="dark"] .top-nav a {
+      color: #b8b8b8;
+    }
+    html[data-theme="dark"] .top-nav a[aria-current="page"],
+    html[saved-theme="dark"] .top-nav a[aria-current="page"] {
+      color: #ebebec;
+    }
+    #top-bar #nav-toggle-btn {
+      display: none;
+    }
+  }
 
-.hb-font-manager-list {
-  display: grid;
-  gap: 0.7rem;
-}
+  /* ---- 顶栏：半透明玻璃 + 滚动投影 ---- */
+  html body #top-bar {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 44px;
+    z-index: 10010;
+    background: rgba(250, 248, 248, 0.78);
+    -webkit-backdrop-filter: saturate(1.5) blur(14px);
+    backdrop-filter: saturate(1.5) blur(14px);
+    border-bottom: 1px solid var(--hb-line);
+    transition:
+      background 0.3s ease,
+      box-shadow 0.3s ease,
+      border-color 0.3s ease;
+  }
+  html[data-theme="dark"] body #top-bar,
+  html[saved-theme="dark"] body #top-bar {
+    background: rgba(22, 22, 24, 0.72);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+  html body #top-bar.scrolled {
+    background: rgba(250, 248, 248, 0.9);
+    box-shadow: var(--hb-shadow-sm);
+  }
+  html[data-theme="dark"] body #top-bar.scrolled,
+  html[saved-theme="dark"] body #top-bar.scrolled {
+    background: rgba(22, 22, 24, 0.88);
+  }
+  /* 顶栏图标按钮：降低常驻存在感，悬停才点亮 */
+  html body #top-bar .tb-action-btn,
+  html body #top-bar .hamburger-btn {
+    border-radius: 999px;
+    opacity: 0.68;
+    transition:
+      background 0.18s ease,
+      color 0.18s ease,
+      opacity 0.18s ease,
+      transform 0.12s ease;
+  }
+  html body #top-bar .tb-action-btn:hover,
+  html body #top-bar .hamburger-btn:hover {
+    background: var(--hb-accent-soft);
+    color: var(--hb-accent);
+    opacity: 1;
+  }
+  html body #top-bar .tb-action-btn:active,
+  html body #top-bar .hamburger-btn:active {
+    transform: scale(0.92);
+  }
+  /* 导航：悬停淡入下划线，当前页更稳 */
+  html body #top-bar .top-nav a {
+    border-radius: 8px;
+    transition:
+      color 0.18s ease,
+      background 0.18s ease;
+  }
+  html body #top-bar .top-nav a::after {
+    content: "";
+    position: absolute;
+    left: 0.95rem;
+    right: 0.95rem;
+    bottom: 6px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--hb-accent);
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform 0.24s var(--ui-ease);
+  }
+  html body #top-bar .top-nav a:hover::after {
+    transform: scaleX(0.6);
+  }
+  html body #top-bar .top-nav a[aria-current="page"]::after {
+    left: 0.7rem;
+    right: 0.7rem;
+    bottom: 5px;
+    transform: scaleX(1);
+  }
 
-.hb-font-manager-list[hidden] {
-  display: none ;
-}
+  /* ---- 顶栏跟随滚动：桌面端下滑收起、上滑露出 ---- */
+  @media (min-width: 801px) {
+    html body #top-bar {
+      transition:
+        transform 0.28s var(--ui-ease),
+        background 0.2s ease,
+        box-shadow 0.2s ease,
+        opacity 0.2s ease;
+      will-change: transform;
+    }
+    html body #top-bar.tb-hidden {
+      transform: translateY(-105%);
+    }
+  }
 
-.hb-font-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.45rem 0.7rem;
-  align-items: center;
-}
-
-.hb-font-item strong,
-.hb-font-status {
-  display: block;
-}
-
-.hb-font-item strong {
-  font-size: 0.82rem;
-  color: var(--dark);
-}
-
-.hb-font-status {
-  margin-top: 0.12rem;
-  font-size: 0.68rem;
-  color: var(--gray);
-}
-
-.hb-font-manager-btn {
-  min-width: 4.2rem;
-  min-height: 34px;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid rgba(128, 128, 128, 0.2);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.5);
-  color: var(--dark);
-  cursor: pointer;
-}
-
-.hb-font-manager-btn:disabled {
-  cursor: progress;
-  opacity: 0.7;
-}
-
-.hb-font-manager-btn.ready,
-.hb-font-manager-btn.active {
-  border-color: var(--secondary);
-}
-
-.hb-install-card {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.6rem;
-  border: 1px solid rgba(128, 128, 128, 0.18);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.32);
-}
-
-.hb-install-icon {
-  display: block;
-  width: 40px;
-  height: 40px;
-  object-fit: cover;
-  border-radius: 8px;
-}
-
-.hb-install-copy {
-  display: grid;
-  min-width: 0;
-  gap: 0.12rem;
-}
-
-.hb-install-copy strong {
-  overflow: hidden;
-  color: var(--dark);
-  font-size: 0.82rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hb-install-copy span {
-  color: var(--gray);
-  font-size: 0.7rem;
-}
-
-.hb-install-btn {
-  min-width: 3.4rem;
-  min-height: 34px;
-  padding: 0.35rem 0.55rem;
-  border: 1px solid var(--secondary);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--secondary);
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.hb-install-btn:hover:not(:disabled) {
-  background: rgba(128, 128, 128, 0.1);
-}
-
-.hb-install-btn:disabled {
-  cursor: default;
-  opacity: 0.7;
-}
-
-html[data-theme="dark"] .hb-install-copy strong,
-html[saved-theme="dark"] .hb-install-copy strong {
-  color: #ebebec;
-}
-
-.hb-install-help {
-  margin-top: 0.45rem;
-  color: var(--darkgray);
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-
-.hb-font-progress {
-  grid-column: 1 / -1;
-  width: 100%;
-  height: 5px;
-  accent-color: var(--secondary);
-}
-
-html[data-theme="dark"] .hb-font-item strong,
-html[saved-theme="dark"] .hb-font-item strong,
-html[data-theme="dark"] .hb-font-manager-btn,
-html[saved-theme="dark"] .hb-font-manager-btn {
-  color: #d4d4d4;
-}
-
-html[data-theme="dark"] .hb-font-manager-btn,
-html[saved-theme="dark"] .hb-font-manager-btn {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.hb-close-btn {
-  border: none;
-  background: rgba(128, 128, 128, 0.08);
-  color: var(--dark);
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.hb-close-btn:hover {
-  background: rgba(128, 128, 128, 0.16);
-}
-
-html[data-theme="dark"] #hamburger-menu,
-html[saved-theme="dark"] #hamburger-menu {
-  background: var(--light);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-html[data-theme="dark"] .hb-title,
-html[saved-theme="dark"] .hb-title,
-html[data-theme="dark"] .hb-close-btn,
-html[saved-theme="dark"] .hb-close-btn {
-  color: #ebebec;
-}
-
-#hamburger-menu.open {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: auto;
-}
-
-/* ====== 汉堡菜单遮罩（压暗/盖住页面内容，点击可关闭） ====== */
-#hamburger-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 10012;
-  background: rgba(0, 0, 0, 0.35);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s ease;
-}
-#hamburger-backdrop.open {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.hb-section {
-  margin-bottom: 0.8rem;
-  padding-bottom: 0.8rem;
-  border-bottom: 1px solid rgba(128, 128, 128, 0.12);
-}
-.hb-section:last-child {
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: none;
-}
-
-.hb-title {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--darkgray);
-  margin-bottom: 0.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-html[data-theme="dark"] .hb-title,
-html[saved-theme="dark"] .hb-title {
-  color: #a8a8a8;
-}
-
-.hb-sub {
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--gray);
-  margin-bottom: 0.3rem;
-  margin-top: 0.4rem;
-}
-html[data-theme="dark"] .hb-sub,
-html[saved-theme="dark"] .hb-sub {
-  color: #888;
-}
-
-.hb-row {
-  display: flex;
-  gap: 0.35rem;
-}
-.hb-bg-row {
-  flex-wrap: wrap;
-}
-
-.hb-font-btn,
-.hb-fc-btn {
-  flex: 1;
-  padding: 0.6rem 0;
-  text-align: center;
-  border: 1px solid rgba(128, 128, 128, 0.18);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.5);
-  cursor: pointer;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--dark);
-  transition:
-    border-color 0.2s ease,
-    background 0.2s ease;
-  min-height: 38px;
-}
-.hb-font-btn:hover,
-.hb-fc-btn:hover {
-  border-color: var(--secondary);
-  background: rgba(255, 255, 255, 0.7);
-}
-.hb-font-btn.active,
-.hb-fc-btn.active {
-  border-color: var(--secondary);
-  background: var(--secondary);
-  color: #fff;
-}
-
-html[data-theme="dark"] .hb-font-btn,
-html[saved-theme="dark"] .hb-font-btn,
-html[data-theme="dark"] .hb-fc-btn,
-html[saved-theme="dark"] .hb-fc-btn {
-  background: rgba(255, 255, 255, 0.08);
-  color: #d4d4d4;
-}
-html[data-theme="dark"] .hb-font-btn:hover,
-html[saved-theme="dark"] .hb-font-btn:hover,
-html[data-theme="dark"] .hb-fc-btn:hover,
-html[saved-theme="dark"] .hb-fc-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-}
-html[data-theme="dark"] .hb-font-btn.active,
-html[saved-theme="dark"] .hb-font-btn.active,
-html[data-theme="dark"] .hb-fc-btn.active,
-html[saved-theme="dark"] .hb-fc-btn.active {
-  background: var(--secondary);
-  color: #fff;
-}
-
-.hb-bg-btn {
-  padding: 0.3rem 0.55rem;
-  border: 1px solid rgba(128, 128, 128, 0.18);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.5);
-  cursor: pointer;
-  font-size: 0.75rem;
-  color: var(--dark);
-  transition: all 0.2s ease;
-}
-.hb-bg-btn:hover {
-  border-color: var(--secondary);
-}
-.hb-bg-btn.active {
-  border-color: var(--secondary);
-  background: var(--secondary);
-  color: #fff;
-}
-
-html[data-theme="dark"] .hb-bg-btn,
-html[saved-theme="dark"] .hb-bg-btn {
-  background: rgba(255, 255, 255, 0.08);
-  color: #d4d4d4;
-}
-html[data-theme="dark"] .hb-bg-btn:hover,
-html[saved-theme="dark"] .hb-bg-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-}
-html[data-theme="dark"] .hb-bg-btn.active,
-html[saved-theme="dark"] .hb-bg-btn.active {
-  background: var(--secondary);
-  color: #fff;
-}
-
-.hb-inline-row {
-  display: flex;
-  gap: 0.4rem;
-  margin-top: 0.5rem;
-}
-.hb-lock-btn {
-  flex: 1;
-  padding: 0.35rem 0;
-  text-align: center;
-  border: 1px solid rgba(128, 128, 128, 0.18);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.5);
-  cursor: pointer;
-  font-size: 0.78rem;
-  color: var(--dark);
-  transition: all 0.2s ease;
-}
-.hb-lock-btn:hover {
-  border-color: var(--secondary);
-}
-.hb-lock-btn.locked {
-  border-color: var(--secondary);
-  background: var(--secondary);
-  color: #fff;
-}
-html[data-theme="dark"] .hb-lock-btn,
-html[saved-theme="dark"] .hb-lock-btn {
-  background: rgba(255, 255, 255, 0.08);
-  color: #d4d4d4;
-}
-html[data-theme="dark"] .hb-lock-btn.locked,
-html[saved-theme="dark"] .hb-lock-btn.locked {
-  background: var(--secondary);
-  color: #fff;
-}
-
-/* ====== 调整顶部固定栏 ====== */
-.page > #quartz-body {
-  margin-top: 44px;
-}
-
+  /* ====== 调整顶部固定栏 ====== */
+  .page > #quartz-body {
+    margin-top: 44px;
+  }
 }

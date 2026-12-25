@@ -41,8 +41,7 @@ function setup(url = "http://localhost/") {
   window.Element.prototype.checkVisibility = function () {
     return true
   }
-  // jsdom 无 matchMedia；stub 为移动端，使交互走 custom.js 自带的
-  // toggleMobileExplorer 路径（explorer 插件脚本不会在测试环境加载）
+  // jsdom 无 matchMedia，模拟移动端抽屉。
   window.matchMedia = ((query: string) => ({
     matches: query.includes("max-width: 800px"),
     media: query,
@@ -150,14 +149,16 @@ describe("回到顶部按钮", () => {
     assert.ok(btn(), "多次导航后按钮被重建")
   })
 
-  test("滚动超过一屏才显示，回顶后隐藏", () => {
+  test("滚动超过一屏才显示，回顶后隐藏", async () => {
     const t = setup()
     const btn = () => t.document.getElementById("back-to-top")!
     Object.defineProperty(t.window, "scrollY", { value: 800, configurable: true })
     t.window.dispatchEvent(new t.window.Event("scroll"))
+    await new Promise((resolve) => t.window.requestAnimationFrame(resolve))
     assert.ok(btn().classList.contains("show"), "滚动 800px 后显示")
     Object.defineProperty(t.window, "scrollY", { value: 0, configurable: true })
     t.window.dispatchEvent(new t.window.Event("scroll"))
+    await new Promise((resolve) => t.window.requestAnimationFrame(resolve))
     assert.ok(!btn().classList.contains("show"), "回到顶部后隐藏")
   })
 })
@@ -374,4 +375,70 @@ describe("quotes 缓存", () => {
     assert.ok(el, "random-quote 元素存在")
     assert.ok(el!.textContent!.length > 0, "已渲染文案")
   })
+})
+
+test("提示关闭按钮随提示一起移除", () => {
+  const t = setup()
+  const toast = (t.window as unknown as { __hbToast: (text: string) => void }).__hbToast
+  toast("下载失败")
+  t.click(".toast-notification button")
+  assert.equal(t.document.querySelector(".toast-notification"), null)
+  assert.equal(t.document.querySelector("body > button:not([id])"), null)
+})
+
+test("切页只替换顶栏时，新按钮仍能打开抽屉且不会重复响应", () => {
+  const t = setup()
+  const button = t.document.querySelector("#nav-toggle-btn")!
+  button.replaceWith(button.cloneNode(true))
+  for (let i = 0; i < 3; i++) t.document.dispatchEvent(new t.window.UIEvent("nav"))
+  t.click("#nav-toggle-btn")
+  assert.equal(t.document.querySelector("#nav-toggle-btn")?.getAttribute("aria-expanded"), "true")
+  t.pressEscape()
+  assert.equal(t.document.documentElement.style.overflow, "")
+})
+
+test("同一帧的连续滚动只更新一次回顶按钮，并使用最新位置", async () => {
+  const t = setup()
+  const btn = t.document.getElementById("back-to-top")!
+  const toggle = btn.classList.toggle.bind(btn.classList)
+  let writes = 0
+  btn.classList.toggle = (name, force) => {
+    writes++
+    return toggle(name, force)
+  }
+  for (let y = 100; y <= 1000; y += 100) {
+    Object.defineProperty(t.window, "scrollY", { value: y, configurable: true })
+    t.window.dispatchEvent(new t.window.Event("scroll"))
+  }
+  await new Promise((resolve) => t.window.requestAnimationFrame(resolve))
+  assert.equal(writes, 1)
+  assert.ok(btn.classList.contains("show"))
+  t.window.close()
+})
+
+test("新增栏目自动出现在备用导航并跟随文章高亮", async () => {
+  const t = setup()
+  const { document } = t
+  document.querySelector(".explorer")!.remove()
+  document.querySelector(".mobile-drawer-head")!.remove()
+  document.body.dataset.slug = "新栏目/新文章"
+  document.body.insertAdjacentHTML(
+    "afterbegin",
+    '<nav class="top-nav"><a href="/" data-nav="home">首页</a><a href="/新栏目" data-nav="new">新栏目</a></nav>',
+  )
+  t.document.dispatchEvent(new t.window.UIEvent("nav"))
+  await new Promise((resolve) => t.window.setTimeout(resolve, 0))
+  assert.equal(document.querySelectorAll(".mobile-nav-menu a").length, 1)
+  assert.equal(document.querySelectorAll('a[data-nav="new"][aria-current="page"]').length, 2)
+  t.window.close()
+})
+
+test("异步填充文件树后隐藏个人博客入口，保留其余条目", async () => {
+  const t = setup()
+  const list = t.document.querySelector(".explorer-ul")!
+  list.innerHTML = '<li><a class="tree-item-self nav-file-title">个人博客</a></li><li>随笔</li>'
+  await new Promise((resolve) => t.window.requestAnimationFrame(resolve))
+  assert.equal((list.firstElementChild as HTMLElement).style.display, "none")
+  assert.equal((list.lastElementChild as HTMLElement).style.display, "")
+  t.window.close()
 })

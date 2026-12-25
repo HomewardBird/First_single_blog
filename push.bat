@@ -10,15 +10,15 @@ if /I "%~1"=="--help" (
     exit /b 0
 )
 
-git add -A
-if errorlevel 1 (
-    echo Failed to stage changes.
-    pause
-    exit /b 1
-)
-
 if /I "%~1"=="--full" (
     echo Running full validation suite...
+    call npm run site:build
+    if errorlevel 1 (
+        echo Build FAILED.
+        pause
+        exit /b 1
+    )
+
     call npx tsc --noEmit
     if errorlevel 1 (
         echo TypeScript check FAILED.
@@ -40,20 +40,25 @@ if /I "%~1"=="--full" (
         exit /b 1
     )
 
-    call npm run site:build
-    if errorlevel 1 (
-        echo Build FAILED.
-        pause
-        exit /b 1
-    )
+    rem Validation may regenerate files. Stage only after it has succeeded.
+) else (
+    echo Skipping local tests, audit, and build. Use --full to run them.
+)
+
+git add -A
+if errorlevel 1 (
+    echo Failed to stage changes.
+    pause
+    exit /b 1
+)
+
+if /I "%~1"=="--full" (
     git diff --cached --check
     if errorlevel 1 (
         echo Staged diff check FAILED.
         pause
         exit /b 1
     )
-) else (
-    echo Skipping local tests, audit, and build. Use --full to run them.
 )
 
 git diff --cached --quiet

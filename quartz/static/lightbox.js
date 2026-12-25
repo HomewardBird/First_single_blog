@@ -197,7 +197,8 @@
     if (!img) return
     var el = document.getElementById("lightbox-img")
     var loader = document.getElementById("lightbox-loader")
-    var src = (img.currentSrc || img.src || "").split("#")[0]
+    var fullSize = img.hasAttribute("data-hb-preview") ? img.src : img.currentSrc || img.src
+    var src = (fullSize || "").split("#")[0]
     if (el.src !== src || el.hasAttribute("data-lb-error")) {
       // 换图或上次加载失败：先清空 src 再赋值（相同 URL 需清空才能重新加载）
       if (el.hasAttribute("data-lb-error")) el.src = ""

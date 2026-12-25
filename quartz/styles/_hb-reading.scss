@@ -1,0 +1,182 @@
+@layer quartz-custom {
+  // 普通阅读页与专栏的正文列上限相同，随笔和杂谈列表使用更窄的列宽。
+  @media (min-width: 801px) {
+    body:not([data-slug="index"]) .center {
+      min-width: 0;
+    }
+
+    body[data-slug]:not([data-slug="index"]):not([data-slug$="/index"]) .center,
+    body.cs-page #quartz-body .center {
+      max-width: 900px;
+      margin-inline: auto;
+    }
+    body.cs-page #quartz-body .center,
+    body[data-slug]:not([data-slug="index"]) #quartz-body:has(.right.sidebar:empty) .center {
+      width: 100%;
+    }
+    body[data-slug$="/index"]:not(.cs-page) #quartz-body:has(.right.sidebar:empty) .center {
+      max-width: 860px;
+      margin-inline: auto;
+    }
+  }
+
+  /* ====== 非首页内容页的内边距 ====== */
+  .page:not([data-slug="index"]) article {
+    padding: 1rem 0;
+  }
+
+  /* ====== 正文阅读宽度：宽屏填满中心列，避免阅读区过窄显得空 ====== */
+  body:not([data-slug="index"]):not(.cs-page) .page article {
+    max-width: 54rem;
+    margin-inline: auto;
+  }
+
+  /* 隐藏 frontmatter 生成的属性框（description 等），文章顶部不再出现元数据表格 */
+  .note-properties {
+    display: none;
+  }
+  html body .page article {
+    line-height: 1.75;
+    letter-spacing: 0;
+    text-autospace: normal;
+    text-spacing-trim: normal;
+    line-break: strict;
+    color: var(--reading-ink, var(--dark));
+
+    p,
+    li,
+    td,
+    dd {
+      color: var(--reading-ink, var(--dark));
+    }
+    p,
+    li,
+    dd,
+    blockquote {
+      line-height: 1.85;
+    }
+    p {
+      margin: 0 0 1.15em;
+    }
+    > p,
+    > ul,
+    > ol {
+      font-size: clamp(1.0625rem, 0.95rem + 0.35vw, 1.125rem);
+      line-height: var(--hb-read);
+      letter-spacing: 0.015em;
+    }
+
+    @media (min-width: 801px) {
+      font-size: 1.25rem;
+      h2 {
+        font-size: 1.9rem;
+        font-weight: 700;
+      }
+      h3 {
+        font-size: 1.5rem;
+        font-weight: 700;
+      }
+      h4 {
+        font-size: 1.3rem;
+        font-weight: 600;
+      }
+      h5,
+      h6 {
+        font-size: 1.15rem;
+        font-weight: 600;
+      }
+    }
+
+    @media (max-width: 800px) {
+      font-size: 1.125rem;
+      line-height: 1.85;
+      > p,
+      > ul,
+      > ol {
+        font-size: 1.0625rem;
+        line-height: 1.85;
+      }
+    }
+  }
+
+  html body .page article > h2,
+  html body .page article > h3 {
+    scroll-margin-top: 72px;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+  }
+  html body .page article > h2 {
+    margin-top: 2.2em;
+    padding-bottom: 0.35em;
+    border-bottom: 1px solid var(--hb-line);
+  }
+  html body .page article > h3 {
+    margin-top: 1.7em;
+  }
+  html body .page article > h4 {
+    font-size: 1.12rem;
+    line-height: 1.4;
+  }
+  html body .page article > h5 {
+    font-size: 1.05rem;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+  }
+  html body .page article > h6 {
+    font-size: 1rem;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+    color: var(--darkgray);
+  }
+  html body .page article a:not(.post-card):not(.pinned-card) {
+    color: var(--hb-accent);
+    text-decoration: none;
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--hb-accent) 55%, transparent),
+      color-mix(in srgb, var(--hb-accent) 55%, transparent)
+    );
+    background-size: 100% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.22s ease;
+  }
+  html body .page article a:not(.post-card):not(.pinned-card):hover {
+    background-size: 0% 1px;
+  }
+  html body .page article blockquote {
+    margin: 1.5em 0;
+    padding: 0.8em 1.1em;
+    border-left: 3px solid var(--hb-accent);
+    border-radius: 0 12px 12px 0;
+    background: var(--hb-surface-2);
+    color: var(--darkgray);
+  }
+  html body .page article img {
+    border-radius: 12px;
+    box-shadow: var(--hb-shadow-sm);
+  }
+  html body .page article :not(pre) > code {
+    padding: 0.15em 0.42em;
+    border-radius: 6px;
+    background: var(--hb-surface-2);
+    border: 1px solid var(--hb-line);
+    font-size: 0.9em;
+  }
+  html body .page article pre {
+    border-radius: 12px;
+    border: 1px solid var(--hb-line);
+    box-shadow: var(--hb-shadow-sm);
+  }
+  html body .page article hr {
+    border: none;
+    height: 1px;
+    margin: 2.4em auto;
+    width: 46%;
+    background: linear-gradient(90deg, transparent, var(--hb-line), transparent);
+  }
+  html body .page article table {
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: var(--hb-shadow-sm);
+  }
+}

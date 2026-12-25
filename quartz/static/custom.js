@@ -1,5 +1,1559 @@
 "use strict";
 (() => {
+  // quartz/static-src/custom/appearance.mjs
+  var backgrounds = {
+    white: ["纯白", "rgba(250,248,248,0.95)"],
+    cream: ["米白", "rgba(252,244,230,0.95)"],
+    gray: ["浅灰", "rgba(200,200,200,0.95)"],
+    blue: ["雾蓝", "rgba(210,225,240,0.95)"],
+    dark: ["深灰", "rgba(30,30,32,0.95)"],
+    black: ["纯黑", "rgba(10,10,10,0.98)"]
+  };
+  var fontColors = {
+    auto: "自动",
+    gray: "灰色",
+    sepia: "复古",
+    blue: "蓝调"
+  };
+  var sizes = { small: "14px", medium: "16px", large: "19px" };
+  function isDark() {
+    const root = document.documentElement;
+    return root.dataset.theme === "dark" || root.getAttribute("saved-theme") === "dark";
+  }
+  function readingKey() {
+    return isDark() ? "bgColorContentDark" : "bgColorContent";
+  }
+  function fillRow(row, ids, type) {
+    if (!row || row.dataset.options === ids.join(",")) return;
+    row.dataset.options = ids.join(",");
+    row.replaceChildren(
+      ...ids.map((id) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "hb-" + type + "-btn";
+        button.dataset[type] = id;
+        if (type === "bg") button.style.setProperty("--swatch", backgrounds[id][1]);
+        button.textContent = type === "bg" ? backgrounds[id][0] : fontColors[id];
+        return button;
+      })
+    );
+  }
+  function syncAppearance() {
+    const root = document.documentElement;
+    const body = document.body;
+    const dark = isDark();
+    const colors = dark ? ["auto", "sepia", "blue"] : ["auto", "gray", "sepia", "blue"];
+    const options = dark ? ["dark", "black"] : ["white", "cream", "gray", "blue"];
+    const saved = localStorage.getItem("fontColor");
+    const color = colors.includes(saved) ? saved : "auto";
+    const savedSize = localStorage.getItem("fontSize");
+    const size = Object.hasOwn(sizes, savedSize) ? savedSize : "medium";
+    const slug = body.dataset.slug || location.pathname.replace(/^\/|\/$/g, "");
+    const home = !slug || slug === "index" || slug === "index.html";
+    const key = readingKey();
+    const legacy = localStorage.getItem("bgColorContent");
+    if (["black", "dark"].includes(legacy) && !localStorage.getItem("bgColorContentDark")) {
+      localStorage.setItem("bgColorContentDark", legacy);
+    }
+    const savedBackground = localStorage.getItem(key);
+    const reading = options.includes(savedBackground) ? savedBackground : dark ? "dark" : "cream";
+    const background = home ? dark ? "dark" : "white" : reading;
+    body.dataset.bgColor = background;
+    const overlay = document.getElementById("bg-overlay");
+    if (overlay) overlay.style.background = backgrounds[background][1];
+    if (size === savedSize) root.style.fontSize = sizes[size];
+    for (const key2 of Object.keys(fontColors)) body.removeAttribute("data-font-" + key2);
+    body.removeAttribute("data-bg-light");
+    body.removeAttribute("data-bg-dark");
+    const attr = color === "auto" ? dark ? "bg-dark" : "bg-light" : "font-" + color;
+    body.setAttribute("data-" + attr, "true");
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "theme-color";
+      document.head.appendChild(meta);
+    }
+    meta.content = dark ? "#161618" : "#faf8f8";
+    const menu = document.getElementById("hamburger-menu");
+    if (!menu) return;
+    fillRow(menu.querySelector(".hb-fc-row"), colors, "fc");
+    fillRow(menu.querySelector(".hb-bg-row"), options, "bg");
+    for (const [type, active] of [
+      ["sz", size],
+      ["fc", color],
+      ["bg", reading]
+    ]) {
+      for (const button of menu.querySelectorAll("button[data-" + type + "]")) {
+        const selected = button.dataset[type] === active;
+        button.classList.toggle("active", selected && (type !== "sz" || savedSize === size));
+        button.setAttribute("aria-pressed", String(selected));
+      }
+    }
+  }
+  function handleAppearanceClick(event) {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const { sz, fc, bg } = button.dataset;
+    if (sz) localStorage.setItem("fontSize", sz);
+    else if (fc) localStorage.setItem("fontColor", fc);
+    else if (bg) {
+      localStorage.setItem(readingKey(), bg);
+    } else return;
+    syncAppearance();
+  }
+
+  // quartz/static-src/custom/fonts.mjs
+  var FONT_FAMILY_KEY = "fontFamily";
+  var FONT_CACHE_NAME = "homewardbird-fonts-v1";
+  var fontOptions = [
+    // bytes：静态字体的实际文件字节数。content-length 会被 Service Worker
+    // 转发时剥离，作为进度百分比的分母兜底；替换字体文件后需同步更新。
+    { id: "lxgw", label: "落霞文楷", file: "/fonts/lxgwwenkai-regular.woff2", bytes: 1989284 },
+    { id: "noto", label: "思源黑体", file: "/fonts/noto-sans-sc-variable.woff2", bytes: 2229668 }
+  ];
+  function fontFileUrl(option) {
+    return (document.body.dataset.basepath || "") + option.file;
+  }
+  function fontButtonState(id, state, detail) {
+    var button = document.querySelector('.hb-font-manager-btn[data-font="' + id + '"]');
+    var progress = document.querySelector('.hb-font-progress[data-font="' + id + '"]');
+    var status = document.querySelector('.hb-font-status[data-font="' + id + '"]');
+    if (!button || !progress || !status) return;
+    button.disabled = state === "downloading";
+    button.classList.toggle("ready", state === "ready");
+    button.classList.toggle("active", state === "applied");
+    button.textContent = state === "downloading" ? "下载中..." : state === "ready" ? "应用" : state === "applied" ? "取消应用" : "下载";
+    progress.value = detail || (state === "ready" || state === "applied" ? 100 : 0);
+    progress.hidden = state !== "downloading";
+    status.textContent = state === "downloading" ? Math.round(detail || 0) + "%" : state === "ready" ? "已下载，请再次点击应用" : state === "applied" ? "当前使用中" : "未下载";
+  }
+  async function fontIsCached(option) {
+    if (!window.caches) return false;
+    var cache = await caches.open(FONT_CACHE_NAME);
+    return !!await cache.match(fontFileUrl(option));
+  }
+  async function downloadFont(option) {
+    var url = fontFileUrl(option);
+    var response = await fetch(url, { cache: "no-cache" });
+    if (!response.ok) throw new Error("font download failed");
+    var total = parseInt(response.headers.get("content-length") || "0", 10) || option.bytes || 0;
+    var received = 0;
+    var reader = response.body && response.body.getReader();
+    var chunks = [];
+    var lastShownPct = -1;
+    var lastShownAt = 0;
+    if (reader) {
+      while (true) {
+        var part = await reader.read();
+        if (part.done) break;
+        chunks.push(part.value);
+        received += part.value.length;
+        var pct = total ? Math.min(99, received / total * 100) : 0;
+        var now = Date.now();
+        if (pct - lastShownPct >= 1 || now - lastShownAt >= 200) {
+          lastShownPct = pct;
+          lastShownAt = now;
+          fontButtonState(option.id, "downloading", pct);
+        }
+      }
+    } else {
+      chunks.push(new Uint8Array(await response.arrayBuffer()));
+      received = chunks[0].length;
+      fontButtonState(option.id, "downloading", 100);
+    }
+    var cache = await caches.open(FONT_CACHE_NAME);
+    await cache.put(
+      url,
+      new Response(new Blob(chunks, { type: "font/woff2" }), {
+        headers: { "Content-Type": "font/woff2" }
+      })
+    );
+  }
+  var currentFace;
+  var selection = 0;
+  var downloads = /* @__PURE__ */ new Set();
+  function refreshFontButtons() {
+    for (const option of fontOptions) {
+      fontIsCached(option).catch(() => false).then((cached) => {
+        if (downloads.has(option.id)) return;
+        const active = document.documentElement.dataset.fontFamily === option.id;
+        fontButtonState(option.id, active ? "applied" : cached ? "ready" : "idle");
+      });
+    }
+  }
+  async function applyFont(option) {
+    const request = ++selection;
+    const family = "HB-" + option.id;
+    const cache = await caches.open(FONT_CACHE_NAME);
+    const response = await cache.match(fontFileUrl(option));
+    if (!response) throw Error("font is not cached");
+    const face = new FontFace(family, await response.arrayBuffer());
+    await face.load();
+    if (request !== selection) return;
+    if (currentFace) document.fonts.delete(currentFace);
+    document.fonts.add(face);
+    currentFace = face;
+    document.documentElement.dataset.fontFamily = option.id;
+    document.documentElement.style.setProperty("--hb-selected-font", '"' + family + '"', "important");
+    localStorage.setItem(FONT_FAMILY_KEY, option.id);
+  }
+  function unapplyFont() {
+    selection++;
+    if (currentFace) document.fonts.delete(currentFace);
+    currentFace = void 0;
+    delete document.documentElement.dataset.fontFamily;
+    document.documentElement.style.removeProperty("--hb-selected-font");
+    localStorage.removeItem(FONT_FAMILY_KEY);
+    refreshFontButtons();
+  }
+  function initFontManager() {
+    const saved = localStorage.getItem(FONT_FAMILY_KEY);
+    const option = fontOptions.find((item) => item.id === saved);
+    if (option) applyFont(option).then(refreshFontButtons, refreshFontButtons);
+    else refreshFontButtons();
+  }
+  async function chooseFont(id, notify) {
+    const option = fontOptions.find((item) => item.id === id);
+    if (!option || downloads.has(id)) return;
+    if (document.documentElement.dataset.fontFamily === id) return unapplyFont();
+    downloads.add(id);
+    let cached = false;
+    try {
+      cached = await fontIsCached(option);
+      if (cached) await applyFont(option);
+      else {
+        fontButtonState(id, "downloading", 0);
+        await downloadFont(option);
+      }
+    } catch {
+      notify(cached ? "字体应用失败，请刷新后重试" : "字体下载失败，请稍后重试");
+    } finally {
+      downloads.delete(id);
+      refreshFontButtons();
+    }
+  }
+
+  // quartz/static-src/custom/navigation.mjs
+  function getBp() {
+    return document.body?.dataset.basepath || "";
+  }
+  function getSlug() {
+    return window.location.pathname.replace(/^\/|\/$/g, "") || "index";
+  }
+  function highlightSection() {
+    const section = document.body.dataset.slug?.split("/")[0];
+    const links = document.querySelectorAll(".top-nav a[data-nav]");
+    let key = section === "index" ? "home" : void 0;
+    for (const link of links) {
+      if (link.getAttribute("href") === "/" + section) key = link.dataset.nav;
+    }
+    for (const link of document.querySelectorAll(
+      ".top-nav a[data-nav], .mobile-nav-menu a[data-nav], .mobile-drawer-brand[data-nav]"
+    )) {
+      if (link.dataset.nav === key) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  function injectHomeLink() {
+    var s = document.querySelector(".left.sidebar");
+    if (!s || s.querySelector(".home-link")) return;
+    var a = document.createElement("a");
+    a.className = "home-link";
+    a.href = getBp() + "/";
+    a.textContent = "羽栖";
+    s.insertBefore(a, s.firstChild);
+  }
+  function syncMobileMenu(side, tree) {
+    let head = side.querySelector(".mobile-drawer-head");
+    if (!head) {
+      head = document.createElement("div");
+      head.className = "mobile-drawer-head";
+      head.innerHTML = '<a class="mobile-drawer-brand" data-nav="home" href="' + getBp() + '/">羽栖</a>';
+      side.insertBefore(head, side.querySelector(".explorer"));
+    }
+    const menu = side.querySelector(".mobile-nav-menu");
+    if (tree?.querySelector(".tree-item-self")) {
+      menu?.remove();
+      return;
+    }
+    if (menu) return;
+    const nav = document.createElement("nav");
+    nav.className = "mobile-nav-menu";
+    nav.setAttribute("aria-label", "主导航");
+    for (const link of document.querySelectorAll('.top-nav a[data-nav]:not([data-nav="home"])')) {
+      const copy = link.cloneNode(true);
+      copy.setAttribute("href", getBp() + link.getAttribute("href"));
+      nav.appendChild(copy);
+    }
+    if (!nav.childElementCount) return;
+    head.after(nav);
+    highlightSection();
+  }
+  function hideNavItem(name) {
+    document.querySelectorAll(".left.sidebar .explorer .tree-item-self").forEach(function(el) {
+      var t = el.matches(".nav-file-title, .folder-title") ? el : el.querySelector(".nav-file-title, .folder-title");
+      if (t && t.textContent.trim() === name) {
+        var li = el.closest("li");
+        if (li) li.style.display = "none";
+      }
+    });
+  }
+  function syncDrawerFocus() {
+    const side = document.querySelector(".left.sidebar");
+    if (!side) return;
+    side.tabIndex = -1;
+    const mobile = window.matchMedia?.("(max-width: 800px)").matches;
+    const hidden = mobile ? !side.classList.contains("open") : !document.body.classList.contains("cs-page");
+    for (const item of side.querySelectorAll(
+      ".home-link, .explorer, .mobile-drawer-head, .mobile-nav-menu, .readermode"
+    )) {
+      item.inert = hidden;
+    }
+    const proxy = side.querySelector(".search-button");
+    if (proxy) proxy.tabIndex = -1;
+  }
+  var treeObserver;
+  function syncNavigation() {
+    injectHomeLink();
+    treeObserver?.disconnect();
+    const side = document.querySelector(".left.sidebar");
+    if (!side) return;
+    const tree = side.querySelector(".explorer-ul");
+    const filter = () => {
+      hideNavItem("个人博客");
+      syncMobileMenu(side, tree);
+      syncDrawerFocus();
+    };
+    filter();
+    if (!tree) return;
+    treeObserver = new MutationObserver(filter);
+    treeObserver.observe(tree, { childList: true });
+  }
+
+  // quartz/static-src/custom/toast.mjs
+  var _toastTimer = null;
+  function showToast(text, link, dur = 5e3) {
+    const cls = "toast-notification";
+    var old = document.querySelector("." + cls);
+    if (old) old.remove();
+    if (_toastTimer) {
+      clearTimeout(_toastTimer);
+      _toastTimer = null;
+    }
+    var t = document.createElement("div");
+    t.className = cls;
+    var base = "position:fixed;bottom:calc(6rem + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:10050;background:rgba(255,255,255,0.85);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.3);border-radius:14px;padding:0.85rem 1.5rem;font-size:0.92rem;color:var(--dark);opacity:0;transition:opacity 0.4s ease;pointer-events:auto;box-shadow:0 8px 32px rgba(0,0,0,0.12)";
+    t.style.cssText = base;
+    if (link) {
+      const a = document.createElement("a");
+      a.href = link;
+      a.style.cssText = "color:var(--secondary);font-weight:600;text-decoration:none";
+      a.textContent = text;
+      t.appendChild(a);
+    } else {
+      t.textContent = text;
+    }
+    t.setAttribute("role", "status");
+    t.style.maxWidth = "90vw";
+    t.style.transform = "translateX(-50%) translateY(16px)";
+    t.style.display = "flex";
+    t.style.alignItems = "center";
+    t.style.gap = "0.8rem";
+    const close = document.createElement("button");
+    close.type = "button";
+    close.setAttribute("aria-label", "关闭提示");
+    close.textContent = "×";
+    close.style.cssText = "background:none;border:none;font-size:1.2rem;cursor:pointer;opacity:0.5;padding:0;line-height:1;flex-shrink:0";
+    close.onclick = () => {
+      clearTimeout(_toastTimer);
+      t.remove();
+    };
+    t.appendChild(close);
+    document.body.appendChild(t);
+    requestAnimationFrame(function() {
+      t.style.opacity = "1";
+      t.style.transform = "translateX(-50%)";
+    });
+    _toastTimer = setTimeout(function() {
+      t.style.opacity = "0";
+      _toastTimer = setTimeout(function() {
+        if (t.parentNode) t.remove();
+      }, 400);
+    }, dur);
+  }
+
+  // quartz/static-src/custom/install.mjs
+  var deferredPwaInstall = null;
+  window.addEventListener("beforeinstallprompt", function(event) {
+    event.preventDefault();
+    deferredPwaInstall = event;
+    syncPwaInstallButton();
+  });
+  window.addEventListener("appinstalled", function() {
+    deferredPwaInstall = null;
+    syncPwaInstallButton();
+    showPwaInstallMessage("已安装到桌面。");
+  });
+  function syncPwaInstallButton() {
+    var button = document.getElementById("pwa-install-btn");
+    if (!button) return;
+    var installed = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    button.disabled = !!installed;
+    button.textContent = installed ? "已安装" : deferredPwaInstall ? "安装" : "查看方法";
+  }
+  function showPwaInstallMessage(message) {
+    var help = document.getElementById("pwa-install-help");
+    if (!help) return;
+    help.textContent = message;
+    help.hidden = false;
+  }
+  function installPwa() {
+    if (deferredPwaInstall) {
+      var promptEvent = deferredPwaInstall;
+      deferredPwaInstall = null;
+      syncPwaInstallButton();
+      promptEvent.prompt();
+      promptEvent.userChoice.then(function(choice) {
+        if (choice.outcome === "accepted") showPwaInstallMessage("已开始安装，可从桌面打开。");
+        else showPwaInstallMessage("安装已取消；需要时可再次点击地址栏的安装图标。");
+      });
+      return;
+    }
+    var ua = navigator.userAgent || "";
+    var isIOS = /iPhone|iPad|iPod/i.test(ua) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+    if (isIOS) {
+      showPwaInstallMessage("Safari 中点分享按钮，再选“添加到主屏幕”。");
+    } else if (/Android/i.test(ua)) {
+      showPwaInstallMessage("浏览器菜单 ⋮ →“安装应用”或“添加到主屏幕”。");
+    } else if (/Macintosh|Mac OS X/i.test(ua) && /Safari/i.test(ua) && !/Chrome|CriOS|Edg/i.test(ua)) {
+      showPwaInstallMessage("Safari 菜单栏中选“文件”→“添加到程序坞”。");
+    } else if (/Firefox/i.test(ua)) {
+      showPwaInstallMessage("此浏览器不支持安装为应用；可用 Chrome 或 Edge 打开后安装。");
+    } else {
+      showPwaInstallMessage(
+        "Chrome：点地址栏安装图标或在菜单中选“安装页面为应用”；Edge：菜单 →“应用”→“将此网站安装为应用”。"
+      );
+    }
+  }
+
+  // quartz/static-src/custom/settings.mjs
+  function buildMenuHTML() {
+    var fHtml = [
+      { sz: "small", l: "A⁻" },
+      { sz: "medium", l: "A" },
+      { sz: "large", l: "A⁺" }
+    ].map(function(b) {
+      return '<button class="hb-font-btn" data-sz="' + b.sz + '">' + b.l + "</button>";
+    }).join("");
+    return [
+      '<div class="hb-header">',
+      '<div class="hb-title">设置</div>',
+      '<button id="hamburger-close-btn" class="hb-close-btn" type="button" aria-label="关闭菜单">✕</button>',
+      "</div>",
+      '<div class="hb-section hb-install-section">',
+      '<div class="hb-install-card">',
+      '<img class="hb-install-icon" src="' + getBp() + '/static/pwa-icon-192-v19.png" alt="" aria-hidden="true">',
+      '<div class="hb-install-copy"><strong>羽栖</strong><span>安装到桌面</span></div>',
+      '<button id="pwa-install-btn" class="hb-install-btn" type="button">安装</button>',
+      "</div>",
+      '<div id="pwa-install-help" class="hb-install-help" role="status" aria-live="polite" hidden></div>',
+      "</div>",
+      '<div class="hb-section"><div class="hb-title">🔅 外观</div>',
+      '<div class="hb-sub">字体大小</div><div class="hb-row">',
+      fHtml,
+      "</div>",
+      '<div class="hb-sub">文字颜色</div><div class="hb-row hb-fc-row"></div>',
+      '<div class="hb-sub">阅读页背景</div><div class="hb-row hb-bg-row"></div>',
+      "</div>",
+      '<div class="hb-section hb-font-manager"><button class="hb-title hb-font-manager-toggle" type="button" aria-expanded="false">字体管理<span aria-hidden="true">⌄</span></button>',
+      '<div class="hb-font-manager-list" hidden>',
+      fontOptions.map(function(o) {
+        return '<div class="hb-font-item"><div><strong>' + o.label + '</strong><span class="hb-font-status" data-font="' + o.id + '">未下载</span></div><button class="hb-font-manager-btn" type="button" data-font="' + o.id + '">下载</button><progress class="hb-font-progress" data-font="' + o.id + '" max="100" value="0" hidden></progress></div>';
+      }).join(""),
+      "</div></div>"
+    ].join("");
+  }
+
+  // quartz/static-src/custom/panels.mjs
+  var _handlerSet = /* @__PURE__ */ new WeakSet();
+  function rebuildUI() {
+    var bar = document.getElementById("top-bar");
+    if (!bar) return;
+    var tbt = bar.querySelector(".top-bar-title");
+    if (tbt) tbt.textContent = document.title || "羽栖";
+    if (!document.getElementById("hamburger-menu")) {
+      var menu = document.createElement("div");
+      menu.id = "hamburger-menu";
+      menu.inert = true;
+      menu.innerHTML = buildMenuHTML();
+      menu.addEventListener("click", function(e) {
+        e.stopPropagation();
+        handleAppearanceClick(e);
+        const font = e.target.closest(".hb-font-manager-btn");
+        if (font) chooseFont(font.dataset.font, showToast);
+      });
+      document.body.appendChild(menu);
+      var backdrop = document.createElement("div");
+      backdrop.id = "hamburger-backdrop";
+      document.body.appendChild(backdrop);
+    }
+    if (!document.getElementById("sidebar-backdrop")) {
+      var sidebarBackdrop = document.createElement("div");
+      sidebarBackdrop.id = "sidebar-backdrop";
+      sidebarBackdrop.setAttribute("aria-hidden", "true");
+      document.body.appendChild(sidebarBackdrop);
+    }
+    attachHandlers();
+  }
+  function attachHandlers() {
+    var sidebar = document.querySelector(".left.sidebar");
+    const search = sidebar?.querySelector(".search-button");
+    if (search && !_handlerSet.has(search)) {
+      _handlerSet.add(search);
+      const observer = new MutationObserver(() => {
+        if (search.isConnected && search.getAttribute("aria-expanded") === "false")
+          document.getElementById("tb-search-btn")?.focus({ preventScroll: true });
+      });
+      observer.observe(search, { attributes: true, attributeFilter: ["aria-expanded"] });
+    }
+    if (sidebar) {
+      var sidebarCloseBtn = sidebar.querySelector("#sidebar-close-btn");
+      if (!sidebarCloseBtn) {
+        sidebarCloseBtn = document.createElement("button");
+        sidebarCloseBtn.id = "sidebar-close-btn";
+        sidebarCloseBtn.type = "button";
+        sidebarCloseBtn.className = "sidebar-close-btn";
+        sidebarCloseBtn.setAttribute("aria-label", "关闭导航");
+        sidebarCloseBtn.textContent = "✕";
+        sidebar.insertBefore(sidebarCloseBtn, sidebar.firstChild);
+      }
+      if (!_handlerSet.has(sidebarCloseBtn)) {
+        _handlerSet.add(sidebarCloseBtn);
+        sidebarCloseBtn.addEventListener("click", function(e) {
+          e.stopPropagation();
+          closeSidebar();
+        });
+      }
+    }
+    var sidebarBackdrop = document.getElementById("sidebar-backdrop");
+    if (sidebarBackdrop && !_handlerSet.has(sidebarBackdrop)) {
+      _handlerSet.add(sidebarBackdrop);
+      sidebarBackdrop.addEventListener("click", function() {
+        closeSidebar();
+      });
+    }
+    var fontToggle = document.querySelector(".hb-font-manager-toggle");
+    var fontList = document.querySelector(".hb-font-manager-list");
+    if (fontToggle && fontList && !_handlerSet.has(fontToggle)) {
+      _handlerSet.add(fontToggle);
+      fontToggle.addEventListener("click", function() {
+        var expanded = fontToggle.getAttribute("aria-expanded") === "true";
+        fontToggle.setAttribute("aria-expanded", expanded ? "false" : "true");
+        fontList.hidden = expanded;
+      });
+    }
+    var pwaInstallButton = document.getElementById("pwa-install-btn");
+    if (pwaInstallButton && !_handlerSet.has(pwaInstallButton)) {
+      _handlerSet.add(pwaInstallButton);
+      pwaInstallButton.addEventListener("click", installPwa);
+    }
+    syncPwaInstallButton();
+    var closeBtn = document.getElementById("hamburger-close-btn");
+    if (closeBtn && !_handlerSet.has(closeBtn)) {
+      _handlerSet.add(closeBtn);
+      closeBtn.addEventListener("click", function(e) {
+        e.stopPropagation();
+        closeHamburger();
+      });
+    }
+    ;
+    [
+      [
+        "#nav-toggle-btn",
+        "click",
+        function(e) {
+          e.stopPropagation();
+          toggleSidebar();
+        }
+      ],
+      [
+        "#tb-search-btn",
+        "click",
+        function() {
+          var b = document.querySelector(".search-button");
+          if (b) b.click();
+        }
+      ],
+      [
+        "#tb-theme-btn",
+        "click",
+        function() {
+          var b = document.querySelector("button.darkmode");
+          if (!b) return;
+          var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          var root = document.documentElement;
+          if (!document.startViewTransition || reduce) {
+            b.click();
+            return;
+          }
+          if (root.classList.contains("hb-theme-vt")) return;
+          var r = this.getBoundingClientRect();
+          var x = r.left + r.width / 2;
+          var y = r.top + r.height / 2;
+          var endR = Math.hypot(
+            Math.max(x, window.innerWidth - x),
+            Math.max(y, window.innerHeight - y)
+          );
+          root.style.setProperty("--hb-theme-vt-x", x + "px");
+          root.style.setProperty("--hb-theme-vt-y", y + "px");
+          root.classList.add("hb-theme-vt");
+          var vt;
+          try {
+            vt = document.startViewTransition(function() {
+              b.click();
+            });
+          } catch (e) {
+            root.classList.remove("hb-theme-vt");
+            root.style.removeProperty("--hb-theme-vt-x");
+            root.style.removeProperty("--hb-theme-vt-y");
+            b.click();
+            return;
+          }
+          function cleanupThemeVt() {
+            root.classList.remove("hb-theme-vt");
+            root.style.removeProperty("--hb-theme-vt-x");
+            root.style.removeProperty("--hb-theme-vt-y");
+          }
+          vt.finished.then(cleanupThemeVt, cleanupThemeVt);
+          vt.ready.then(function() {
+            root.animate(
+              {
+                clipPath: [
+                  "circle(0px at " + x + "px " + y + "px)",
+                  "circle(" + endR + "px at " + x + "px " + y + "px)"
+                ]
+              },
+              {
+                duration: 480,
+                easing: "cubic-bezier(.4,0,.2,1)",
+                fill: "forwards",
+                pseudoElement: "::view-transition-new(root)"
+              }
+            );
+          }).catch(function() {
+          });
+        }
+      ]
+    ].forEach(function(a) {
+      var el = document.querySelector(a[0]);
+      if (el && !_handlerSet.has(el)) {
+        _handlerSet.add(el);
+        el.addEventListener(a[1], a[2]);
+      }
+    });
+  }
+  var _hbDelegateBound = false;
+  function bindHamburgerDelegate() {
+    if (_hbDelegateBound) return;
+    _hbDelegateBound = true;
+    document.addEventListener("click", function(e) {
+      var btn = e.target && e.target.closest ? e.target.closest("#hamburger-btn") : null;
+      if (btn) {
+        e.stopPropagation();
+        toggleHamburger();
+        return;
+      }
+      var menu = document.getElementById("hamburger-menu");
+      var bar = document.getElementById("top-bar");
+      if (menu && menu.classList.contains("open")) {
+        var inMenu = e.target && menu.contains(e.target);
+        var inBar = e.target && bar && bar.contains(e.target);
+        if (!inMenu && !inBar) closeHamburger();
+      }
+    });
+  }
+  function isMobileUI() {
+    return window.matchMedia && window.matchMedia("(max-width: 800px)").matches;
+  }
+  var _hbLastFocus = null;
+  function saveFocus() {
+    var a = document.activeElement;
+    _hbLastFocus = a && a !== document.body ? a : null;
+  }
+  function restoreFocus() {
+    if (_hbLastFocus && document.contains(_hbLastFocus)) {
+      try {
+        _hbLastFocus.focus();
+      } catch (e) {
+      }
+    }
+    _hbLastFocus = null;
+  }
+  function focusPanel(panel) {
+    if (!panel) return;
+    var first = panel.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])');
+    if (first) {
+      try {
+        first.focus();
+      } catch (e) {
+      }
+    }
+  }
+  var _navToggleSVG = {
+    menu: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="15" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="15" y2="18"></line></svg>',
+    close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
+  };
+  function setNavToggleIcon(open) {
+    var btn = document.getElementById("nav-toggle-btn");
+    if (!btn) return;
+    btn.classList.toggle("is-open", !!open);
+    btn.setAttribute("aria-expanded", String(open));
+    if (btn.dataset.iconOpen !== String(open)) {
+      btn.innerHTML = open ? _navToggleSVG.close : _navToggleSVG.menu;
+      btn.dataset.iconOpen = String(open);
+    }
+    btn.setAttribute("aria-label", open ? "关闭导航" : "导航");
+  }
+  function setSidebarBackdrop(open) {
+    var bd = document.getElementById("sidebar-backdrop");
+    if (!bd) return;
+    bd.classList.toggle("open", !!open);
+    bd.setAttribute("aria-hidden", open ? "false" : "true");
+  }
+  function toggleMobileDrawer(forceOpen) {
+    var sidebar = document.querySelector(".left.sidebar");
+    var wasOpen = sidebar?.classList.contains("open");
+    var open = forceOpen === void 0 ? !wasOpen : forceOpen;
+    if (open && !sidebar) return;
+    if (open && document.querySelector("#hamburger-menu.open")) closeHamburger();
+    sidebar?.classList.toggle("open", open);
+    syncDrawerFocus();
+    setNavToggleIcon(open);
+    setSidebarBackdrop(open);
+    document.documentElement.classList.toggle("mobile-no-scroll", open);
+    if (open) {
+      saveFocus();
+      focusPanel(sidebar.querySelector(".mobile-drawer-head") || sidebar);
+    } else if (wasOpen) {
+      restoreFocus();
+    }
+    updateScrollLock();
+  }
+  function toggleHamburger() {
+    var m = document.getElementById("hamburger-menu");
+    if (!m) return;
+    if (document.querySelector(".left.sidebar.open")) closeSidebar();
+    var open = m.classList.toggle("open");
+    m.inert = !open;
+    var btn = document.querySelector("#hamburger-btn");
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    var bd = document.getElementById("hamburger-backdrop");
+    if (bd) bd.classList.toggle("open", open);
+    if (open) {
+      saveFocus();
+      focusPanel(m);
+    } else {
+      restoreFocus();
+    }
+    updateScrollLock();
+  }
+  function closeHamburger() {
+    var m = document.getElementById("hamburger-menu");
+    if (m) {
+      m.classList.remove("open");
+      m.inert = true;
+    }
+    var bd = document.getElementById("hamburger-backdrop");
+    if (bd) bd.classList.remove("open");
+    var btn = document.querySelector("#hamburger-btn");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+    restoreFocus();
+    updateScrollLock();
+  }
+  function updateScrollLock() {
+    var sidebarOpen = document.querySelector(".left.sidebar")?.classList.contains("open");
+    var menuOpen = document.getElementById("hamburger-menu")?.classList.contains("open");
+    var locked = sidebarOpen || menuOpen;
+    document.body.style.overflow = locked ? "hidden" : "";
+    document.documentElement.style.overflow = locked ? "hidden" : "";
+  }
+  function toggleSidebar() {
+    var s = document.querySelector(".left.sidebar");
+    if (!s) return;
+    if (isMobileUI()) {
+      toggleMobileDrawer();
+      return;
+    }
+    var tb = document.querySelector(".explorer .desktop-explorer");
+    if (tb) tb.click();
+  }
+  function closeSidebar() {
+    toggleMobileDrawer(false);
+  }
+  function initMobilePanel() {
+    if (!window.matchMedia) return;
+    var mobile = window.matchMedia("(max-width: 800px)");
+    mobile.addEventListener("change", closeSidebar);
+    if (mobile.matches) closeSidebar();
+  }
+  document.addEventListener("keydown", function(e) {
+    if (e.key !== "Escape") return;
+    if (document.querySelector("#hamburger-menu.open")) closeHamburger();
+    else if (document.querySelector(".left.sidebar.open")) closeSidebar();
+  });
+  function activeTrapContainer() {
+    if (isMobileUI()) {
+      var s = document.querySelector(".left.sidebar.open");
+      if (s) return s;
+    }
+    var m = document.getElementById("hamburger-menu");
+    if (m && m.classList.contains("open")) return m;
+    return null;
+  }
+  function trapFocusables(container) {
+    return Array.prototype.slice.call(
+      container.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter(function(el) {
+      return el.offsetParent !== null || el === document.activeElement;
+    });
+  }
+  document.addEventListener("keydown", function(e) {
+    if (e.key !== "Tab") return;
+    var c = activeTrapContainer();
+    if (!c) return;
+    var f = trapFocusables(c);
+    if (!f.length) return;
+    var first = f[0];
+    var last = f[f.length - 1];
+    var active = document.activeElement;
+    if (e.shiftKey) {
+      if (active === first || !c.contains(active)) {
+        e.preventDefault();
+        last.focus();
+      }
+    } else if (active === last || !c.contains(active)) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+  function resetPanels() {
+    rebuildUI();
+    closeHamburger();
+    closeSidebar();
+  }
+  function initPanels() {
+    rebuildUI();
+    initMobilePanel();
+    bindHamburgerDelegate();
+    document.addEventListener("click", function(e) {
+      var sidebar = document.querySelector(".left.sidebar");
+      var navT = document.querySelector("#nav-toggle-btn");
+      var hb = document.querySelector("#hamburger-btn");
+      var inHb = hb && e.target && hb.contains(e.target);
+      var inExplorer = e.target && e.target.closest && e.target.closest(".explorer");
+      if (!inHb && !inExplorer && sidebar && sidebar.classList.contains("open") && !sidebar.contains(e.target) && navT && !navT.contains(e.target)) {
+        closeSidebar();
+      }
+    });
+  }
+
+  // quartz/static-src/custom/scroll.mjs
+  var desktopQuery = window.matchMedia?.("(min-width: 801px)");
+  var _tbLastY = 0;
+  function topbarScroll(y) {
+    var bar = document.getElementById("top-bar");
+    if (!bar) return;
+    bar.classList.toggle("scrolled", y > 6);
+    var desktop = desktopQuery?.matches;
+    if (!desktop) {
+      bar.classList.remove("tb-hidden");
+      _tbLastY = y;
+      return;
+    }
+    var dy = y - _tbLastY;
+    if (y <= 120) bar.classList.remove("tb-hidden");
+    else if (dy > 4) bar.classList.add("tb-hidden");
+    else if (dy < -4) bar.classList.remove("tb-hidden");
+    _tbLastY = y;
+  }
+  function initBackToTop() {
+    if (document.getElementById("back-to-top")) return;
+    var btn = document.createElement("button");
+    btn.id = "back-to-top";
+    btn.type = "button";
+    btn.setAttribute("aria-label", "回到顶部");
+    btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+    document.body.appendChild(btn);
+    btn.addEventListener("click", function() {
+      try {
+        window.scrollTo({ top: 0 });
+      } catch (e) {
+        window.scrollTo(0, 0);
+      }
+    });
+  }
+  function ensureReadingProgress() {
+    var slug = getSlug();
+    try {
+      slug = decodeURIComponent(slug);
+    } catch (e) {
+    }
+    slug = slug.replace(/\.html$/, "");
+    var noBar = ["index", "个人博客", "关于", "留言", "tags"];
+    var isArticle = slug !== "404" && !slug.endsWith("/index") && noBar.indexOf(slug.split("/")[0]) === -1;
+    var el = document.getElementById("reading-progress");
+    if (isArticle) {
+      if (!el) {
+        var d = document.createElement("div");
+        d.id = "reading-progress";
+        document.body.appendChild(d);
+      }
+    } else if (el && el.parentNode) {
+      el.parentNode.removeChild(el);
+    }
+  }
+  var pending = false;
+  function scheduleScroll() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const progress = document.getElementById("reading-progress");
+      const root = document.documentElement;
+      const max = progress ? root.scrollHeight - root.clientHeight : 0;
+      topbarScroll(y);
+      document.getElementById("back-to-top")?.classList.toggle("show", y > 500);
+      if (progress)
+        progress.style.transform = "scaleX(" + (max > 0 ? Math.min(1, Math.max(0, y / max)) : 0) + ")";
+    });
+  }
+  var layoutObserver;
+  function refresh() {
+    initBackToTop();
+    ensureReadingProgress();
+    layoutObserver?.disconnect();
+    if (window.ResizeObserver && document.getElementById("reading-progress")) {
+      layoutObserver ?? (layoutObserver = new ResizeObserver(scheduleScroll));
+      layoutObserver.observe(document.body);
+    }
+    scheduleScroll();
+  }
+  function initScroll() {
+    window.addEventListener("scroll", scheduleScroll, { passive: true });
+    window.addEventListener("resize", scheduleScroll, { passive: true });
+    window.addEventListener("pageshow", scheduleScroll);
+    document.addEventListener("nav", refresh);
+    document.addEventListener("render", scheduleScroll);
+    refresh();
+  }
+
+  // quartz/static-src/custom/quotes.mjs
+  var RECENT_QUOTES_KEY = "homewardbird-recent-quotes";
+  var RECENT_QUOTES_LIMIT = 5;
+  function debugSeason() {
+    var m = /[?&]season=(spring|summer|autumn|winter)/.exec(window.location.search);
+    return m ? m[1] : null;
+  }
+  function debugDate() {
+    var m = /[?&]date=(\d{4})-(\d{1,2})-(\d{1,2})/.exec(window.location.search);
+    if (!m) return null;
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function currentDate() {
+    return debugDate() || /* @__PURE__ */ new Date();
+  }
+  function seasonNow(date) {
+    var forced = debugSeason();
+    if (forced) return forced;
+    var d = date || currentDate();
+    var md = (d.getMonth() + 1) * 100 + d.getDate();
+    if (md >= 1107 || md < 204) return "winter";
+    if (md < 505) return "spring";
+    if (md < 807) return "summer";
+    return "autumn";
+  }
+  var LUNAR_INFO = [
+    19416,
+    19168,
+    42352,
+    21717,
+    53856,
+    55632,
+    91476,
+    22176,
+    39632,
+    21970,
+    19168,
+    42422,
+    42192,
+    53840,
+    119381,
+    46400,
+    54944,
+    44450,
+    38320,
+    84343,
+    18800,
+    42160,
+    46261,
+    27216,
+    27968,
+    109396,
+    11104,
+    38256,
+    21234,
+    18800,
+    25958,
+    54432,
+    59984,
+    28309,
+    23248,
+    11104,
+    100067,
+    37600,
+    116951,
+    51536,
+    54432,
+    120998,
+    46416,
+    22176,
+    107956,
+    9680,
+    37584,
+    53938,
+    43344,
+    46423,
+    27808,
+    46416,
+    86869,
+    19872,
+    42416,
+    83315,
+    21168,
+    43432,
+    59728,
+    27296,
+    44710,
+    43856,
+    19296,
+    43748,
+    42352,
+    21088,
+    62051,
+    55632,
+    23383,
+    22176,
+    38608,
+    19925,
+    19152,
+    42192,
+    54484,
+    53840,
+    54616,
+    46400,
+    46752,
+    103846,
+    38320,
+    18864,
+    43380,
+    42160,
+    45690,
+    27216,
+    27968,
+    44870,
+    43872,
+    38256,
+    19189,
+    18800,
+    25776,
+    29859,
+    59984,
+    27480,
+    23232,
+    43872,
+    38613,
+    37600,
+    51552,
+    55636,
+    54432,
+    55888,
+    30034,
+    22176,
+    43959,
+    9680,
+    37584,
+    51893,
+    43344,
+    46240,
+    47780,
+    44368,
+    21977,
+    19360,
+    42416,
+    86390,
+    21168,
+    43312,
+    31060,
+    27296,
+    44368,
+    23378,
+    19296,
+    42726,
+    42208,
+    53856,
+    60005,
+    54576,
+    23200,
+    30371,
+    38608,
+    19195,
+    19152,
+    42192,
+    118966,
+    53840,
+    54560,
+    56645,
+    46496,
+    22224,
+    21938,
+    18864,
+    42359,
+    42160,
+    43600,
+    111189,
+    27936,
+    44448,
+    84835,
+    37744,
+    18936,
+    18800,
+    25776,
+    92326,
+    59984,
+    27424,
+    108228,
+    43744,
+    37600,
+    53987,
+    51552,
+    54615,
+    54432,
+    55888,
+    23893,
+    22176,
+    42704,
+    21972,
+    21200,
+    43448,
+    43344,
+    46240,
+    46758,
+    44368,
+    21920,
+    43940,
+    42416,
+    21168,
+    45683,
+    26928,
+    29495,
+    27296,
+    44368,
+    84821,
+    19296,
+    42352,
+    21732,
+    53600,
+    59752,
+    54560,
+    55968,
+    92838,
+    22224,
+    19168,
+    43476,
+    42192,
+    53584,
+    62034,
+    54560
+  ];
+  function lunarLeapMonth(y) {
+    return LUNAR_INFO[y - 1900] & 15;
+  }
+  function lunarLeapDays(y) {
+    if (!lunarLeapMonth(y)) return 0;
+    return LUNAR_INFO[y - 1900] & 65536 ? 30 : 29;
+  }
+  function lunarMonthDays(y, m) {
+    return LUNAR_INFO[y - 1900] & 65536 >> m ? 30 : 29;
+  }
+  function lunarYearDays(y) {
+    var sum = 348;
+    for (var i = 32768; i > 8; i >>= 1) sum += LUNAR_INFO[y - 1900] & i ? 1 : 0;
+    return sum + lunarLeapDays(y);
+  }
+  function solarToLunar(y, m, d) {
+    var offset = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(1900, 0, 31)) / 864e5);
+    var i, temp = 0;
+    for (i = 1900; i < 2101 && offset > 0; i++) {
+      temp = lunarYearDays(i);
+      offset -= temp;
+    }
+    if (offset < 0) {
+      offset += temp;
+      i--;
+    }
+    var year = i;
+    var leap = lunarLeapMonth(i);
+    var isLeap = false;
+    for (i = 1; i < 13 && offset > 0; i++) {
+      if (leap > 0 && i === leap + 1 && !isLeap) {
+        --i;
+        isLeap = true;
+        temp = lunarLeapDays(year);
+      } else {
+        temp = lunarMonthDays(year, i);
+      }
+      if (isLeap && i === leap + 1) isLeap = false;
+      offset -= temp;
+    }
+    if (offset === 0 && leap > 0 && i === leap + 1) {
+      if (isLeap) {
+        isLeap = false;
+      } else {
+        isLeap = true;
+        --i;
+      }
+    }
+    if (offset < 0) {
+      offset += temp;
+      --i;
+    }
+    return { y: year, m: i, d: offset + 1, leap: isLeap };
+  }
+  var SOLAR_HOLIDAYS = [
+    { key: "holiday:new-year", from: [1, 1], to: [1, 1] },
+    { key: "holiday:labour", from: [5, 1], to: [5, 1] },
+    { key: "holiday:national-day", from: [10, 1], to: [10, 1] }
+  ];
+  var SOLAR_TERMS = {
+    "term:小寒": [
+      [1, 5],
+      [1, 6]
+    ],
+    "term:大寒": [
+      [1, 20],
+      [1, 21]
+    ],
+    "term:立春": [
+      [2, 3],
+      [2, 4],
+      [2, 5]
+    ],
+    "term:雨水": [
+      [2, 18],
+      [2, 19],
+      [2, 20]
+    ],
+    "term:惊蛰": [
+      [3, 5],
+      [3, 6]
+    ],
+    "term:春分": [
+      [3, 20],
+      [3, 21]
+    ],
+    "term:清明": [
+      [4, 4],
+      [4, 5]
+    ],
+    "term:谷雨": [
+      [4, 19],
+      [4, 20],
+      [4, 21]
+    ],
+    "term:立夏": [
+      [5, 5],
+      [5, 6]
+    ],
+    "term:小满": [
+      [5, 20],
+      [5, 21],
+      [5, 22]
+    ],
+    "term:芒种": [
+      [6, 5],
+      [6, 6]
+    ],
+    "term:夏至": [
+      [6, 21],
+      [6, 22]
+    ],
+    "term:小暑": [
+      [7, 6],
+      [7, 7],
+      [7, 8]
+    ],
+    "term:大暑": [
+      [7, 22],
+      [7, 23],
+      [7, 24]
+    ],
+    "term:立秋": [
+      [8, 7],
+      [8, 8]
+    ],
+    "term:处暑": [
+      [8, 22],
+      [8, 23],
+      [8, 24]
+    ],
+    "term:白露": [
+      [9, 7],
+      [9, 8]
+    ],
+    "term:秋分": [
+      [9, 22],
+      [9, 23],
+      [9, 24]
+    ],
+    "term:寒露": [
+      [10, 8],
+      [10, 9]
+    ],
+    "term:霜降": [
+      [10, 23],
+      [10, 24]
+    ],
+    "term:立冬": [
+      [11, 7],
+      [11, 8]
+    ],
+    "term:小雪": [
+      [11, 22],
+      [11, 23]
+    ],
+    "term:大雪": [
+      [12, 6],
+      [12, 7],
+      [12, 8]
+    ],
+    "term:冬至": [
+      [12, 21],
+      [12, 22],
+      [12, 23]
+    ]
+  };
+  var LUNAR_HOLIDAYS = [
+    { key: "holiday:spring-festival", m: 1, d: 1, span: 3 },
+    { key: "holiday:lantern", m: 1, d: 15 },
+    { key: "holiday:dragon-boat", m: 5, d: 5 },
+    { key: "holiday:qixi", m: 7, d: 7 },
+    { key: "holiday:mid-autumn", m: 8, d: 15 },
+    { key: "holiday:double-ninth", m: 9, d: 9 },
+    { key: "holiday:laba", m: 12, d: 8 }
+  ];
+  function activeOccasions(date) {
+    var y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate();
+    var keys = [];
+    for (var i = 0; i < SOLAR_HOLIDAYS.length; i++) {
+      var h = SOLAR_HOLIDAYS[i];
+      var afterFrom = m > h.from[0] || m === h.from[0] && d >= h.from[1];
+      var beforeTo = m < h.to[0] || m === h.to[0] && d <= h.to[1];
+      if (afterFrom && beforeTo) keys.push(h.key);
+    }
+    for (var term in SOLAR_TERMS) {
+      var days = SOLAR_TERMS[term];
+      for (var j = 0; j < days.length; j++) {
+        if (days[j][0] === m && days[j][1] === d) {
+          keys.push(term);
+          break;
+        }
+      }
+    }
+    var lunar = solarToLunar(y, m, d);
+    if (!lunar.leap) {
+      for (var k = 0; k < LUNAR_HOLIDAYS.length; k++) {
+        var lh = LUNAR_HOLIDAYS[k];
+        if (lunar.m === lh.m && lunar.d >= lh.d && lunar.d < lh.d + (lh.span || 1)) {
+          keys.push(lh.key);
+          break;
+        }
+      }
+    }
+    var tomorrow = new Date(y, m - 1, d + 1);
+    var nl = solarToLunar(tomorrow.getFullYear(), tomorrow.getMonth() + 1, tomorrow.getDate());
+    if (nl.m === 1 && nl.d === 1 && !nl.leap) keys.push("holiday:new-year-eve");
+    return keys;
+  }
+  function pickFromPool(pool, rand) {
+    return pool[Math.floor(rand() * pool.length)];
+  }
+  function pickQuote(qs, date, rand, recentlyShown) {
+    if (!qs || !qs.length) return null;
+    date = date || currentDate();
+    rand = rand || Math.random;
+    var season = seasonNow(date);
+    var occasions = activeOccasions(date);
+    var occasionPool = [], seasonPool = [], generalPool = [];
+    for (var i = 0; i < qs.length; i++) {
+      var q = qs[i];
+      var tags = q.tags || [];
+      if (!tags.length) {
+        generalPool.push(q);
+        continue;
+      }
+      var hitOccasion = false;
+      var hasOccasionTag = false;
+      for (var j = 0; j < tags.length; j++) {
+        if (tags[j].indexOf("holiday:") === 0 || tags[j].indexOf("term:") === 0) {
+          hasOccasionTag = true;
+          if (occasions.indexOf(tags[j]) !== -1) hitOccasion = true;
+        }
+      }
+      if (hitOccasion) occasionPool.push(q);
+      else if (!hasOccasionTag && tags.indexOf(season) !== -1) seasonPool.push(q);
+    }
+    var eligiblePool = occasionPool.concat(seasonPool, generalPool);
+    if (!eligiblePool.length) eligiblePool = qs;
+    if (recentlyShown && recentlyShown.length) {
+      var unseenPool = eligiblePool.filter(function(q2) {
+        return recentlyShown.indexOf(q2.text) === -1;
+      });
+      if (unseenPool.length) eligiblePool = unseenPool;
+    }
+    return pickFromPool(eligiblePool, rand);
+  }
+  function getRecentQuoteTexts() {
+    var saved = localStorage.getItem(RECENT_QUOTES_KEY);
+    if (!saved) return [];
+    var texts;
+    try {
+      texts = JSON.parse(saved);
+    } catch (error) {
+      console.warn("Invalid recent quote history; clearing it.", error);
+      localStorage.removeItem(RECENT_QUOTES_KEY);
+      return [];
+    }
+    if (!Array.isArray(texts) || texts.some(function(text) {
+      return typeof text !== "string";
+    })) {
+      console.warn("Invalid recent quote history; clearing it.");
+      localStorage.removeItem(RECENT_QUOTES_KEY);
+      return [];
+    }
+    return texts.slice(-RECENT_QUOTES_LIMIT);
+  }
+  function pickDailyQuote(qs, rand) {
+    var recent = getRecentQuoteTexts();
+    var quote = pickQuote(qs, void 0, rand, recent);
+    if (!quote) return null;
+    recent.push(quote.text);
+    localStorage.setItem(RECENT_QUOTES_KEY, JSON.stringify(recent.slice(-RECENT_QUOTES_LIMIT)));
+    return quote;
+  }
+  window.__quoteApi = {
+    pickQuote,
+    pickDailyQuote,
+    activeOccasions,
+    seasonNow,
+    solarToLunar
+  };
+  var pending2;
+  var target;
+  async function fetchQuotes(base) {
+    const initial = window.__hbQuoteRequest;
+    delete window.__hbQuoteRequest;
+    const response = await (initial ?? fetch(base + "/quotes.json", { signal: AbortSignal.timeout?.(5e3) }));
+    if (!response?.ok) throw Error("quotes unavailable");
+    const quotes = await response.json();
+    if (!Array.isArray(quotes) || !quotes.length) throw Error("empty quotes");
+    return quotes;
+  }
+  async function loadDailyQuote(base) {
+    const el = document.getElementById("random-quote");
+    if (!el || target === el) return;
+    target = el;
+    pending2 ?? (pending2 = fetchQuotes(base).catch(() => {
+      pending2 = void 0;
+      return null;
+    }));
+    const quotes = await pending2;
+    if (el !== target || !el.isConnected) return;
+    const offline = navigator.onLine === false;
+    const recent = offline && getRecentQuoteTexts().at(-1);
+    const previous = recent && quotes?.find((item) => item.text === recent);
+    const quote = previous || quotes && pickDailyQuote(quotes);
+    if (offline && !previous) el.style.fontFamily = "serif";
+    if (!quote) target = void 0;
+    el.textContent = "「 " + (quote?.text || "欢迎你的到来") + " 」";
+    el.title = quote?.source || "";
+  }
+  document.addEventListener("prenav", () => {
+    target = void 0;
+  });
+
+  // quartz/static-src/custom/masonry.mjs
+  function mountMasonry(container) {
+    const wrap = container.querySelector(".post-cards");
+    if (!wrap) return;
+    const cards = Array.from(wrap.querySelectorAll(".post-card"));
+    if (!cards.length) return;
+    const wide = window.matchMedia("(min-width: 701px)");
+    let columns;
+    let frame;
+    function layout() {
+      frame = void 0;
+      if (!wrap.isConnected) return;
+      if (!wide.matches) {
+        if (columns) wrap.replaceChildren(...cards);
+        columns = void 0;
+        return;
+      }
+      if (!columns) {
+        columns = [document.createElement("div"), document.createElement("div")];
+        for (const column of columns) column.className = "masonry-col";
+        columns[0].append(...cards);
+        wrap.replaceChildren(...columns);
+      }
+      const gap = parseFloat(getComputedStyle(columns[0]).rowGap) || 0;
+      const heights = [0, 0];
+      const groups = [[], []];
+      for (const card of cards) {
+        const side = heights[0] <= heights[1] ? 0 : 1;
+        groups[side].push(card);
+        heights[side] += card.offsetHeight + gap;
+      }
+      columns.forEach((column, side) => {
+        groups[side].forEach((card, index) => {
+          const current = column.children[index];
+          if (current !== card) column.insertBefore(card, current || null);
+        });
+      });
+    }
+    function schedule2() {
+      if (frame === void 0) frame = requestAnimationFrame(layout);
+    }
+    layout();
+    const observer = window.ResizeObserver && new ResizeObserver(schedule2);
+    if (observer) {
+      for (const card of cards) observer.observe(card);
+    } else {
+      window.addEventListener("resize", schedule2);
+      wrap.addEventListener("load", schedule2, true);
+    }
+    wide.addEventListener("change", schedule2);
+    return () => {
+      observer?.disconnect();
+      wide.removeEventListener("change", schedule2);
+      window.removeEventListener("resize", schedule2);
+      wrap.removeEventListener("load", schedule2, true);
+      if (frame !== void 0) cancelAnimationFrame(frame);
+    };
+  }
+
   // quartz/static-src/custom/cards.mjs
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
@@ -22,6 +1576,7 @@
     return String(s == null ? "" : s).replace(/\s+/g, "").length;
   }
   var PAGE_SIZE = 12;
+  var urlOrder = new Intl.Collator("en-US", { numeric: true });
   function collectPosts(ci, sections) {
     var posts = [];
     Object.keys(ci).forEach(function(k) {
@@ -44,7 +1599,7 @@
       var ta = a.date ? new Date(a.date).getTime() : 0;
       var tb = b.date ? new Date(b.date).getTime() : 0;
       if (ta !== tb) return tb - ta;
-      return a.url.localeCompare(b.url, void 0, { numeric: true });
+      return urlOrder.compare(a.url, b.url);
     });
     return posts;
   }
@@ -82,1638 +1637,234 @@
     return html;
   }
 
-  // quartz/static-src/custom/index.js
-  (function() {
-    var FONT_SIZE_KEY = "fontSize";
-    var FONT_FAMILY_KEY = "fontFamily";
-    var FONT_CACHE_NAME = "homewardbird-fonts-v1";
-    var BG_KEY = "bgColor";
-    var BG_KEY_HOME = "bgColorHome";
-    var BG_KEY_CONTENT = "bgColorContent";
-    var FONT_COLOR_KEY = "fontColor";
-    var LOCK_KEY = "bgLocked";
-    var RECENT_QUOTES_KEY = "homewardbird-recent-quotes";
-    var RECENT_QUOTES_LIMIT = 5;
-    var LAZY_REV = true ? "?v=d9107df269" : "";
-    var _handlerSet = /* @__PURE__ */ new WeakSet();
-    var deferredPwaInstall = null;
-    window.addEventListener("beforeinstallprompt", function(event) {
-      event.preventDefault();
-      deferredPwaInstall = event;
-      syncPwaInstallButton();
-    });
-    window.addEventListener("appinstalled", function() {
-      deferredPwaInstall = null;
-      syncPwaInstallButton();
-      showPwaInstallMessage("已安装到桌面。");
-    });
-    var _bp = "";
-    function getBp() {
-      if (!_bp) {
-        var b = document.body;
-        _bp = b && b.getAttribute("data-basepath") || "";
+  // quartz/static-src/custom/page-content.mjs
+  function boot() {
+    const epoch = ++generation;
+    var bp = document.body && document.body.getAttribute("data-basepath") || "";
+    highlightSection();
+    function renderInto(el, ci, sections) {
+      if (el.__hbCardsReady && el.__hbCardsReady === el.firstElementChild) return;
+      var posts = collectPosts(ci, sections);
+      var page = 0;
+      var pages = Math.ceil(posts.length / PAGE_SIZE);
+      let disposeLayout;
+      document.addEventListener(
+        "prenav",
+        () => {
+          disposeLayout?.();
+          delete el.__hbCardsReady;
+          el.onclick = null;
+        },
+        { once: true }
+      );
+      function paint() {
+        disposeLayout?.();
+        var html = cardPage(posts, page, bp);
+        if (el.innerHTML !== html) el.innerHTML = html;
+        el.__hbCardsReady = el.firstElementChild;
+        disposeLayout = mountMasonry(el);
+        animateCards(el);
       }
-      return _bp;
-    }
-    var _navHandlers = [];
-    var _renderHandlers = [];
-    function onNav(fn) {
-      if (typeof fn === "function") _navHandlers.push(fn);
-    }
-    function onRender(fn) {
-      if (typeof fn === "function") _renderHandlers.push(fn);
-    }
-    function _flushHandlers(handlers) {
-      for (var i = 0; i < handlers.length; i++) {
+      function animateCards(root) {
+        if (!root || typeof root.querySelectorAll !== "function") return;
+        var list = root.querySelectorAll(".post-card:not([data-hb-entered])");
+        if (!list.length) return;
+        var skip = document.documentElement.classList.contains("hb-spa-nav") || window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        for (var i = 0; i < list.length; i++) {
+          var card = list[i];
+          card.setAttribute("data-hb-entered", "true");
+          if (skip || typeof card.animate !== "function") continue;
+          card.animate(
+            [
+              { opacity: 0, transform: "translateY(10px)" },
+              { opacity: 1, transform: "translateY(0)" }
+            ],
+            {
+              duration: 560,
+              delay: 120 + Math.min(i, 5) * 55,
+              easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+              fill: "backwards"
+            }
+          );
+        }
+      }
+      el.onclick = function(ev) {
+        var t = ev.target && ev.target.closest ? ev.target.closest(".pager-btn") : null;
+        if (!t || t.disabled) return;
+        var dir = t.getAttribute("data-dir");
+        if (dir === "prev" && page > 0) page--;
+        else if (dir === "next" && page < pages - 1) page++;
+        else return;
+        paint();
         try {
-          handlers[i]();
+          el.scrollIntoView({ block: "start" });
         } catch (e) {
-          console.error("[hb] nav handler failed", e);
         }
-      }
-    }
-    document.addEventListener("nav", function() {
-      _flushHandlers(_navHandlers);
-    });
-    document.addEventListener("render", function() {
-      _flushHandlers(_renderHandlers);
-    });
-    window.__hbOnNav = onNav;
-    window.__hbOnRender = onRender;
-    var _spaNav = false;
-    document.addEventListener("prenav", function() {
-      _spaNav = true;
-    });
-    window.__hbIsSpaNav = function() {
-      return _spaNav;
-    };
-    var _toastTimer = null;
-    function createToast(text, link, dur, cls) {
-      dur = dur || 2e3;
-      cls = cls || "hb-toast";
-      var old = document.querySelector("." + cls);
-      if (old) old.remove();
-      if (_toastTimer) {
-        clearTimeout(_toastTimer);
-        _toastTimer = null;
-      }
-      var t = document.createElement("div");
-      t.className = cls;
-      var base = "position:fixed;bottom:calc(6rem + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:10050;background:rgba(255,255,255,0.85);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.3);border-radius:14px;padding:0.85rem 1.5rem;font-size:0.92rem;color:var(--dark);opacity:0;transition:opacity 0.4s ease;pointer-events:none;box-shadow:0 8px 32px rgba(0,0,0,0.12)";
-      t.style.cssText = base;
-      if (link) {
-        t.innerHTML = '<a href="' + link + '" style="color:var(--secondary);font-weight:600;text-decoration:none">' + text + "</a>";
-      } else {
-        t.textContent = text;
-      }
-      document.body.appendChild(t);
-      requestAnimationFrame(function() {
-        t.style.opacity = "1";
-      });
-      _toastTimer = setTimeout(function() {
-        t.style.opacity = "0";
-        _toastTimer = setTimeout(function() {
-          if (t.parentNode) t.remove();
-        }, 400);
-      }, dur);
-    }
-    window.__hbCreateToast = createToast;
-    var LUNAR_INFO = [
-      19416,
-      19168,
-      42352,
-      21717,
-      53856,
-      55632,
-      91476,
-      22176,
-      39632,
-      21970,
-      19168,
-      42422,
-      42192,
-      53840,
-      119381,
-      46400,
-      54944,
-      44450,
-      38320,
-      84343,
-      18800,
-      42160,
-      46261,
-      27216,
-      27968,
-      109396,
-      11104,
-      38256,
-      21234,
-      18800,
-      25958,
-      54432,
-      59984,
-      28309,
-      23248,
-      11104,
-      100067,
-      37600,
-      116951,
-      51536,
-      54432,
-      120998,
-      46416,
-      22176,
-      107956,
-      9680,
-      37584,
-      53938,
-      43344,
-      46423,
-      27808,
-      46416,
-      86869,
-      19872,
-      42416,
-      83315,
-      21168,
-      43432,
-      59728,
-      27296,
-      44710,
-      43856,
-      19296,
-      43748,
-      42352,
-      21088,
-      62051,
-      55632,
-      23383,
-      22176,
-      38608,
-      19925,
-      19152,
-      42192,
-      54484,
-      53840,
-      54616,
-      46400,
-      46752,
-      103846,
-      38320,
-      18864,
-      43380,
-      42160,
-      45690,
-      27216,
-      27968,
-      44870,
-      43872,
-      38256,
-      19189,
-      18800,
-      25776,
-      29859,
-      59984,
-      27480,
-      23232,
-      43872,
-      38613,
-      37600,
-      51552,
-      55636,
-      54432,
-      55888,
-      30034,
-      22176,
-      43959,
-      9680,
-      37584,
-      51893,
-      43344,
-      46240,
-      47780,
-      44368,
-      21977,
-      19360,
-      42416,
-      86390,
-      21168,
-      43312,
-      31060,
-      27296,
-      44368,
-      23378,
-      19296,
-      42726,
-      42208,
-      53856,
-      60005,
-      54576,
-      23200,
-      30371,
-      38608,
-      19195,
-      19152,
-      42192,
-      118966,
-      53840,
-      54560,
-      56645,
-      46496,
-      22224,
-      21938,
-      18864,
-      42359,
-      42160,
-      43600,
-      111189,
-      27936,
-      44448,
-      84835,
-      37744,
-      18936,
-      18800,
-      25776,
-      92326,
-      59984,
-      27424,
-      108228,
-      43744,
-      37600,
-      53987,
-      51552,
-      54615,
-      54432,
-      55888,
-      23893,
-      22176,
-      42704,
-      21972,
-      21200,
-      43448,
-      43344,
-      46240,
-      46758,
-      44368,
-      21920,
-      43940,
-      42416,
-      21168,
-      45683,
-      26928,
-      29495,
-      27296,
-      44368,
-      84821,
-      19296,
-      42352,
-      21732,
-      53600,
-      59752,
-      54560,
-      55968,
-      92838,
-      22224,
-      19168,
-      43476,
-      42192,
-      53584,
-      62034,
-      54560
-    ];
-    function lunarLeapMonth(y) {
-      return LUNAR_INFO[y - 1900] & 15;
-    }
-    function lunarLeapDays(y) {
-      if (!lunarLeapMonth(y)) return 0;
-      return LUNAR_INFO[y - 1900] & 65536 ? 30 : 29;
-    }
-    function lunarMonthDays(y, m) {
-      return LUNAR_INFO[y - 1900] & 65536 >> m ? 30 : 29;
-    }
-    function lunarYearDays(y) {
-      var sum = 348;
-      for (var i = 32768; i > 8; i >>= 1) sum += LUNAR_INFO[y - 1900] & i ? 1 : 0;
-      return sum + lunarLeapDays(y);
-    }
-    function solarToLunar(y, m, d) {
-      var offset = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(1900, 0, 31)) / 864e5);
-      var i, temp = 0;
-      for (i = 1900; i < 2101 && offset > 0; i++) {
-        temp = lunarYearDays(i);
-        offset -= temp;
-      }
-      if (offset < 0) {
-        offset += temp;
-        i--;
-      }
-      var year = i;
-      var leap = lunarLeapMonth(i);
-      var isLeap = false;
-      for (i = 1; i < 13 && offset > 0; i++) {
-        if (leap > 0 && i === leap + 1 && !isLeap) {
-          --i;
-          isLeap = true;
-          temp = lunarLeapDays(year);
-        } else {
-          temp = lunarMonthDays(year, i);
-        }
-        if (isLeap && i === leap + 1) isLeap = false;
-        offset -= temp;
-      }
-      if (offset === 0 && leap > 0 && i === leap + 1) {
-        if (isLeap) {
-          isLeap = false;
-        } else {
-          isLeap = true;
-          --i;
-        }
-      }
-      if (offset < 0) {
-        offset += temp;
-        --i;
-      }
-      return { y: year, m: i, d: offset + 1, leap: isLeap };
-    }
-    var SOLAR_HOLIDAYS = [
-      { key: "holiday:new-year", from: [1, 1], to: [1, 1] },
-      { key: "holiday:labour", from: [5, 1], to: [5, 1] },
-      { key: "holiday:national-day", from: [10, 1], to: [10, 1] }
-    ];
-    var SOLAR_TERMS = {
-      "term:小寒": [
-        [1, 5],
-        [1, 6]
-      ],
-      "term:大寒": [
-        [1, 20],
-        [1, 21]
-      ],
-      "term:立春": [
-        [2, 3],
-        [2, 4],
-        [2, 5]
-      ],
-      "term:雨水": [
-        [2, 18],
-        [2, 19],
-        [2, 20]
-      ],
-      "term:惊蛰": [
-        [3, 5],
-        [3, 6]
-      ],
-      "term:春分": [
-        [3, 20],
-        [3, 21]
-      ],
-      "term:清明": [
-        [4, 4],
-        [4, 5]
-      ],
-      "term:谷雨": [
-        [4, 19],
-        [4, 20],
-        [4, 21]
-      ],
-      "term:立夏": [
-        [5, 5],
-        [5, 6]
-      ],
-      "term:小满": [
-        [5, 20],
-        [5, 21],
-        [5, 22]
-      ],
-      "term:芒种": [
-        [6, 5],
-        [6, 6]
-      ],
-      "term:夏至": [
-        [6, 21],
-        [6, 22]
-      ],
-      "term:小暑": [
-        [7, 6],
-        [7, 7],
-        [7, 8]
-      ],
-      "term:大暑": [
-        [7, 22],
-        [7, 23],
-        [7, 24]
-      ],
-      "term:立秋": [
-        [8, 7],
-        [8, 8]
-      ],
-      "term:处暑": [
-        [8, 22],
-        [8, 23],
-        [8, 24]
-      ],
-      "term:白露": [
-        [9, 7],
-        [9, 8]
-      ],
-      "term:秋分": [
-        [9, 22],
-        [9, 23],
-        [9, 24]
-      ],
-      "term:寒露": [
-        [10, 8],
-        [10, 9]
-      ],
-      "term:霜降": [
-        [10, 23],
-        [10, 24]
-      ],
-      "term:立冬": [
-        [11, 7],
-        [11, 8]
-      ],
-      "term:小雪": [
-        [11, 22],
-        [11, 23]
-      ],
-      "term:大雪": [
-        [12, 6],
-        [12, 7],
-        [12, 8]
-      ],
-      "term:冬至": [
-        [12, 21],
-        [12, 22],
-        [12, 23]
-      ]
-    };
-    var LUNAR_HOLIDAYS = [
-      { key: "holiday:spring-festival", m: 1, d: 1, span: 3 },
-      { key: "holiday:lantern", m: 1, d: 15 },
-      { key: "holiday:dragon-boat", m: 5, d: 5 },
-      { key: "holiday:qixi", m: 7, d: 7 },
-      { key: "holiday:mid-autumn", m: 8, d: 15 },
-      { key: "holiday:double-ninth", m: 9, d: 9 },
-      { key: "holiday:laba", m: 12, d: 8 }
-    ];
-    function activeOccasions(date) {
-      var y = date.getFullYear(), m = date.getMonth() + 1, d = date.getDate();
-      var keys = [];
-      for (var i = 0; i < SOLAR_HOLIDAYS.length; i++) {
-        var h = SOLAR_HOLIDAYS[i];
-        var afterFrom = m > h.from[0] || m === h.from[0] && d >= h.from[1];
-        var beforeTo = m < h.to[0] || m === h.to[0] && d <= h.to[1];
-        if (afterFrom && beforeTo) keys.push(h.key);
-      }
-      for (var term in SOLAR_TERMS) {
-        var days = SOLAR_TERMS[term];
-        for (var j = 0; j < days.length; j++) {
-          if (days[j][0] === m && days[j][1] === d) {
-            keys.push(term);
-            break;
-          }
-        }
-      }
-      var lunar = solarToLunar(y, m, d);
-      if (!lunar.leap) {
-        for (var k = 0; k < LUNAR_HOLIDAYS.length; k++) {
-          var lh = LUNAR_HOLIDAYS[k];
-          if (lunar.m === lh.m && lunar.d >= lh.d && lunar.d < lh.d + (lh.span || 1)) {
-            keys.push(lh.key);
-            break;
-          }
-        }
-      }
-      var tomorrow = new Date(y, m - 1, d + 1);
-      var nl = solarToLunar(tomorrow.getFullYear(), tomorrow.getMonth() + 1, tomorrow.getDate());
-      if (nl.m === 1 && nl.d === 1 && !nl.leap) keys.push("holiday:new-year-eve");
-      return keys;
-    }
-    function pickFromPool(pool, rand) {
-      return pool[Math.floor(rand() * pool.length)];
-    }
-    function pickQuote(qs, date, rand, recentlyShown) {
-      if (!qs || !qs.length) return null;
-      date = date || currentDate();
-      rand = rand || Math.random;
-      var season = seasonNow(date);
-      var occasions = activeOccasions(date);
-      var occasionPool = [], seasonPool = [], generalPool = [];
-      for (var i = 0; i < qs.length; i++) {
-        var q = qs[i];
-        var tags = q.tags || [];
-        if (!tags.length) {
-          generalPool.push(q);
-          continue;
-        }
-        var hitOccasion = false;
-        var hasOccasionTag = false;
-        for (var j = 0; j < tags.length; j++) {
-          if (tags[j].indexOf("holiday:") === 0 || tags[j].indexOf("term:") === 0) {
-            hasOccasionTag = true;
-            if (occasions.indexOf(tags[j]) !== -1) hitOccasion = true;
-          }
-        }
-        if (hitOccasion) occasionPool.push(q);
-        else if (!hasOccasionTag && tags.indexOf(season) !== -1) seasonPool.push(q);
-      }
-      var eligiblePool = occasionPool.concat(seasonPool, generalPool);
-      if (!eligiblePool.length) eligiblePool = qs;
-      if (recentlyShown && recentlyShown.length) {
-        var unseenPool = eligiblePool.filter(function(q2) {
-          return recentlyShown.indexOf(q2.text) === -1;
-        });
-        if (unseenPool.length) eligiblePool = unseenPool;
-      }
-      return pickFromPool(eligiblePool, rand);
-    }
-    function getRecentQuoteTexts() {
-      var saved = localStorage.getItem(RECENT_QUOTES_KEY);
-      if (!saved) return [];
-      var texts;
-      try {
-        texts = JSON.parse(saved);
-      } catch (error) {
-        console.warn("Invalid recent quote history; clearing it.", error);
-        localStorage.removeItem(RECENT_QUOTES_KEY);
-        return [];
-      }
-      if (!Array.isArray(texts) || texts.some(function(text) {
-        return typeof text !== "string";
-      })) {
-        console.warn("Invalid recent quote history; clearing it.");
-        localStorage.removeItem(RECENT_QUOTES_KEY);
-        return [];
-      }
-      return texts.slice(-RECENT_QUOTES_LIMIT);
-    }
-    function pickDailyQuote(qs, rand) {
-      var recent = getRecentQuoteTexts();
-      var quote = pickQuote(qs, void 0, rand, recent);
-      if (!quote) return null;
-      recent.push(quote.text);
-      localStorage.setItem(RECENT_QUOTES_KEY, JSON.stringify(recent.slice(-RECENT_QUOTES_LIMIT)));
-      return quote;
-    }
-    window.__quoteApi = {
-      pickQuote,
-      pickDailyQuote,
-      activeOccasions,
-      seasonNow,
-      solarToLunar
-    };
-    var _quotesCache = null;
-    var _quoteFetching = false;
-    function loadDailyQuote() {
-      var el = document.getElementById("random-quote");
-      if (!el) return;
-      if (_quotesCache) {
-        var cq = pickDailyQuote(_quotesCache);
-        if (cq) {
-          el.textContent = "「 " + (cq.text || "") + " 」";
-          el.title = cq.source || "";
-        }
-        return;
-      }
-      if (_quoteFetching) return;
-      _quoteFetching = true;
-      try {
-        var ctrl = new AbortController();
-        var tm = setTimeout(function() {
-          ctrl.abort();
-        }, 5e3);
-        fetch(getBp() + "/quotes.json", { signal: ctrl.signal }).then(function(r) {
-          if (!r.ok) throw Error();
-          return r.json();
-        }).then(function(qs) {
-          clearTimeout(tm);
-          _quotesCache = qs;
-          var q = pickDailyQuote(qs);
-          if (!q) throw Error();
-          el.textContent = "「 " + (q.text || "") + " 」";
-          el.title = q.source || "";
-        }).catch(function() {
-          el.textContent = "「 欢迎你的到来 」";
-        }).finally(function() {
-          _quoteFetching = false;
-        });
-      } catch (e) {
-        el.textContent = "「 欢迎你的到来 」";
-        _quoteFetching = false;
-      }
-    }
-    function getSlug() {
-      return window.location.pathname.replace(/^\/|\/$/g, "") || "index";
-    }
-    function handleNav() {
-      injectHomeLink();
-      injectMobileNavMenu();
-      hideNavItem("个人博客");
-      initBackToTop();
-      setTimeout(function() {
-        hideNavItem("个人博客");
-      }, 150);
-      if (!document.getElementById("hamburger-menu")) {
-        rebuildUI();
-      } else {
-        closeHamburger();
-      }
-      closeSidebar();
-      var tbT = document.querySelector("#top-bar .top-bar-title");
-      if (tbT) tbT.textContent = document.title || "羽栖";
-      restoreLock();
-      applyAutoBg(getSlug());
-      loadDailyQuote();
-    }
-    onNav(handleNav);
-    function showToast(text, link, dur) {
-      dur = dur || 5e3;
-      createToast(text, link, dur, "toast-notification");
-      var t = document.querySelector(".toast-notification:last-child");
-      if (t) {
-        t.style.maxWidth = "90vw";
-        t.style.transform = "translateX(-50%) translateY(16px)";
-        t.style.cursor = "default";
-        t.style.display = "flex";
-        t.style.alignItems = "center";
-        t.style.gap = "0.8rem";
-        var btn = document.createElement("button");
-        btn.textContent = "×";
-        btn.style.cssText = "background:none;border:none;font-size:1.2rem;cursor:pointer;opacity:0.5;padding:0;line-height:1;flex-shrink:0";
-        btn.onclick = function() {
-          t.remove();
-        };
-        if (!link) {
-          var sp = t.querySelector("span") || t;
-          sp.after(btn);
-        }
-        requestAnimationFrame(function() {
-          t.style.transform = "translateX(-50%) translateY(0)";
-        });
-      }
-    }
-    window.__hbToast = showToast;
-    function setFontSize(sz) {
-      var sizes = { small: "14px", medium: "16px", large: "19px" };
-      document.documentElement.style.fontSize = sizes[sz] || "16px";
-      localStorage.setItem(FONT_SIZE_KEY, sz);
-      document.querySelectorAll(".hb-font-btn").forEach(function(b) {
-        b.classList.toggle("active", b.dataset.sz === sz);
-      });
-    }
-    function restoreFontSize() {
-      var s = localStorage.getItem(FONT_SIZE_KEY);
-      if (s) setFontSize(s);
-    }
-    var fontOptions = [
-      // bytes：静态字体的实际文件字节数。content-length 会被 Service Worker
-      // 转发时剥离，作为进度百分比的分母兜底；替换字体文件后需同步更新。
-      { id: "lxgw", label: "落霞文楷", file: "/fonts/lxgwwenkai-regular.woff2", bytes: 1989284 },
-      { id: "noto", label: "思源黑体", file: "/fonts/noto-sans-sc-variable.woff2", bytes: 2229668 }
-    ];
-    function fontFileUrl(option) {
-      return getBp() + option.file;
-    }
-    function fontButtonState(id, state, detail) {
-      var button = document.querySelector('.hb-font-manager-btn[data-font="' + id + '"]');
-      var progress = document.querySelector('.hb-font-progress[data-font="' + id + '"]');
-      var status = document.querySelector('.hb-font-status[data-font="' + id + '"]');
-      if (!button || !progress || !status) return;
-      button.disabled = state === "downloading";
-      button.classList.toggle("ready", state === "ready");
-      button.classList.toggle("active", state === "applied");
-      button.textContent = state === "downloading" ? "下载中..." : state === "ready" ? "应用" : state === "applied" ? "取消应用" : "下载";
-      progress.value = detail || (state === "ready" || state === "applied" ? 100 : 0);
-      progress.hidden = state !== "downloading";
-      status.textContent = state === "downloading" ? Math.round(detail || 0) + "%" : state === "ready" ? "已下载，请再次点击应用" : state === "applied" ? "当前使用中" : "未下载";
-    }
-    async function fontIsCached(option) {
-      if (!window.caches) return false;
-      var cache = await caches.open(FONT_CACHE_NAME);
-      return !!await cache.match(fontFileUrl(option));
-    }
-    async function downloadFont(option) {
-      var url = fontFileUrl(option);
-      var response = await fetch(url, { cache: "no-cache" });
-      if (!response.ok) throw new Error("font download failed");
-      var total = parseInt(response.headers.get("content-length") || "0", 10) || option.bytes || 0;
-      var received = 0;
-      var reader = response.body && response.body.getReader();
-      var chunks = [];
-      var lastShownPct = -1;
-      var lastShownAt = 0;
-      if (reader) {
-        while (true) {
-          var part = await reader.read();
-          if (part.done) break;
-          chunks.push(part.value);
-          received += part.value.length;
-          var pct = total ? Math.min(99, received / total * 100) : 0;
-          var now = Date.now();
-          if (pct - lastShownPct >= 1 || now - lastShownAt >= 200) {
-            lastShownPct = pct;
-            lastShownAt = now;
-            fontButtonState(option.id, "downloading", pct);
-          }
-        }
-      } else {
-        chunks.push(new Uint8Array(await response.arrayBuffer()));
-        received = chunks[0].length;
-        fontButtonState(option.id, "downloading", 100);
-      }
-      var cache = await caches.open(FONT_CACHE_NAME);
-      await cache.put(
-        url,
-        new Response(new Blob(chunks, { type: "font/woff2" }), {
-          headers: { "Content-Type": "font/woff2" }
-        })
-      );
-    }
-    async function applyFont(option) {
-      var family = "HB-" + option.id;
-      var cache = await caches.open(FONT_CACHE_NAME);
-      var cachedResponse = await cache.match(fontFileUrl(option));
-      if (!cachedResponse) throw new Error("font is not cached");
-      var face = new FontFace(family, await cachedResponse.arrayBuffer());
-      await face.load();
-      document.fonts.add(face);
-      document.documentElement.setAttribute("data-font-family", option.id);
-      document.documentElement.style.setProperty("--hb-selected-font", '"' + family + '"', "important");
-      localStorage.setItem(FONT_FAMILY_KEY, option.id);
-      Promise.all(
-        fontOptions.map(function(item) {
-          return fontIsCached(item).then(function(cached) {
-            fontButtonState(item.id, item.id === option.id ? "applied" : cached ? "ready" : "idle");
-          });
-        })
-      );
-    }
-    function unapplyFont() {
-      document.documentElement.removeAttribute("data-font-family");
-      document.documentElement.style.removeProperty("--hb-selected-font");
-      localStorage.removeItem(FONT_FAMILY_KEY);
-      document.fonts.forEach(function(face) {
-        if (face.family && face.family.indexOf("HB-") === 0) document.fonts.delete(face);
-      });
-      Promise.all(
-        fontOptions.map(function(item) {
-          return fontIsCached(item).then(function(cached) {
-            fontButtonState(item.id, cached ? "ready" : "idle");
-          });
-        })
-      );
-    }
-    function initFontManager() {
-      fontOptions.forEach(function(option2) {
-        fontIsCached(option2).then(function(cached) {
-          fontButtonState(option2.id, cached ? "ready" : "idle");
-        });
-      });
-      var saved = localStorage.getItem(FONT_FAMILY_KEY);
-      if (saved) {
-        var option = fontOptions.find(function(item) {
-          return item.id === saved;
-        });
-        if (option) fontIsCached(option).then(function(cached) {
-          if (cached) applyFont(option).catch(function() {
-          });
-        });
-      }
-    }
-    function isDark() {
-      return document.documentElement.getAttribute("data-theme") === "dark" || document.documentElement.getAttribute("saved-theme") === "dark";
-    }
-    function currentBgOpts() {
-      return isDark() ? [
-        { id: "dark", label: "深灰" },
-        { id: "black", label: "纯黑" }
-      ] : [
-        { id: "white", label: "纯白" },
-        { id: "cream", label: "米白" },
-        { id: "gray", label: "浅灰" },
-        { id: "blue", label: "雾蓝" }
-      ];
-    }
-    function isHomeSlug(slug) {
-      return !slug || slug === "index" || slug === "index.html";
-    }
-    function bgKeyFor(scope) {
-      return scope === "home" ? BG_KEY_HOME : BG_KEY_CONTENT;
-    }
-    function currentBgScope() {
-      return isHomeSlug(getSlug()) ? "home" : "content";
-    }
-    function bgDefault(scope) {
-      if (isDark()) return "dark";
-      return scope === "home" ? "white" : "cream";
-    }
-    function applyBgVisual(id) {
-      document.body.dataset.bgColor = id;
-      var ov = document.getElementById("bg-overlay");
-      if (!ov) return;
-      var colors = {
-        white: "rgba(250,248,248,0.95)",
-        cream: "rgba(252,244,230,0.95)",
-        gray: "rgba(200,200,200,0.95)",
-        dark: "rgba(30,30,32,0.95)",
-        black: "rgba(10,10,10,0.98)",
-        blue: "rgba(210,225,240,0.95)"
       };
-      ov.style.background = colors[id] || "";
+      paint();
     }
-    function syncBgActive() {
-      var opts = currentBgOpts();
-      document.querySelectorAll(".hb-bg-btn").forEach(function(b) {
-        var scope = b.dataset.bgScope || "content";
-        var saved = localStorage.getItem(bgKeyFor(scope));
-        var valid = opts.some(function(o) {
-          return o.id === saved;
-        });
-        var active = valid ? saved : bgDefault(scope);
-        b.classList.toggle("active", b.dataset.bg === active);
-      });
-    }
-    function bindBgButton(b) {
-      if (b.dataset.bgBound === "1") return;
-      b.dataset.bgBound = "1";
-      b.addEventListener("click", function() {
-        var scope = this.dataset.bgScope || "content";
-        localStorage.setItem(bgKeyFor(scope), this.dataset.bg);
-        if (scope === currentBgScope()) applyBgVisual(this.dataset.bg);
-        syncBgActive();
-      });
-    }
-    function setBg(id, persist, scope) {
-      scope = scope || currentBgScope();
-      if (persist !== false) localStorage.setItem(bgKeyFor(scope), id);
-      if (scope === currentBgScope()) applyBgVisual(id);
-      syncBgActive();
-    }
-    function restoreBg() {
-      var scope = currentBgScope();
-      var saved = localStorage.getItem(bgKeyFor(scope));
-      var ids = currentBgOpts().map(function(o) {
-        return o.id;
-      });
-      if (saved && ids.indexOf(saved) !== -1) setBg(saved, false, scope);
-      else setBg(bgDefault(scope), false, scope);
-    }
-    function applyAutoBg(slug) {
-      var scope = isHomeSlug(slug) ? "home" : "content";
-      var saved = localStorage.getItem(bgKeyFor(scope));
-      var ids = currentBgOpts().map(function(o) {
-        return o.id;
-      });
-      if (!saved || ids.indexOf(saved) === -1) saved = bgDefault(scope);
-      applyBgVisual(saved);
-      syncBgActive();
-    }
-    var fontColorOpts = [
-      { id: "auto", label: "自动" },
-      { id: "dark", label: "深色" },
-      { id: "light", label: "浅色" },
-      { id: "gray", label: "灰色" },
-      { id: "sepia", label: "复古" },
-      { id: "blue", label: "蓝调" }
-    ];
-    function getFontColorOpts() {
-      var dark = isDark();
-      return fontColorOpts.filter(function(o) {
-        if (o.id === "dark" && dark) return false;
-        if (o.id === "light" && !dark) return false;
-        if (o.id === "gray" && dark) return false;
-        return true;
-      });
-    }
-    function setFontColor(id) {
-      var body = document.body;
-      body.removeAttribute("data-font-dark");
-      body.removeAttribute("data-font-light");
-      body.removeAttribute("data-font-gray");
-      body.removeAttribute("data-font-sepia");
-      body.removeAttribute("data-font-blue");
-      body.removeAttribute("data-bg-light");
-      body.removeAttribute("data-bg-dark");
-      if (id === "auto") {
-        var dark = isDark();
-        body.setAttribute("data-bg-" + (dark ? "dark" : "light"), "true");
-      } else {
-        body.setAttribute("data-font-" + id, "true");
+    function buildCsNav() {
+      var slug = document.body && document.body.getAttribute("data-slug") || "";
+      var isCs = slug.indexOf("计算机入门指南") === 0;
+      document.body.classList.toggle("cs-page", isCs);
+      if (!isCs) {
+        document.querySelector(".left.sidebar .cs-nav")?.remove();
+        return;
       }
-      localStorage.setItem(FONT_COLOR_KEY, id);
-      document.querySelectorAll(".hb-fc-btn").forEach(function(b) {
-        b.classList.toggle("active", b.dataset.fc === id);
-      });
-    }
-    function restoreFontColor() {
-      var s = localStorage.getItem(FONT_COLOR_KEY);
-      if (s && s !== "reading") setFontColor(s);
-      else setFontColor("auto");
-    }
-    function toggleLock() {
-      var locked = localStorage.getItem(LOCK_KEY) === "true";
-      locked = !locked;
-      localStorage.setItem(LOCK_KEY, locked ? "true" : "false");
-      document.querySelectorAll(".hb-lock-btn").forEach(function(b) {
-        b.classList.toggle("locked", locked);
-      });
-    }
-    function restoreLock() {
-      var locked = localStorage.getItem(LOCK_KEY) === "true";
-      document.querySelectorAll(".hb-lock-btn").forEach(function(b) {
-        b.classList.toggle("locked", locked);
-      });
-    }
-    var _themeColors = { light: "#faf8f8", dark: "#161618" };
-    function syncThemeColor() {
-      var m = document.querySelector('meta[name="theme-color"]');
-      if (!m) {
-        m = document.createElement("meta");
-        m.setAttribute("name", "theme-color");
-        document.head.appendChild(m);
-      }
-      m.setAttribute("content", isDark() ? _themeColors.dark : _themeColors.light);
-    }
-    function debugSeason() {
-      var m = /[?&]season=(spring|summer|autumn|winter)/.exec(window.location.search);
-      return m ? m[1] : null;
-    }
-    function debugDate() {
-      var m = /[?&]date=(\d{4})-(\d{1,2})-(\d{1,2})/.exec(window.location.search);
-      if (!m) return null;
-      var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-      return isNaN(d.getTime()) ? null : d;
-    }
-    function currentDate() {
-      return debugDate() || /* @__PURE__ */ new Date();
-    }
-    function seasonNow(date) {
-      var forced = debugSeason();
-      if (forced) return forced;
-      var d = date || currentDate();
-      var md = (d.getMonth() + 1) * 100 + d.getDate();
-      if (md >= 1107 || md < 204) return "winter";
-      if (md < 505) return "spring";
-      if (md < 807) return "summer";
-      return "autumn";
-    }
-    function rebuildUI() {
-      var bar = document.getElementById("top-bar");
-      if (!bar) return;
-      var tbt = bar.querySelector(".top-bar-title");
-      if (tbt) tbt.textContent = document.title || "羽栖";
-      if (!document.getElementById("hamburger-menu")) {
-        var menu = document.createElement("div");
-        menu.id = "hamburger-menu";
-        menu.innerHTML = buildMenuHTML();
-        menu.addEventListener("click", function(e) {
-          e.stopPropagation();
-        });
-        document.body.appendChild(menu);
-        var backdrop = document.createElement("div");
-        backdrop.id = "hamburger-backdrop";
-        document.body.appendChild(backdrop);
-      }
-      if (!document.getElementById("sidebar-backdrop")) {
-        var sidebarBackdrop = document.createElement("div");
-        sidebarBackdrop.id = "sidebar-backdrop";
-        sidebarBackdrop.setAttribute("aria-hidden", "true");
-        document.body.appendChild(sidebarBackdrop);
-      }
-      attachHandlers();
-    }
-    function buildMenuHTML() {
-      var fHtml = [
-        { sz: "small", l: "A⁻" },
-        { sz: "medium", l: "A" },
-        { sz: "large", l: "A⁺" }
-      ].map(function(b) {
-        return '<button class="hb-font-btn" data-sz="' + b.sz + '">' + b.l + "</button>";
-      }).join("");
-      var fcHtml = getFontColorOpts().map(function(o) {
-        return '<button class="hb-fc-btn" data-fc="' + o.id + '">' + o.label + "</button>";
-      }).join("");
-      function bgButtons(scope) {
-        return currentBgOpts().map(function(o) {
-          return '<button class="hb-bg-btn" data-bg="' + o.id + '" data-bg-scope="' + scope + '">' + o.label + "</button>";
-        }).join("");
-      }
-      var bgHtmlHome = bgButtons("home");
-      var bgHtmlContent = bgButtons("content");
-      return [
-        '<div class="hb-header">',
-        '<div class="hb-title">设置</div>',
-        '<button id="hamburger-close-btn" class="hb-close-btn" type="button" aria-label="关闭菜单">✕</button>',
-        "</div>",
-        '<div class="hb-section hb-install-section">',
-        '<div class="hb-install-card">',
-        '<img class="hb-install-icon" src="' + getBp() + '/static/pwa-icon-192-v19.png" alt="" aria-hidden="true">',
-        '<div class="hb-install-copy"><strong>羽栖</strong><span>安装到桌面</span></div>',
-        '<button id="pwa-install-btn" class="hb-install-btn" type="button">安装</button>',
-        "</div>",
-        '<div id="pwa-install-help" class="hb-install-help" role="status" aria-live="polite" hidden></div>',
-        "</div>",
-        '<div class="hb-section"><div class="hb-title">🔅 外观</div>',
-        '<div class="hb-sub">字体大小</div><div class="hb-row">',
-        fHtml,
-        "</div>",
-        '<div class="hb-sub">文字颜色</div><div class="hb-row hb-fc-row">',
-        fcHtml,
-        "</div>",
-        '<div class="hb-sub">主页背景</div><div class="hb-row hb-bg-row" data-bg-scope="home">',
-        bgHtmlHome,
-        "</div>",
-        '<div class="hb-sub">阅读页背景</div><div class="hb-row hb-bg-row" data-bg-scope="content">',
-        bgHtmlContent,
-        "</div>",
-        '<div class="hb-inline-row">',
-        '<button class="hb-lock-btn" title="锁定背景不变">🔒 锁定</button>',
-        "</div>",
-        "</div>",
-        '<div class="hb-section hb-font-manager"><button class="hb-title hb-font-manager-toggle" type="button" aria-expanded="false">字体管理<span aria-hidden="true">⌄</span></button>',
-        '<div class="hb-font-manager-list" hidden>',
-        fontOptions.map(function(o) {
-          return '<div class="hb-font-item"><div><strong>' + o.label + '</strong><span class="hb-font-status" data-font="' + o.id + '">未下载</span></div><button class="hb-font-manager-btn" type="button" data-font="' + o.id + '">下载</button><progress class="hb-font-progress" data-font="' + o.id + '" max="100" value="0" hidden></progress></div>';
-        }).join(""),
-        "</div></div>"
-      ].join("");
-    }
-    function attachHandlers() {
-      var sidebar = document.querySelector(".left.sidebar");
-      if (sidebar) {
-        var sidebarCloseBtn = sidebar.querySelector("#sidebar-close-btn");
-        if (!sidebarCloseBtn) {
-          sidebarCloseBtn = document.createElement("button");
-          sidebarCloseBtn.id = "sidebar-close-btn";
-          sidebarCloseBtn.type = "button";
-          sidebarCloseBtn.className = "sidebar-close-btn";
-          sidebarCloseBtn.setAttribute("aria-label", "关闭导航");
-          sidebarCloseBtn.textContent = "✕";
-          sidebar.insertBefore(sidebarCloseBtn, sidebar.firstChild);
-        }
-        if (!_handlerSet.has(sidebarCloseBtn)) {
-          _handlerSet.add(sidebarCloseBtn);
-          sidebarCloseBtn.addEventListener("click", function(e) {
-            e.stopPropagation();
-            closeSidebar();
-          });
-        }
-      }
-      var sidebarBackdrop = document.getElementById("sidebar-backdrop");
-      if (sidebarBackdrop && !_handlerSet.has(sidebarBackdrop)) {
-        _handlerSet.add(sidebarBackdrop);
-        sidebarBackdrop.addEventListener("click", function() {
-          closeSidebar();
-        });
-      }
-      document.querySelectorAll(".hb-font-btn").forEach(function(b) {
-        b.addEventListener("click", function() {
-          setFontSize(this.dataset.sz);
-        });
-      });
-      document.querySelectorAll(".hb-fc-btn").forEach(function(b) {
-        b.addEventListener("click", function() {
-          setFontColor(this.dataset.fc);
-        });
-      });
-      document.querySelectorAll(".hb-bg-btn").forEach(bindBgButton);
-      document.querySelectorAll(".hb-lock-btn").forEach(function(b) {
-        b.addEventListener("click", toggleLock);
-      });
-      var fontToggle = document.querySelector(".hb-font-manager-toggle");
-      var fontList = document.querySelector(".hb-font-manager-list");
-      if (fontToggle && fontList && !_handlerSet.has(fontToggle)) {
-        _handlerSet.add(fontToggle);
-        fontToggle.addEventListener("click", function() {
-          var expanded = fontToggle.getAttribute("aria-expanded") === "true";
-          fontToggle.setAttribute("aria-expanded", expanded ? "false" : "true");
-          fontList.hidden = expanded;
-        });
-      }
-      document.querySelectorAll(".hb-font-manager-btn").forEach(function(button) {
-        if (_handlerSet.has(button)) return;
-        _handlerSet.add(button);
-        button.addEventListener("click", async function() {
-          var option = fontOptions.find(function(item) {
-            return item.id === button.dataset.font;
-          });
-          if (!option) return;
-          if (document.documentElement.getAttribute("data-font-family") === option.id) {
-            unapplyFont();
+      syncTabletToc();
+      var side = document.querySelector(".left.sidebar");
+      if (!side) return;
+      if (side.querySelector(".cs-nav")?.dataset.slug === slug) return;
+      fetchData.then(function(ci) {
+        if (epoch !== generation || !side.isConnected) return;
+        var rootPrefix = "计算机入门指南/";
+        var rootTitle = "计算机入门指南";
+        var groups = {};
+        var groupOrder = [];
+        Object.keys(ci).forEach(function(k) {
+          if (k.indexOf(rootPrefix) !== 0) return;
+          var rest = k.slice(rootPrefix.length);
+          if (rest === "index") {
+            rootTitle = ci[k].title || rootTitle;
             return;
           }
-          var cached = await fontIsCached(option);
-          if (!cached) {
-            fontButtonState(option.id, "downloading", 0);
-            try {
-              await downloadFont(option);
-              fontButtonState(option.id, "ready");
-            } catch (e) {
-              fontButtonState(option.id, "idle");
-              showToast("字体下载失败，请稍后重试");
-            }
-            return;
+          var parts = rest.split("/");
+          if (parts.length !== 2) return;
+          var sub = parts[0];
+          if (!groups[sub]) {
+            groups[sub] = { title: sub, posts: [] };
+            groupOrder.push(sub);
           }
-          try {
-            await applyFont(option);
-          } catch (e) {
-            showToast("字体应用失败，请刷新后重试");
+          if (parts[1] === "index") {
+            groups[sub].title = ci[k].title || groups[sub].title;
+          } else {
+            groups[sub].posts.push({ url: "/" + k, title: ci[k].title || parts[1] });
           }
         });
-      });
-      var pwaInstallButton = document.getElementById("pwa-install-btn");
-      if (pwaInstallButton && !_handlerSet.has(pwaInstallButton)) {
-        _handlerSet.add(pwaInstallButton);
-        pwaInstallButton.addEventListener("click", installPwa);
-      }
-      syncPwaInstallButton();
-      var closeBtn = document.getElementById("hamburger-close-btn");
-      if (closeBtn && !_handlerSet.has(closeBtn)) {
-        _handlerSet.add(closeBtn);
-        closeBtn.addEventListener("click", function(e) {
-          e.stopPropagation();
-          closeHamburger();
+        groupOrder.sort(function(a, b) {
+          return a.localeCompare(b, void 0, { numeric: true });
         });
-      }
-      ;
-      [
-        [
-          "#nav-toggle-btn",
-          "click",
-          function(e) {
-            e.stopPropagation();
-            toggleSidebar();
-          }
-        ],
-        [
-          "#tb-search-btn",
-          "click",
-          function() {
-            var b = document.querySelector(".search-button");
-            if (b) b.click();
-          }
-        ],
-        [
-          "#tb-theme-btn",
-          "click",
-          function() {
-            var b = document.querySelector("button.darkmode");
-            if (!b) return;
-            var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            var root = document.documentElement;
-            if (!document.startViewTransition || reduce) {
-              b.click();
-              return;
-            }
-            if (root.classList.contains("hb-theme-vt")) return;
-            var r = this.getBoundingClientRect();
-            var x = r.left + r.width / 2;
-            var y = r.top + r.height / 2;
-            var endR = Math.hypot(
-              Math.max(x, window.innerWidth - x),
-              Math.max(y, window.innerHeight - y)
-            );
-            root.style.setProperty("--hb-theme-vt-x", x + "px");
-            root.style.setProperty("--hb-theme-vt-y", y + "px");
-            root.classList.add("hb-theme-vt");
-            var vt;
-            try {
-              vt = document.startViewTransition(function() {
-                b.click();
-              });
-            } catch (e) {
-              root.classList.remove("hb-theme-vt");
-              root.style.removeProperty("--hb-theme-vt-x");
-              root.style.removeProperty("--hb-theme-vt-y");
-              b.click();
-              return;
-            }
-            function cleanupThemeVt() {
-              root.classList.remove("hb-theme-vt");
-              root.style.removeProperty("--hb-theme-vt-x");
-              root.style.removeProperty("--hb-theme-vt-y");
-            }
-            vt.finished.then(cleanupThemeVt, cleanupThemeVt);
-            vt.ready.then(function() {
-              root.animate(
-                {
-                  clipPath: [
-                    "circle(0px at " + x + "px " + y + "px)",
-                    "circle(" + endR + "px at " + x + "px " + y + "px)"
-                  ]
-                },
-                {
-                  duration: 480,
-                  easing: "cubic-bezier(.4,0,.2,1)",
-                  fill: "forwards",
-                  pseudoElement: "::view-transition-new(root)"
-                }
-              );
-            }).catch(function() {
-            });
-          }
-        ]
-      ].forEach(function(a) {
-        var el = document.querySelector(a[0]);
-        if (el && !_handlerSet.has(el)) {
-          _handlerSet.add(el);
-          el.addEventListener(a[1], a[2]);
-        }
+        var here = "/" + slug.replace(/\/index$/, "");
+        var rootUrl = "/" + rootPrefix.slice(0, -1);
+        var html = '<div class="cs-nav"><a class="cs-nav-head" href="' + esc(rootUrl) + '">' + esc(rootTitle) + "</a>";
+        groupOrder.forEach(function(sub) {
+          var g = groups[sub];
+          var gUrl = "/" + rootPrefix + sub;
+          var gActive = here === gUrl ? ' class="cs-nav-group-title active"' : ' class="cs-nav-group-title"';
+          html += '<div class="cs-nav-group"><a' + gActive + ' href="' + esc(gUrl) + '">' + esc(g.title) + "</a>";
+          g.posts.sort(function(a, b) {
+            return a.url.localeCompare(b.url, void 0, { numeric: true });
+          });
+          g.posts.forEach(function(p) {
+            var active = here === p.url ? ' class="active"' : "";
+            html += "<a" + active + ' href="' + esc(p.url) + '">' + esc(p.title) + "</a>";
+          });
+          html += "</div>";
+        });
+        html += "</div>";
+        side.querySelector(".cs-nav")?.remove();
+        side.insertAdjacentHTML("afterbegin", html);
+        side.querySelector(".cs-nav").dataset.slug = slug;
+      }).catch(function(error) {
+        console.warn("专栏目录加载失败", error);
       });
     }
-    function syncPwaInstallButton() {
-      var button = document.getElementById("pwa-install-btn");
-      if (!button) return;
-      var installed = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-      button.disabled = !!installed;
-      button.textContent = installed ? "已安装" : deferredPwaInstall ? "安装" : "查看方法";
-    }
-    function showPwaInstallMessage(message) {
-      var help = document.getElementById("pwa-install-help");
-      if (!help) return;
-      help.textContent = message;
-      help.hidden = false;
-    }
-    function installPwa() {
-      if (deferredPwaInstall) {
-        var promptEvent = deferredPwaInstall;
-        deferredPwaInstall = null;
-        syncPwaInstallButton();
-        promptEvent.prompt();
-        promptEvent.userChoice.then(function(choice) {
-          if (choice.outcome === "accepted") showPwaInstallMessage("已开始安装，可从桌面打开。");
-          else showPwaInstallMessage("安装已取消；需要时可再次点击地址栏的安装图标。");
+    function loadCards() {
+      var boxes = [];
+      var home = document.getElementById("latest-posts");
+      if (home) boxes.push({ el: home, sections: ["随笔", "杂谈"] });
+      var list = document.querySelectorAll(".section-posts[data-section]");
+      for (var i = 0; i < list.length; i++)
+        boxes.push({ el: list[i], sections: [list[i].getAttribute("data-section")] });
+      if (!boxes.length) return;
+      fetchData.then(function(ci) {
+        if (epoch !== generation) return;
+        boxes.forEach(function(b) {
+          if (!b.el.isConnected) return;
+          renderInto(b.el, ci, b.sections);
         });
-        return;
-      }
-      var ua = navigator.userAgent || "";
-      var isIOS = /iPhone|iPad|iPod/i.test(ua) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
-      if (isIOS) {
-        showPwaInstallMessage("Safari 中点分享按钮，再选“添加到主屏幕”。");
-      } else if (/Android/i.test(ua)) {
-        showPwaInstallMessage("浏览器菜单 ⋮ →“安装应用”或“添加到主屏幕”。");
-      } else if (/Macintosh|Mac OS X/i.test(ua) && /Safari/i.test(ua) && !/Chrome|CriOS|Edg/i.test(ua)) {
-        showPwaInstallMessage("Safari 菜单栏中选“文件”→“添加到程序坞”。");
-      } else if (/Firefox/i.test(ua)) {
-        showPwaInstallMessage("此浏览器不支持安装为应用；可用 Chrome 或 Edge 打开后安装。");
-      } else {
-        showPwaInstallMessage(
-          "Chrome：点地址栏安装图标或在菜单中选“安装页面为应用”；Edge：菜单 →“应用”→“将此网站安装为应用”。"
-        );
-      }
-    }
-    var _hbDelegateBound = false;
-    function bindHamburgerDelegate() {
-      if (_hbDelegateBound) return;
-      _hbDelegateBound = true;
-      document.addEventListener("click", function(e) {
-        var btn = e.target && e.target.closest ? e.target.closest("#hamburger-btn") : null;
-        if (btn) {
-          e.stopPropagation();
-          toggleHamburger();
-          return;
-        }
-        var menu = document.getElementById("hamburger-menu");
-        var bar = document.getElementById("top-bar");
-        if (menu && menu.classList.contains("open")) {
-          var inMenu = e.target && menu.contains(e.target);
-          var inBar = e.target && bar && bar.contains(e.target);
-          if (!inMenu && !inBar) closeHamburger();
-        }
-      });
-    }
-    function isMobileUI() {
-      return window.matchMedia && window.matchMedia("(max-width: 800px)").matches;
-    }
-    var _hbLastFocus = null;
-    function saveFocus() {
-      var a = document.activeElement;
-      _hbLastFocus = a && a !== document.body ? a : null;
-    }
-    function restoreFocus() {
-      if (_hbLastFocus && document.contains(_hbLastFocus)) {
-        try {
-          _hbLastFocus.focus();
-        } catch (e) {
-        }
-      }
-      _hbLastFocus = null;
-    }
-    function focusPanel(panel) {
-      if (!panel) return;
-      var first = panel.querySelector('button, [href], input, [tabindex]:not([tabindex="-1"])');
-      if (first) {
-        try {
-          first.focus();
-        } catch (e) {
-        }
-      }
-    }
-    var _navToggleSVG = {
-      menu: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="15" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="15" y2="18"></line></svg>',
-      close: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
-    };
-    function setNavToggleIcon(open) {
-      var btn = document.getElementById("nav-toggle-btn");
-      if (!btn) return;
-      btn.classList.toggle("is-open", !!open);
-      btn.innerHTML = open ? _navToggleSVG.close : _navToggleSVG.menu;
-      btn.setAttribute("aria-label", open ? "关闭导航" : "导航");
-    }
-    function syncNavToggleIcon() {
-      if (!isMobileUI()) return;
-      var sidebar = document.querySelector(".left.sidebar");
-      var open = !!(sidebar && sidebar.classList.contains("open"));
-      setNavToggleIcon(open);
-    }
-    function setSidebarBackdrop(open) {
-      var bd = document.getElementById("sidebar-backdrop");
-      if (!bd) return;
-      bd.classList.toggle("open", !!open);
-      bd.setAttribute("aria-hidden", open ? "false" : "true");
-    }
-    function toggleMobileExplorer(forceOpen) {
-      var exp = document.querySelector(".explorer");
-      var sidebar = document.querySelector(".left.sidebar");
-      if (!exp) return false;
-      var open = typeof forceOpen === "boolean" ? forceOpen : !sidebar.classList.contains("open");
-      var content = exp.querySelector(".explorer-content");
-      if (open) {
-        exp.classList.remove("collapsed");
-        exp.setAttribute("aria-expanded", "true");
-        if (content) {
-          content.setAttribute("role", "dialog");
-          content.setAttribute("aria-modal", "true");
-        }
-        if (sidebar) sidebar.classList.add("open");
-        document.documentElement.classList.add("mobile-no-scroll");
-        saveFocus();
-        focusPanel(content || exp);
-      } else {
-        exp.classList.add("collapsed");
-        exp.setAttribute("aria-expanded", "false");
-        if (content) {
-          content.removeAttribute("role");
-          content.removeAttribute("aria-modal");
-        }
-        if (sidebar) sidebar.classList.remove("open");
-        document.documentElement.classList.remove("mobile-no-scroll");
-        restoreFocus();
-      }
-      setNavToggleIcon(open);
-      setSidebarBackdrop(open);
-      updateScrollLock();
-      return true;
-    }
-    function toggleMobileDrawer(forceOpen) {
-      var s = document.querySelector(".left.sidebar");
-      if (!s) return;
-      var open = typeof forceOpen === "boolean" ? forceOpen : !s.classList.contains("open");
-      s.classList.toggle("open", open);
-      setNavToggleIcon(open);
-      setSidebarBackdrop(open);
-      document.documentElement.classList.toggle("mobile-no-scroll", open);
-      if (open) {
-        saveFocus();
-        focusPanel(s.querySelector(".mobile-drawer-head") || s);
-      } else {
-        restoreFocus();
-      }
-      updateScrollLock();
-    }
-    function toggleHamburger() {
-      var m = document.getElementById("hamburger-menu");
-      if (!m) return;
-      var open = m.classList.toggle("open");
-      var btn = document.querySelector("#hamburger-btn");
-      if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
-      var bd = document.getElementById("hamburger-backdrop");
-      if (bd) bd.classList.toggle("open", open);
-      if (open) {
-        saveFocus();
-        focusPanel(m);
-        refreshFcButtons();
-        refreshBgButtons();
-      } else {
-        restoreFocus();
-      }
-      updateScrollLock();
-    }
-    var _fcButtonsKey = null;
-    function refreshFcButtons() {
-      var row = document.querySelector(".hb-fc-row");
-      if (!row) return;
-      var opts = getFontColorOpts();
-      var key = opts.map(function(o) {
-        return o.id;
-      }).join(",");
-      if (_fcButtonsKey === key) {
-        var fc = localStorage.getItem(FONT_COLOR_KEY);
-        row.querySelectorAll(".hb-fc-btn").forEach(function(b) {
-          b.classList.toggle("active", b.dataset.fc === fc);
-        });
-        return;
-      }
-      _fcButtonsKey = key;
-      row.innerHTML = opts.map(function(o) {
-        return '<button class="hb-fc-btn" data-fc="' + o.id + '">' + o.label + "</button>";
-      }).join("");
-      row.querySelectorAll(".hb-fc-btn").forEach(function(b) {
-        b.addEventListener("click", function() {
-          setFontColor(this.dataset.fc);
+        sectionHead();
+      }).catch(function(e) {
+        if (epoch !== generation) return;
+        console.warn("文章列表加载失败", e);
+        boxes.forEach(function(b) {
+          if (!b.el.querySelector(".post-card"))
+            b.el.innerHTML = '<p class="latest-empty">文章列表加载失败</p>';
         });
       });
-      var fc = localStorage.getItem(FONT_COLOR_KEY);
-      if (fc)
-        row.querySelectorAll(".hb-fc-btn").forEach(function(b) {
-          b.classList.toggle("active", b.dataset.fc === fc);
-        });
     }
-    var _bgButtonsKey = null;
-    function refreshBgButtons() {
-      var rows = document.querySelectorAll(".hb-bg-row");
-      if (!rows.length) return;
-      var opts = currentBgOpts();
-      var key = opts.map(function(o) {
-        return o.id;
-      }).join(",");
-      if (_bgButtonsKey !== key) {
-        _bgButtonsKey = key;
-        rows.forEach(function(row) {
-          var scope = row.dataset.bgScope || "content";
-          row.innerHTML = opts.map(function(o) {
-            return '<button class="hb-bg-btn" data-bg="' + o.id + '" data-bg-scope="' + scope + '">' + o.label + "</button>";
-          }).join("");
-        });
-      }
-      document.querySelectorAll(".hb-bg-btn").forEach(bindBgButton);
-      syncBgActive();
+    loadCards();
+    buildCsNav();
+  }
+  function sectionHead() {
+    var lp = document.getElementById("latest-posts");
+    if (!lp || !lp.querySelector(".post-card")) return;
+    var prev = lp.previousElementSibling;
+    if (prev && prev.classList && prev.classList.contains("hb-section-head")) return;
+    var h = document.createElement("div");
+    h.className = "hb-section-head";
+    h.innerHTML = '<span class="hb-section-eyebrow">LATEST</span><span class="hb-section-title">最新文章</span>';
+    lp.parentNode.insertBefore(h, lp);
+  }
+  var generation = 0;
+  var timer;
+  function schedule() {
+    clearTimeout(timer);
+    sectionHead();
+    timer = setTimeout(boot, 0);
+  }
+  var tablet;
+  var savedToc;
+  function syncTabletToc() {
+    const button = document.querySelector("body.cs-page .right.sidebar .toc-header");
+    if (!button || !tablet) return;
+    const list = button.nextElementSibling;
+    if (!list) return;
+    if (list.id) button.setAttribute("aria-controls", list.id);
+    let collapsed;
+    if (tablet.matches) {
+      if (savedToc?.button === button) return;
+      savedToc = { button, collapsed: button.classList.contains("collapsed") };
+      collapsed = true;
+    } else {
+      if (savedToc?.button !== button) return;
+      collapsed = savedToc.collapsed;
+      savedToc = void 0;
     }
-    function closeHamburger() {
-      var m = document.getElementById("hamburger-menu");
-      if (m) m.classList.remove("open");
-      var bd = document.getElementById("hamburger-backdrop");
-      if (bd) bd.classList.remove("open");
-      var btn = document.querySelector("#hamburger-btn");
-      if (btn) btn.setAttribute("aria-expanded", "false");
-      restoreFocus();
-      updateScrollLock();
-    }
-    function updateScrollLock() {
-      var sidebarOpen = document.querySelector(".left.sidebar")?.classList.contains("open");
-      var menuOpen = document.getElementById("hamburger-menu")?.classList.contains("open");
-      var locked = sidebarOpen || menuOpen;
-      document.body.style.overflow = locked ? "hidden" : "";
-      document.documentElement.style.overflow = locked ? "hidden" : "";
-    }
-    function injectHomeLink() {
-      var s = document.querySelector(".left.sidebar");
-      if (!s || s.querySelector(".home-link")) return;
-      var a = document.createElement("a");
-      a.className = "home-link";
-      a.href = getBp() + "/";
-      a.textContent = "羽栖";
-      s.insertBefore(a, s.firstChild);
-    }
-    function injectMobileNavMenu() {
-      var s = document.querySelector(".left.sidebar");
-      if (!s || s.querySelector(".mobile-drawer-head")) return;
-      var bp = getBp();
-      var head = document.createElement("div");
-      head.className = "mobile-drawer-head";
-      head.innerHTML = '<a class="mobile-drawer-brand" data-nav="home" href="' + bp + '/">羽栖</a>';
-      var exp = s.querySelector(".explorer");
-      if (exp) {
-        s.insertBefore(head, exp);
-      } else {
-        var items = [
-          ["/计算机入门指南", "计算机专栏", "cs"],
-          ["/随笔", "随笔", "essay"],
-          ["/杂谈", "杂谈", "misc"],
-          ["/留言", "留言", "guest"],
-          ["/关于", "关于", "about"]
-        ];
-        var nav = document.createElement("nav");
-        nav.className = "mobile-nav-menu";
-        nav.setAttribute("aria-label", "主导航");
-        nav.innerHTML = items.map(function(it) {
-          return '<a href="' + bp + it[0] + '" data-nav="' + it[2] + '">' + it[1] + "</a>";
-        }).join("");
-        s.appendChild(head);
-        s.appendChild(nav);
-      }
-    }
-    function hideNavItem(name) {
-      document.querySelectorAll(".left.sidebar .explorer .tree-item-self").forEach(function(el) {
-        var t = el.matches(".nav-file-title, .folder-title") ? el : el.querySelector(".nav-file-title, .folder-title");
-        if (t && t.textContent.trim() === name) {
-          var li = el.closest("li");
-          if (li) li.style.display = "none";
-        }
-      });
-    }
-    function toggleSidebar() {
-      var s = document.querySelector(".left.sidebar");
-      if (!s) return;
-      if (isMobileUI()) {
-        toggleMobileDrawer();
-        return;
-      }
-      var tb = document.querySelector(".explorer .desktop-explorer");
-      if (tb) tb.click();
-    }
-    function initMobilePanel() {
-      if (!isMobileUI()) return;
-      setNavToggleIcon(false);
-      var exp = document.querySelector(".explorer");
-      if (exp) {
-        exp.classList.add("collapsed");
-        exp.setAttribute("aria-expanded", "false");
-      }
-      var sidebar = document.querySelector(".left.sidebar");
-      if (sidebar) sidebar.classList.remove("open");
-      setSidebarBackdrop(false);
-      updateScrollLock();
-    }
-    function closeSidebar() {
-      var s = document.querySelector(".left.sidebar");
-      var exp = document.querySelector(".explorer");
-      if (isMobileUI()) {
-        if (exp) {
-          exp.classList.add("collapsed");
-          exp.setAttribute("aria-expanded", "false");
-          var content = exp.querySelector(".explorer-content");
-          if (content) {
-            content.removeAttribute("role");
-            content.removeAttribute("aria-modal");
-          }
-        }
-        if (s) s.classList.remove("open");
-        document.documentElement.classList.remove("mobile-no-scroll");
-        setSidebarBackdrop(false);
-        restoreFocus();
-        setNavToggleIcon(false);
-        updateScrollLock();
-        return;
-      }
-      if (s) s.classList.remove("open");
-      setSidebarBackdrop(false);
-      syncNavToggleIcon();
-      updateScrollLock();
-    }
-    document.addEventListener("keydown", function(e) {
-      if (e.key !== "Escape") return;
-      var menu = document.getElementById("hamburger-menu");
-      var menuOpen = menu && menu.classList.contains("open");
-      var explorerOpen = isMobileUI() && document.querySelector(".explorer") && !document.querySelector(".explorer").classList.contains("collapsed");
-      if (menuOpen) {
-        closeHamburger();
-        return;
-      }
-      if (explorerOpen) {
-        toggleMobileExplorer(false);
-        return;
-      }
-      closeSidebar();
+    button.classList.toggle("collapsed", collapsed);
+    list.classList.toggle("collapsed", collapsed);
+    button.setAttribute("aria-expanded", String(!collapsed));
+  }
+  function initPageContent() {
+    tablet = window.matchMedia?.("(min-width: 801px) and (max-width: 1199px)");
+    tablet?.addEventListener?.("change", syncTabletToc);
+    document.addEventListener("prenav", () => {
+      savedToc = void 0;
+      generation++;
+      clearTimeout(timer);
     });
-    function activeTrapContainer() {
-      if (isMobileUI()) {
-        var s = document.querySelector(".left.sidebar.open");
-        if (s) return s;
-      }
-      var m = document.getElementById("hamburger-menu");
-      if (m && m.classList.contains("open")) return m;
-      return null;
-    }
-    function trapFocusables(container) {
-      return Array.prototype.slice.call(
-        container.querySelectorAll(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-      ).filter(function(el) {
-        return el.offsetParent !== null || el === document.activeElement;
-      });
-    }
-    document.addEventListener("keydown", function(e) {
-      if (e.key !== "Tab") return;
-      var c = activeTrapContainer();
-      if (!c) return;
-      var f = trapFocusables(c);
-      if (!f.length) return;
-      var first = f[0];
-      var last = f[f.length - 1];
-      var active = document.activeElement;
-      if (e.shiftKey) {
-        if (active === first || !c.contains(active)) {
-          e.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !c.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      }
+    document.addEventListener("nav", schedule);
+    document.addEventListener("render", schedule);
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) schedule();
     });
+    if (document.readyState === "loading")
+      document.addEventListener("DOMContentLoaded", schedule, { once: true });
+    else schedule();
+  }
+
+  // quartz/static-src/custom/index.js
+  window.__hbToast = showToast;
+  (function() {
+    var LAZY_REV = true ? "?v=b7a64210cc" : "";
+    function handleNav() {
+      syncNavigation();
+      resetPanels();
+      syncAppearance();
+      refreshFontButtons();
+      loadDailyQuote(getBp());
+    }
+    document.addEventListener("nav", handleNav);
     var _lbScriptLoading = false;
     function ensureLightboxScript() {
       if (window.__hbLightboxReady || _lbScriptLoading) return;
@@ -1733,12 +1884,15 @@
       document.body.appendChild(sc);
     }
     ensureLightboxScript();
-    onNav(ensureLightboxScript);
+    document.addEventListener("nav", ensureLightboxScript);
     function initCardSpotlight() {
       var fine = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
       if (!fine) return;
+      let hasCards = false;
       function ensureSpots() {
-        document.querySelectorAll(".glass-card, .shelf-card").forEach(function(card) {
+        const cards = document.querySelectorAll(".shelf-card");
+        hasCards = cards.length > 0;
+        cards.forEach(function(card) {
           if (!card.querySelector(".card-spot")) {
             var s = document.createElement("span");
             s.className = "card-spot";
@@ -1747,20 +1901,25 @@
         });
       }
       ensureSpots();
-      onNav(ensureSpots);
-      var ticking = false;
+      document.addEventListener("nav", ensureSpots);
+      let latestPointer;
+      let pending3 = false;
       document.addEventListener(
         "pointermove",
-        function(e) {
-          var card = e.target && e.target.closest ? e.target.closest(".glass-card, .shelf-card") : null;
-          if (!card || !card.querySelector(".card-spot")) return;
-          if (ticking) return;
-          ticking = true;
+        function(event) {
+          if (!hasCards) return;
+          latestPointer = event;
+          if (pending3) return;
+          pending3 = true;
           requestAnimationFrame(function() {
-            var r = card.getBoundingClientRect();
-            card.style.setProperty("--mx", (e.clientX - r.left).toFixed(1) + "px");
-            card.style.setProperty("--my", (e.clientY - r.top).toFixed(1) + "px");
-            ticking = false;
+            pending3 = false;
+            const { target: target2, clientX, clientY } = latestPointer;
+            latestPointer = null;
+            const card = target2.closest?.(".shelf-card");
+            if (!card?.isConnected || !card.querySelector(".card-spot")) return;
+            const r = card.getBoundingClientRect();
+            card.style.setProperty("--mx", (clientX - r.left).toFixed(1) + "px");
+            card.style.setProperty("--my", (clientY - r.top).toFixed(1) + "px");
           });
         },
         { passive: true }
@@ -1771,6 +1930,22 @@
       if (_swRegistered) return;
       _swRegistered = true;
       if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+      if (!navigator.serviceWorker.controller) {
+        navigator.serviceWorker.addEventListener(
+          "controllerchange",
+          async () => {
+            if (document.readyState !== "complete")
+              await new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
+            await document.fonts?.ready;
+            const urls = performance.getEntriesByType("resource").map((entry) => entry.name);
+            navigator.serviceWorker.controller?.postMessage({
+              type: "cache-current-assets",
+              urls: urls.filter((url) => url.startsWith(location.origin + "/"))
+            });
+          },
+          { once: true }
+        );
+      }
       if (location.hostname === "localhost" || location.hostname === "127.0.0.1") return;
       navigator.serviceWorker.register(getBp() + "/sw.js", { updateViaCache: "none" }).then(function(reg) {
         if (reg && reg.update) reg.update().catch(function() {
@@ -1783,91 +1958,47 @@
       }).catch(function() {
       });
     }
-    var _bttShown = false;
-    function bttOnScroll() {
-      var btn = document.getElementById("back-to-top");
-      if (!btn) return;
-      var y = window.scrollY || document.documentElement.scrollTop || 0;
-      var show = y > 500;
-      if (show !== _bttShown) {
-        _bttShown = show;
-        btn.classList.toggle("show", show);
-      }
-    }
-    function initBackToTop() {
-      if (document.getElementById("back-to-top")) return;
-      var btn = document.createElement("button");
-      btn.id = "back-to-top";
-      btn.type = "button";
-      btn.setAttribute("aria-label", "回到顶部");
-      btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>';
-      document.body.appendChild(btn);
-      btn.addEventListener("click", function() {
-        try {
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        } catch (e) {
-          window.scrollTo(0, 0);
-        }
-      });
-    }
-    window.addEventListener("scroll", bttOnScroll, { passive: true });
-    onNav(bttOnScroll);
-    var _rpTicking = false;
-    function rpOnScroll() {
-      if (_rpTicking) return;
-      _rpTicking = true;
-      requestAnimationFrame(function() {
-        var h = document.documentElement;
-        var max = h.scrollHeight - h.clientHeight;
-        var p = max > 0 ? window.scrollY / max : 0;
-        var bar = document.getElementById("reading-progress");
-        if (bar) bar.style.width = Math.min(100, Math.max(0, p * 100)).toFixed(2) + "%";
-        _rpTicking = false;
-      });
-    }
-    function ensureReadingProgress() {
-      var slug = getSlug();
-      try {
-        slug = decodeURIComponent(slug);
-      } catch (e) {
-      }
-      slug = slug.replace(/\.html$/, "");
-      var noBar = ["index", "个人博客", "关于", "留言", "tags"];
-      var isArticle = slug !== "404" && !slug.endsWith("/index") && noBar.indexOf(slug.split("/")[0]) === -1;
-      var el = document.getElementById("reading-progress");
-      if (isArticle) {
-        if (!el) {
-          var d = document.createElement("div");
-          d.id = "reading-progress";
-          document.body.appendChild(d);
-        }
-      } else if (el && el.parentNode) {
-        el.parentNode.removeChild(el);
-      }
-    }
-    window.addEventListener("scroll", rpOnScroll, { passive: true });
-    onNav(ensureReadingProgress);
     var _warmCache = {};
     function warmImage(src) {
       if (!src) return Promise.resolve();
-      if (_warmCache[src]) return _warmCache[src].promise;
+      if (_warmCache[src]) return _warmCache[src];
       var pre = new Image();
       pre.fetchPriority = "low";
       pre.decoding = "async";
       pre.src = src;
       var promise = pre.decode ? pre.decode().catch(function() {
+        delete _warmCache[src];
       }) : Promise.resolve();
-      _warmCache[src] = { img: pre, promise };
+      _warmCache[src] = promise;
       return promise;
     }
     window.__hbWarmHero = function() {
       return typeof window.__hbHeroSrc === "function" ? warmImage(window.__hbHeroSrc()) : Promise.resolve();
     };
-    function loadEggScript() {
+    async function loadEggScript() {
       if (window.__eggLoaded) return;
       window.__eggLoaded = true;
+      const src = getBp() + "/static/egg.js" + LAZY_REV;
+      if (navigator.onLine === false) {
+        let cached;
+        try {
+          cached = await caches.match(src);
+        } catch {
+        }
+        if (!cached && navigator.onLine === false) {
+          window.addEventListener(
+            "online",
+            () => {
+              window.__eggLoaded = false;
+              loadEggScript();
+            },
+            { once: true }
+          );
+          return;
+        }
+      }
       var s = document.createElement("script");
-      s.src = getBp() + "/static/egg.js" + LAZY_REV;
+      s.src = src;
       s.async = true;
       s.onerror = function() {
         window.__eggLoaded = false;
@@ -1898,10 +2029,19 @@
         };
         el.__shUpdate = update;
         el.addEventListener("scroll", update, { passive: true });
-        window.addEventListener("resize", update);
-        if (window.ResizeObserver) {
-          new ResizeObserver(update).observe(el);
-        }
+        var observer = window.ResizeObserver && new ResizeObserver(update);
+        if (observer) observer.observe(el);
+        else window.addEventListener("resize", update);
+        document.addEventListener(
+          "prenav",
+          function() {
+            observer?.disconnect();
+            window.removeEventListener("resize", update);
+            el.removeEventListener("scroll", update);
+            delete el.__shUpdate;
+          },
+          { once: true }
+        );
         update();
       }
       Array.prototype.forEach.call(
@@ -1921,45 +2061,23 @@
         attach(p);
       });
     }
-    onNav(initScrollHints);
+    document.addEventListener("nav", initScrollHints);
     window.addEventListener("load", initScrollHints);
     if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
       document.fonts.ready.then(initScrollHints);
     }
     function init() {
-      getBp();
       registerSW();
-      initBackToTop();
-      ensureReadingProgress();
-      syncThemeColor();
-      document.addEventListener("themechange", syncThemeColor);
-      rebuildUI();
-      injectHomeLink();
-      injectMobileNavMenu();
-      hideNavItem("个人博客");
-      initMobilePanel();
-      bindHamburgerDelegate();
+      initScroll();
+      initPanels();
+      syncNavigation();
       initCardSpotlight();
-      restoreFontSize();
-      restoreBg();
-      restoreFontColor();
-      restoreLock();
+      syncAppearance();
       initFontManager();
       var rq = window.requestIdleCallback || function(fn) {
         setTimeout(fn, 2e3);
       };
-      applyAutoBg(getSlug());
-      document.addEventListener("click", function(e) {
-        var sidebar = document.querySelector(".left.sidebar");
-        var navT = document.querySelector("#nav-toggle-btn");
-        var hb = document.querySelector("#hamburger-btn");
-        var inHb = hb && e.target && hb.contains(e.target);
-        var inExplorer = e.target && e.target.closest && e.target.closest(".explorer");
-        if (!inHb && !inExplorer && sidebar && sidebar.classList.contains("open") && !sidebar.contains(e.target) && navT && !navT.contains(e.target)) {
-          closeSidebar();
-        }
-      });
-      loadDailyQuote();
+      loadDailyQuote(getBp());
       var net = navigator.connection;
       if (!net || !(net.saveData || /^(slow-2g|2g|3g)$/.test(net.effectiveType) || net.downlink < 1.5)) {
         rq(loadEggScript, { timeout: 2500 });
@@ -1975,394 +2093,19 @@
       );
       initScrollHints();
     }
-    var _ci = null;
-    function loadCI() {
-      if (_ci) return Promise.resolve(_ci);
-      if (typeof fetchData !== "undefined" && typeof fetchData.then === "function") {
-        return fetchData.then(function(d) {
-          _ci = d.content || d;
-          return _ci;
-        }).catch(function() {
-          return null;
-        });
-      }
-      var ctrl = new AbortController();
-      var tm = setTimeout(function() {
-        ctrl.abort();
-      }, 1e4);
-      return fetch(getBp() + "/static/contentIndexSlim.json", { signal: ctrl.signal }).then(function(r) {
-        if (!r.ok) throw Error();
-        return r.json();
-      }).then(function(d) {
-        clearTimeout(tm);
-        _ci = d.content || d;
-        return _ci;
-      }).catch(function() {
-        clearTimeout(tm);
-        return null;
-      });
-    }
-    function insertPrevNext() {
-      function escHtml(s) {
-        return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
-          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-        });
-      }
-      var slug = getSlug();
-      if (!slug || slug === "index") return;
-      var parts = slug.split("/");
-      if (parts.length < 2) return;
-      var parent = parts.slice(0, -1).join("/");
-      loadCI().then(function(data) {
-        if (!data) return;
-        var siblings = Object.keys(data).filter(function(k) {
-          var p2 = k.split("/");
-          p2.pop();
-          return p2.join("/") === parent && k !== slug && k !== parent + "/index";
-        });
-        if (!siblings.length) return;
-        siblings.sort(function(a, b) {
-          return a.split("/").pop().localeCompare(b.split("/").pop(), void 0, { numeric: true, sensitivity: "base" });
-        });
-        var idx = siblings.findIndex(function(s) {
-          return s.localeCompare(slug, void 0, { numeric: true, sensitivity: "base" }) > 0;
-        });
-        if (idx === -1) idx = siblings.length;
-        var prev = idx > 0 ? siblings[idx - 1] : null;
-        var next = idx < siblings.length ? siblings[idx] : null;
-        var el = document.getElementById("chapter-nav");
-        if (!el) {
-          el = document.createElement("div");
-          el.id = "chapter-nav";
-          var ins = document.querySelector(".center > hr") || document.querySelector(".center");
-          if (ins) ins.parentNode.insertBefore(el, ins.nextSibling);
-        }
-        var p = prev ? '<a href="/' + escHtml(prev) + '" class="cn-prev">← ' + escHtml(data[prev]?.title || prev.split("/").pop()) + "</a>" : "";
-        var n = next ? '<a href="/' + escHtml(next) + '" class="cn-next">' + escHtml(data[next]?.title || next.split("/").pop()) + " →</a>" : "";
-        el.innerHTML = p + '<span class="cn-spacer"></span>' + n;
-        if (!document.getElementById("cn-styles")) {
-          var st = document.createElement("style");
-          st.id = "cn-styles";
-          st.textContent = "#chapter-nav{display:flex;align-items:center;justify-content:space-between;margin:1.2rem 0 0.8rem;padding:0 0.5rem;gap:1rem}.cn-prev,.cn-next{color:var(--secondary);text-decoration:none;font-weight:600;font-size:0.88rem;transition:opacity 0.2s;max-width:45%;word-break:break-word}.cn-prev:hover,.cn-next:hover{opacity:0.65}.cn-next{text-align:right}.cn-spacer{flex:1}";
-          document.head.appendChild(st);
-        }
-      });
-    }
-    onNav(insertPrevNext);
-    document.addEventListener("DOMContentLoaded", function() {
-      insertPrevNext();
-    });
-    var themeObserver = new MutationObserver(function() {
-      refreshFcButtons();
-      refreshBgButtons();
-      applyAutoBg(getSlug());
-      var fc = localStorage.getItem(FONT_COLOR_KEY);
-      if (fc === "auto" || !fc) setFontColor("auto");
-    });
     function startObserver() {
-      var el = document.documentElement;
-      themeObserver.observe(el, { attributes: true, attributeFilter: ["data-theme", "saved-theme"] });
-    }
-    if (document.readyState === "loading")
-      document.addEventListener("DOMContentLoaded", function() {
-        init();
-        startObserver();
+      new MutationObserver(syncAppearance).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme", "saved-theme"]
       });
-    else {
+    }
+    function start() {
       init();
       startObserver();
     }
-  })();
-  (function() {
-    function boot() {
-      var bp = document.body && document.body.getAttribute("data-basepath") || "";
-      var path = decodeURIComponent(location.pathname);
-      var navKey = "";
-      if (path === "/" || path === "/index.html") navKey = "home";
-      else if (path.indexOf("/计算机入门指南") === 0) navKey = "cs";
-      else if (path.indexOf("/随笔") === 0) navKey = "essay";
-      else if (path.indexOf("/杂谈") === 0) navKey = "misc";
-      else if (path.indexOf("/留言") === 0) navKey = "guest";
-      else if (path.indexOf("/关于") === 0) navKey = "about";
-      if (navKey) {
-        var links = document.querySelectorAll(
-          ".top-nav a[data-nav], .mobile-nav-menu a[data-nav], .mobile-drawer-brand[data-nav]"
-        );
-        for (var i = 0; i < links.length; i++) {
-          if (links[i].getAttribute("data-nav") === navKey)
-            links[i].setAttribute("aria-current", "page");
-        }
-      }
-      function masonrify(el) {
-        var wrap = el.querySelector(".post-cards");
-        if (!wrap) return;
-        var cards = Array.prototype.slice.call(wrap.querySelectorAll(".post-card"));
-        if (!cards.length) return;
-        var timer = null;
-        function layout() {
-          if (!window.matchMedia("(min-width: 701px)").matches) {
-            cards.forEach(function(c) {
-              wrap.appendChild(c);
-            });
-            return;
-          }
-          var cols = wrap.querySelectorAll(".masonry-col");
-          var a, b;
-          if (cols.length < 2) {
-            wrap.innerHTML = "";
-            a = document.createElement("div");
-            a.className = "masonry-col";
-            b = document.createElement("div");
-            b.className = "masonry-col";
-            wrap.appendChild(a);
-            wrap.appendChild(b);
-          } else {
-            a = cols[0];
-            b = cols[1];
-          }
-          a.innerHTML = "";
-          b.innerHTML = "";
-          var h = [0, 0];
-          for (var k = 0; k < cards.length; k++) {
-            var i3 = h[0] <= h[1] ? 0 : 1;
-            (i3 === 0 ? a : b).appendChild(cards[k]);
-            h[i3] += cards[k].offsetHeight + 16;
-          }
-        }
-        function relayout() {
-          clearTimeout(timer);
-          timer = setTimeout(layout, 30);
-        }
-        var imgs = wrap.querySelectorAll(".post-card-thumb img");
-        for (var i2 = 0; i2 < imgs.length; i2++) {
-          if (!imgs[i2].complete) imgs[i2].addEventListener("load", relayout);
-          imgs[i2].addEventListener("error", relayout);
-        }
-        layout();
-        setTimeout(layout, 60);
-        setTimeout(layout, 400);
-        if (!wrap.__hbMasonryLoad) {
-          wrap.__hbMasonryLoad = true;
-          window.addEventListener("load", relayout, { once: true });
-        }
-        if (!wrap.__hbMasonryResize) {
-          wrap.__hbMasonryResize = true;
-          window.addEventListener("resize", relayout, { passive: true });
-        }
-      }
-      function renderInto(el, ci, sections) {
-        if (el.__hbCardsReady && el.__hbCardsReady === el.firstElementChild) return;
-        var posts = collectPosts(ci, sections);
-        var page = 0;
-        var pages = Math.ceil(posts.length / PAGE_SIZE);
-        function paint() {
-          var html = cardPage(posts, page, bp);
-          if (el.innerHTML !== html) el.innerHTML = html;
-          el.__hbCardsReady = el.firstElementChild;
-          masonrify(el);
-          animateCards(el);
-        }
-        function animateCards(root) {
-          if (!root || typeof root.querySelectorAll !== "function") return;
-          var list = root.querySelectorAll(".post-card:not([data-hb-entered])");
-          if (!list.length) return;
-          var skip = window.__hbIsSpaNav && window.__hbIsSpaNav() || window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          for (var i2 = 0; i2 < list.length; i2++) {
-            var card = list[i2];
-            card.setAttribute("data-hb-entered", "true");
-            if (skip || typeof card.animate !== "function") continue;
-            card.animate(
-              [
-                { opacity: 0, transform: "translateY(10px)" },
-                { opacity: 1, transform: "translateY(0)" }
-              ],
-              {
-                duration: 560,
-                delay: 120 + Math.min(i2, 5) * 55,
-                easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-                fill: "backwards"
-              }
-            );
-          }
-        }
-        el.onclick = function(ev) {
-          var t = ev.target && ev.target.closest ? ev.target.closest(".pager-btn") : null;
-          if (!t || t.disabled) return;
-          var dir = t.getAttribute("data-dir");
-          if (dir === "prev" && page > 0) page--;
-          else if (dir === "next" && page < pages - 1) page++;
-          else return;
-          paint();
-          try {
-            el.scrollIntoView({ behavior: "smooth", block: "start" });
-          } catch (e) {
-          }
-        };
-        paint();
-      }
-      var _slimPromise = null;
-      function getSlim() {
-        if (_slimPromise) return _slimPromise;
-        if (typeof fetchData !== "undefined" && typeof fetchData.then === "function") {
-          _slimPromise = fetchData.then(function(d) {
-            return d && d.content || d || {};
-          }).catch(function() {
-            _slimPromise = null;
-            return {};
-          });
-          return _slimPromise;
-        }
-        _slimPromise = fetch(bp + "/static/contentIndexSlim.json").then(function(r) {
-          if (!r.ok) throw new Error();
-          return r.json();
-        }).then(function(d) {
-          return d && d.content || d || {};
-        }).catch(function(e) {
-          _slimPromise = null;
-          throw e;
-        });
-        return _slimPromise;
-      }
-      function buildCsNav() {
-        var slug = document.body && document.body.getAttribute("data-slug") || "";
-        var isCs = slug.indexOf("计算机入门指南") === 0;
-        document.body.classList.toggle("cs-page", isCs);
-        var old = document.querySelector(".left.sidebar .cs-nav");
-        if (old && old.parentNode) old.parentNode.removeChild(old);
-        if (!isCs) return;
-        var side = document.querySelector(".left.sidebar");
-        if (!side) return;
-        getSlim().then(function(ci) {
-          var rootPrefix = "计算机入门指南/";
-          var rootTitle = "计算机入门指南";
-          var groups = {};
-          var groupOrder = [];
-          Object.keys(ci).forEach(function(k) {
-            if (k.indexOf(rootPrefix) !== 0) return;
-            var rest = k.slice(rootPrefix.length);
-            if (rest === "index") {
-              rootTitle = ci[k].title || rootTitle;
-              return;
-            }
-            var parts = rest.split("/");
-            if (parts.length !== 2) return;
-            var sub = parts[0];
-            if (!groups[sub]) {
-              groups[sub] = { title: sub, posts: [] };
-              groupOrder.push(sub);
-            }
-            if (parts[1] === "index") {
-              groups[sub].title = ci[k].title || groups[sub].title;
-            } else {
-              groups[sub].posts.push({ url: "/" + k, title: ci[k].title || parts[1] });
-            }
-          });
-          groupOrder.sort(function(a, b) {
-            return a.localeCompare(b, void 0, { numeric: true });
-          });
-          var here = decodeURIComponent(location.pathname).replace(/\/+$/, "");
-          var rootUrl = "/" + rootPrefix.slice(0, -1);
-          var html = '<div class="cs-nav"><a class="cs-nav-head" href="' + esc(rootUrl) + '">' + esc(rootTitle) + "</a>";
-          groupOrder.forEach(function(sub) {
-            var g = groups[sub];
-            var gUrl = "/" + rootPrefix + sub;
-            var gActive = here === gUrl ? ' class="cs-nav-group-title active"' : ' class="cs-nav-group-title"';
-            html += '<div class="cs-nav-group"><a' + gActive + ' href="' + esc(gUrl) + '">' + esc(g.title) + "</a>";
-            g.posts.sort(function(a, b) {
-              return a.url.localeCompare(b.url, void 0, { numeric: true });
-            });
-            g.posts.forEach(function(p) {
-              var active = here === p.url ? ' class="active"' : "";
-              html += "<a" + active + ' href="' + esc(p.url) + '">' + esc(p.title) + "</a>";
-            });
-            html += "</div>";
-          });
-          html += "</div>";
-          var prev = side.querySelectorAll(".cs-nav");
-          for (var q = 0; q < prev.length; q++) prev[q].parentNode.removeChild(prev[q]);
-          side.insertAdjacentHTML("afterbegin", html);
-        }).catch(function() {
-        });
-      }
-      function loadCards() {
-        var boxes = [];
-        var home = document.getElementById("latest-posts");
-        if (home) boxes.push({ el: home, sections: ["随笔", "杂谈"] });
-        var list = document.querySelectorAll(".section-posts[data-section]");
-        for (var i2 = 0; i2 < list.length; i2++)
-          boxes.push({ el: list[i2], sections: [list[i2].getAttribute("data-section")] });
-        if (!boxes.length) return;
-        getSlim().then(function(ci) {
-          boxes.forEach(function(b) {
-            if (!Object.keys(ci).length && b.el.querySelector(".post-card")) return;
-            renderInto(b.el, ci, b.sections);
-          });
-          if (window.__hbEnsureSectionHead) window.__hbEnsureSectionHead();
-        }).catch(function(e) {
-          console.error("文章列表加载失败", e);
-          boxes.forEach(function(b) {
-            if (!b.el.querySelector(".post-card")) b.el.innerHTML = '<p class="latest-empty">文章列表加载失败</p>';
-          });
-        });
-      }
-      loadCards();
-      buildCsNav();
-    }
-    var _cardTimer = null;
-    function schedule() {
-      clearTimeout(_cardTimer);
-      _cardTimer = setTimeout(boot, 0);
-    }
-    window.__hbOnNav(schedule);
-    window.__hbOnRender(schedule);
-    window.addEventListener("pageshow", schedule);
     if (document.readyState === "loading")
-      document.addEventListener("DOMContentLoaded", schedule);
-    else schedule();
+      document.addEventListener("DOMContentLoaded", start, { once: true });
+    else start();
   })();
-  (function() {
-    var _tbLastY = 0;
-    function topbarScroll() {
-      var bar = document.getElementById("top-bar");
-      if (!bar) return;
-      var y = window.scrollY || document.documentElement.scrollTop || 0;
-      bar.classList.toggle("scrolled", y > 6);
-      var desktop = window.matchMedia && window.matchMedia("(min-width: 801px)").matches;
-      if (!desktop) {
-        bar.classList.remove("tb-hidden");
-        _tbLastY = y;
-        return;
-      }
-      var dy = y - _tbLastY;
-      if (y <= 120) bar.classList.remove("tb-hidden");
-      else if (dy > 4) bar.classList.add("tb-hidden");
-      else if (dy < -4) bar.classList.remove("tb-hidden");
-      _tbLastY = y;
-    }
-    function sectionHead() {
-      var lp = document.getElementById("latest-posts");
-      if (!lp || !lp.querySelector(".post-card")) return;
-      var prev = lp.previousElementSibling;
-      if (prev && prev.classList && prev.classList.contains("hb-section-head")) return;
-      var h = document.createElement("div");
-      h.className = "hb-section-head";
-      h.innerHTML = '<span class="hb-section-eyebrow">LATEST</span><span class="hb-section-title">最新文章</span>';
-      lp.parentNode.insertBefore(h, lp);
-    }
-    window.__hbEnsureSectionHead = sectionHead;
-    function onNav() {
-      topbarScroll();
-      sectionHead();
-    }
-    document.addEventListener("scroll", topbarScroll, { passive: true });
-    window.addEventListener("resize", topbarScroll, { passive: true });
-    window.__hbOnNav(onNav);
-    window.__hbOnRender(onNav);
-    window.addEventListener("pageshow", onNav);
-    if (document.readyState === "loading")
-      document.addEventListener("DOMContentLoaded", onNav);
-    else onNav();
-    setTimeout(onNav, 400);
-    setTimeout(onNav, 1200);
-  })();
+  initPageContent();
 })();

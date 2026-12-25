@@ -1,0 +1,264 @@
+@layer quartz-custom {
+  // 手机侧栏由顶栏开关控制，抽屉内只显示品牌和整站文件树。
+  #sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 10, 12, 0.62);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+    z-index: 10004;
+  }
+
+  #sidebar-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  @media (max-width: 800px) {
+    #hamburger-backdrop,
+    #sidebar-backdrop {
+      background: rgba(15, 23, 42, 0.84);
+    }
+
+    #sidebar-backdrop {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .right.sidebar {
+      display: none;
+    }
+    .left.sidebar .search {
+      display: contents;
+    }
+    .left.sidebar .search-container {
+      z-index: 10020;
+    }
+    .left.sidebar .explorer-content {
+      background: var(--light);
+    }
+    .left.sidebar :is(.search-button, .readermode, .home-link, .sidebar-close-btn),
+    html body.cs-page .left.sidebar .cs-nav {
+      display: none;
+    }
+
+    .left.sidebar {
+      --drawer-width: min(86vw, 360px);
+      position: fixed;
+      top: 44px;
+      left: calc(-1 * var(--drawer-width));
+      width: var(--drawer-width);
+      max-width: 86vw;
+      height: calc(100vh - 44px);
+      height: calc(100dvh - 44px);
+      padding: 1.1rem 1.15rem 2rem;
+      margin: 0;
+      background: var(--light);
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.5);
+      border-radius: 0 20px 20px 0;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 0.6rem;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      z-index: 10005;
+      transition: left 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    .left.sidebar.open {
+      left: 0;
+    }
+    html:is([data-theme="dark"], [saved-theme="dark"]) .left.sidebar {
+      border-bottom-color: rgba(255, 255, 255, 0.06);
+    }
+    body[data-slug="index"] .left.sidebar {
+      padding: 0.75rem 0.5rem 0.5rem;
+    }
+    [data-slug="index"] .explorer {
+      padding: 0.5rem;
+    }
+
+    /* 顶部品牌（作首页入口） */
+    html body .left.sidebar .mobile-drawer-head {
+      display: block;
+      order: 0;
+      padding: 0.15rem 0.15rem 0.95rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid rgba(128, 128, 128, 0.14);
+    }
+    html body .left.sidebar .mobile-drawer-brand {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.3rem;
+      font-family: "HB-Banner", "Noto Serif SC", "Source Han Serif SC", serif;
+      font-size: 1.46rem;
+      font-weight: 300;
+      letter-spacing: 0.2em;
+      line-height: 1.15;
+      color: var(--secondary);
+      text-decoration: none;
+      transition:
+        color 0.15s ease,
+        opacity 0.15s ease;
+    }
+    /* 小箭头暗示可点，尾部呼吸感 */
+    html body .left.sidebar .mobile-drawer-brand::after {
+      content: "›";
+      font-size: 0.92em;
+      font-weight: 400;
+      opacity: 0.5;
+      transform: translateY(-0.02em);
+    }
+    html body .left.sidebar .mobile-drawer-brand:hover {
+      opacity: 0.72;
+    }
+    html[data-theme="dark"] .left.sidebar .mobile-drawer-brand,
+    html[saved-theme="dark"] .left.sidebar .mobile-drawer-brand {
+      color: var(--secondary);
+    }
+
+    /* 文件树尚无条目时显示备用导航，专栏页也保留入口。 */
+    html body .left.sidebar .mobile-nav-menu {
+      display: flex;
+      flex-direction: column;
+      gap: 0.05rem;
+      order: 1;
+      padding: 0.35rem 0;
+    }
+    .mobile-nav-menu a {
+      position: relative;
+      display: block;
+      padding: 0.72rem 0.85rem;
+      border-radius: 9px;
+      font-size: 0.98rem;
+      letter-spacing: 0.01em;
+      color: var(--darkgray);
+      text-decoration: none;
+      transition:
+        background 0.15s ease,
+        color 0.15s ease;
+    }
+    .mobile-nav-menu a:hover {
+      background: rgba(128, 128, 128, 0.07);
+    }
+    .mobile-nav-menu a[aria-current="page"] {
+      color: var(--secondary);
+      font-weight: 500;
+    }
+    .mobile-nav-menu a[aria-current="page"]::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 1.05em;
+      border-radius: 2px;
+      background: var(--secondary);
+    }
+    html[data-theme="dark"] .mobile-nav-menu a,
+    html[saved-theme="dark"] .mobile-nav-menu a {
+      color: #b8b8b8;
+    }
+    html[data-theme="dark"] .mobile-nav-menu a[aria-current="page"],
+    html[saved-theme="dark"] .mobile-nav-menu a[aria-current="page"] {
+      color: var(--secondary);
+    }
+    // 目录跟随抽屉滚动，避免插件另开全屏浮层。
+    html body .left.sidebar .explorer {
+      display: block;
+      flex: 0 0 auto;
+      order: 2;
+      margin-block: 0;
+      align-self: stretch;
+      height: auto;
+      width: 100%;
+      overflow: visible;
+    }
+    /* 插件在移动端会把内容 fixed 成整屏浮层；这里保持普通文档流 */
+    html body .left.sidebar .explorer > .explorer-content {
+      position: static;
+      inset: auto;
+      display: block;
+      visibility: visible;
+      transform: none;
+      max-height: none;
+      overflow: visible;
+      z-index: auto;
+      padding: 0;
+      margin: 0;
+    }
+    /* 隐藏插件自带的顶部开关按钮，抽屉里用我们自己的标题 */
+    html body .left.sidebar .explorer .mobile-explorer,
+    html body .left.sidebar .explorer .desktop-explorer {
+      display: none;
+    }
+    /* 保留折叠箭头：点它可展开/收起文件夹 */
+    html body .left.sidebar .explorer-content .folder-icon {
+      width: 0.85rem;
+      height: 0.85rem;
+      margin-right: 0.35rem;
+      flex-shrink: 0;
+    }
+    /* 没有子页面的文件夹（如「随笔」）不显示折叠箭头 */
+    html
+      body
+      .left.sidebar
+      .explorer-content
+      li:has(> .folder-outer > ul:empty)
+      > .folder-container
+      .folder-icon {
+      visibility: hidden;
+    }
+    /* 目录条目：统一圆角与点击区 */
+    html body .left.sidebar .explorer-content ul.explorer-ul {
+      padding: 0;
+    }
+    html body .left.sidebar .explorer-content ul li > a {
+      display: block;
+      padding: 0.55rem 0.7rem;
+      border-radius: var(--ui-radius-sm);
+      transition: background 0.15s ease;
+    }
+    html body .left.sidebar .explorer-content .folder-container {
+      display: flex;
+      align-items: center;
+      padding: 0.45rem 0.7rem;
+      border-radius: var(--ui-radius-sm);
+      transition: background 0.15s ease;
+      cursor: pointer;
+    }
+    html body .left.sidebar .explorer-content .folder-button {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 0;
+      text-align: left;
+    }
+    html body .left.sidebar .explorer-content ul li > a:hover,
+    html body .left.sidebar .explorer-content .folder-container:hover {
+      background: var(--ui-hover);
+    }
+    html body .left.sidebar .explorer-content .folder-outer > ul {
+      border-left: 1px solid var(--ui-border);
+      margin-left: 9px;
+      padding-left: 0.7rem;
+    }
+  }
+  /* ====== 移除 OverflowList 底部渐隐遮罩（滚动提示效果） ====== */
+  ul.overflow.gradient-active,
+  ol.overflow.gradient-active {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .mobile-nav-menu,
+  .mobile-drawer-head {
+    display: none;
+  }
+  .explorer .mobile-explorer {
+    display: none;
+  }
+}

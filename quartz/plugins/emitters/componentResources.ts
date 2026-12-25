@@ -5,6 +5,8 @@ import { FullSlug, joinSegments } from "../../util/path"
 import { QuartzEmitterPlugin } from "../types"
 
 // @ts-ignore
+import contentIndexScript from "../../components/scripts/contentIndex.inline"
+// @ts-ignore
 import spaRouterScript from "../../components/scripts/spa.inline"
 // @ts-ignore
 import popoverScript from "../../components/scripts/popover.inline"
@@ -26,6 +28,11 @@ import { transform as transpile } from "esbuild"
 import { write } from "./helpers"
 
 const customScript = readFileSync(path.join(process.cwd(), "quartz", "static", "custom.js"), "utf8")
+
+const storageScript = readFileSync(
+  path.join(process.cwd(), "quartz", "static-src", "storage.js"),
+  "utf8",
+)
 
 function hashContent(content: string | Buffer): string {
   return createHash("sha256").update(content).digest("hex").slice(0, 8)
@@ -75,7 +82,12 @@ function getComponentResources(ctx: BuildCtx): ComponentResources {
 
 async function joinScripts(scripts: string[]): Promise<string> {
   // wrap with iife to prevent scope collision
-  const script = scripts.map((script) => `(function () {${script}})();`).join("\n")
+  const components = scripts.map((script) => `(function () {${script}})();`).join("\n")
+
+  // 组件和插件共用存储降级逻辑，保持原生存储对象及第三方脚本不变。
+  const script = /\b(local|session)Storage\b/.test(components)
+    ? `(function () {\n${storageScript}\n;${components}\n})();`
+    : components
 
   // minify with esbuild
   const res = await transpile(script, {
@@ -88,6 +100,7 @@ async function joinScripts(scripts: string[]): Promise<string> {
 function addGlobalPageResources(ctx: BuildCtx, componentResources: ComponentResources) {
   const cfg = ctx.cfg.configuration
 
+  componentResources.beforeDOMLoaded.push(contentIndexScript)
   componentResources.afterDOMLoaded.push(customScript)
 
   // popovers
