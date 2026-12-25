@@ -458,7 +458,7 @@ export async function handleBuild(argv) {
     if (!argv.serve) {
       const { renderCards } = await import("../../scripts/render-cards.mjs")
       const { optimizeArticleImages } = await import("../../scripts/optimize-article-images.mjs")
-      renderCards(argv.output)
+      await renderCards(argv.output)
       await optimizeArticleImages(argv.output)
     }
     clientRefresh()

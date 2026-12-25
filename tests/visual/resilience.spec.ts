@@ -64,7 +64,7 @@ test.describe("老访客的文章索引", () => {
         const data = await (await cache.match(path))!.json()
         const article = Object.keys(data).find(
           (k) =>
-            /^(随笔|杂谈)\//.test(k) &&
+            /^文章\//.test(k) &&
             !k.endsWith("/index") &&
             Array.from(document.querySelectorAll(".post-card-title")).some(
               (el) => el.textContent === data[k].title,

@@ -22,7 +22,7 @@ test("站内切页后保留字号、文字颜色和独立的阅读背景", async
 })
 
 test("正文实际使用选中的文字颜色，刷新后保留", async ({ page }) => {
-  await page.goto("/杂谈/安巢鸟二三事")
+  await page.goto("/文章/安巢鸟二三事")
   const ink = () =>
     page
       .locator("article p")
@@ -93,7 +93,7 @@ test("深色主题切页后保留浏览器主题色，浅色模式不丢失偏�
 for (const old of ["dark", "light"]) {
   test(`旧版文字颜色 ${old} 继承自动模式，保留旧值`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("fontColor", value), old)
-    await page.goto("/杂谈/安巢鸟二三事")
+    await page.goto("/文章/安巢鸟二三事")
     for (const dark of [false, true]) {
       if (dark) await page.locator("#tb-theme-btn").click()
       await page.locator("#hamburger-btn").click()
@@ -164,6 +164,7 @@ test("字体下载、应用、切页、取消都能同步到面板", async ({ pa
   await expect(font).toHaveText("应用")
   await font.click()
   await expect(font).toHaveText("取消应用")
+  await expect(page.locator(".post-card-title").first()).not.toHaveCSS("font-family", /HB-CardTitle/)
   await page.locator("#hamburger-close-btn").click()
   await page.locator('.top-nav [data-nav="about"]').click()
   await expect(page.locator("body")).toHaveAttribute("data-slug", "关于")

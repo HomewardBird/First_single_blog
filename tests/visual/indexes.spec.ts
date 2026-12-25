@@ -129,7 +129,7 @@ test.describe("触屏抽屉与精简索引", () => {
     ["/", "中断"],
     ["/", "503"],
     ["/", "错误对象"],
-    ["/杂谈/安巢鸟二三事", "中断"],
+    ["/文章/安巢鸟二三事", "中断"],
     [article, "503"],
   ] as const) {
     test(`${path} 首次请求${mode}仍有导航，重连和旋转不重复加载`, async ({
@@ -152,7 +152,7 @@ test.describe("触屏抽屉与精简索引", () => {
       await expect(menu.locator('[data-nav="cs"]')).toBeInViewport()
       await expect(items).toHaveCount(0)
       expect(requests).toHaveLength(1)
-      if (path === "/杂谈/安巢鸟二三事") {
+      if (path === "/文章/安巢鸟二三事") {
         await menu.locator('[data-nav="cs"]').tap()
         await expect(page.locator("body")).toHaveClass(/cs-page/)
         await toggle.tap()
@@ -192,10 +192,18 @@ test.describe("触屏抽屉与精简索引", () => {
 test("有效索引里没有本栏目文章才显示暂无文章", async ({ page }) => {
   await page.route(slim, async (route) => {
     const data = await (await route.fetch()).json()
-    for (const key in data) if (key.startsWith("杂谈/") && key !== "杂谈/index") delete data[key]
+    for (const key in data) if (key.startsWith("文章/") && key !== "文章/index") delete data[key]
     await route.fulfill({ json: data })
   })
-  await page.goto("/杂谈/")
-  await expect(page.locator(".section-posts .latest-empty")).toHaveText("暂无文章")
+  await page.route("**/" + encodeURIComponent("文章") + "/", async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace(
+      /<div id="article-archive">[\s\S]*?<\/article>/,
+      '<div id="article-archive"></div></article>',
+    )
+    await route.fulfill({ response, body })
+  })
+  await page.goto("/文章/")
+  await expect(page.locator("#article-archive .latest-empty")).toHaveText("暂无文章")
   await expect(page.locator(".explorer-ul .tree-item-self").first()).toBeAttached()
 })

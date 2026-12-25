@@ -66,6 +66,14 @@ test.describe("普通桌面屏", () => {
     expect(info.preloaded).toBe(info.url)
     expect(images).toEqual([info.url])
     expect(info.ready).toBe(true)
+    await expect(page.locator(".pinned-card .post-card-title")).toHaveCSS("font-family", /HB-CardTitle/)
+    await expect(page.locator(".post-card-title").last()).toHaveCSS("font-family", /HB-CardTitle/)
+    await expect(page.locator(".post-card-desc").first()).not.toHaveCSS("font-family", /HB-CardTitle/)
+    expect(
+      await page.evaluate(() =>
+        [...document.fonts].some((font) => font.family === "HB-CardTitle" && font.status === "loaded"),
+      ),
+    ).toBe(true)
     expect(fonts.some((url) => /\/fonts\/lxgwwenkai/i.test(url))).toBe(false)
     await page.locator("#tb-theme-btn").click()
     await expect(page.locator(".home-hero")).toHaveCSS("background-image", /\/static\/dark\.webp/)
@@ -160,6 +168,7 @@ test("正文使用照片预览，点开灯箱才下载原图，阅读进度跟�
   await photo.scrollIntoViewIfNeeded()
   await photo.evaluate((img: HTMLImageElement) => img.decode())
   const original = await photo.evaluate((img: HTMLImageElement) => img.src)
+  expect(new URL(original).search).toMatch(/^\?v=[a-f0-9]{16}$/)
   expect(originals).toEqual([])
   await expect.poll(() => page.evaluate(() => !!(window as any).__hbLightboxReady)).toBeTruthy()
   await page.screenshot({ path: test.info().outputPath("preview.png") })

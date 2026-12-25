@@ -191,14 +191,24 @@
     }, 10000)
   }
 
-  function lbShow() {
+  async function lbShow() {
     var s = _lbState
     var img = s.list[s.idx]
     if (!img) return
     var el = document.getElementById("lightbox-img")
     var loader = document.getElementById("lightbox-loader")
-    var fullSize = img.hasAttribute("data-hb-preview") ? img.src : img.currentSrc || img.src
+    var hasPreview = img.hasAttribute("data-hb-preview")
+    var fullSize = hasPreview ? img.src : img.currentSrc || img.src
     var src = (fullSize || "").split("#")[0]
+    // 断网时先查本机是否已有大图。没打开过原图也能放大已下载的预览。
+    if (hasPreview && navigator.onLine === false && img.currentSrc) {
+      var cached
+      try {
+        cached = await caches.match(src)
+      } catch {}
+      if (!_lbOpen || s.list[s.idx] !== img) return
+      if (!cached) src = img.currentSrc
+    }
     if (el.src !== src || el.hasAttribute("data-lb-error")) {
       // 换图或上次加载失败：先清空 src 再赋值（相同 URL 需清空才能重新加载）
       if (el.hasAttribute("data-lb-error")) el.src = ""
@@ -487,6 +497,18 @@
     img.addEventListener("error", function () {
       if (!_lbOpen) return
       clearLbTimer()
+      var source = _lbState.list[_lbState.idx]
+      if (
+        source?.hasAttribute("data-hb-preview") &&
+        source.currentSrc &&
+        img.src === source.src.split("#")[0] &&
+        img.src !== source.currentSrc
+      ) {
+        img.src = source.currentSrc
+        lbArmTimer()
+        hbToast("原图暂时无法加载，显示预览图")
+        return
+      }
       img.setAttribute("data-lb-error", "1")
       var loader = document.getElementById("lightbox-loader")
       if (loader) loader.classList.remove("show")

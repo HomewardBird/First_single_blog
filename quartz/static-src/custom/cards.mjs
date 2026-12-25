@@ -11,16 +11,17 @@ function excerpt(s) {
   if (t.length > 110) t = t.slice(0, 110) + "…"
   return t
 }
+const homeDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long", timeZone: "Asia/Shanghai" })
 function fmtDate(d) {
   if (!d) return ""
   var dt = new Date(d)
   if (isNaN(dt.getTime())) return ""
-  var m = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
-  return m[dt.getMonth()] + " " + ("0" + dt.getDate()).slice(-2) + ", " + dt.getFullYear()
+  return homeDate.format(dt)
 }
 function wordCount(s) {
   return String(s == null ? "" : s).replace(/\s+/g, "").length
 }
+export const articleSections = ["文章"]
 export const PAGE_SIZE = 12
 
 // 预渲染和浏览器共用固定的 URL 排序，避免发布时间相同的卡片随系统语言换位。
@@ -39,6 +40,9 @@ export function collectPosts(ci, sections) {
       title: item.title || segs[segs.length - 1],
       url: "/" + k,
       section: section,
+      tags: Array.isArray(item.tags)
+        ? item.tags.filter((t) => typeof t === "string" && t.trim())
+        : [],
       text: item.content || "",
       date: item.date || "",
       desc: item.description || "",
@@ -114,7 +118,7 @@ export function cardPage(posts, page, basePath) {
       '<div class="post-pager">' +
       '<button type="button" class="pager-btn" data-dir="prev"' +
       (page === 0 ? " disabled" : "") +
-      ">上一页</button>" +
+      ">← 上一页</button>" +
       '<span class="pager-info">' +
       (page + 1) +
       " / " +
@@ -122,8 +126,39 @@ export function cardPage(posts, page, basePath) {
       "</span>" +
       '<button type="button" class="pager-btn" data-dir="next"' +
       (page >= pages - 1 ? " disabled" : "") +
-      ">下一页</button>" +
+      ">下一页 →</button>" +
       "</div>"
   }
   return html
+}
+export function archiveHTML(posts) {
+  if (!posts.length) return '<p class="latest-empty">暂无文章</p>'
+  const used = new Set(posts.flatMap((post) => post.tags))
+  const tags = ["生活", "思考", "文艺", "科技"].filter((tag) => used.delete(tag))
+  tags.push(...used)
+  const filters = ["", ...tags].map(
+    (tag) =>
+      `<button type="button" data-tag="${esc(tag)}" aria-pressed="${!tag}">${esc(tag || "全部")}</button>`,
+  )
+  const dateFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" })
+  const years = new Map()
+  for (const post of posts) {
+    const date = Date.parse(post.date)
+    const day = Number.isFinite(date) ? dateFormat.format(date) : ""
+    const year = day.slice(0, 4) || "未注明日期"
+    if (!years.has(year)) years.set(year, [])
+    const time = day ? `<time datetime="${day}">${day.slice(5)}</time>` : "<span></span>"
+    years
+      .get(year)
+      .push(
+        `<li data-tags="${esc(JSON.stringify(post.tags))}">${time}<div><a href="${esc(post.url)}">${esc(post.title)}</a></div></li>`,
+      )
+  }
+  const groups = [...years].map(
+    ([year, rows]) => `<section><h2>${year}</h2><ul>${rows.join("")}</ul></section>`,
+  )
+  const tools = tags.length
+    ? `<div class="archive-tools" role="group" aria-label="按标签筛选">${filters.join("")}</div>`
+    : ""
+  return `${tools}<div class="timeline">${groups.join("")}</div>`
 }

@@ -17,7 +17,7 @@ test("专栏在 800 与 801 像素间切换时只显示一套可操作的目录"
   await expect(chapters).toBeHidden()
   await page.setViewportSize({ width: 801, height: 900 })
   await expect(toggle).toBeHidden()
-  await expect(nav.locator('[aria-current="page"]')).toHaveText("计算机专栏")
+  await expect(nav.locator('[aria-current="page"]')).toHaveText("计算机入门指南")
   await expect(tree).toBeHidden()
   await expect(chapters).toBeInViewport()
   await expect(page.locator("html")).not.toHaveCSS("overflow", "hidden")
@@ -32,10 +32,10 @@ test("专栏在 800 与 801 像素间切换时只显示一套可操作的目录"
 
 test("文章列表和阅读页保持各自的列宽，首页封面按断点换列", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto("/杂谈/")
+  await page.goto("/文章/")
   const center = page.locator("#quartz-body .center")
   await expect(center).toHaveCSS("max-width", "860px")
-  await page.locator(".post-card").filter({ hasText: "安巢鸟二三事" }).click()
+  await page.locator("#article-archive a").filter({ hasText: "安巢鸟二三事" }).click()
   await expect(center).toHaveCSS("max-width", "900px")
   await expect(page.locator(".page-pagination")).toBeHidden()
   const article = page.locator("article").first()
@@ -103,7 +103,7 @@ test("专栏窄窗口让出右栏，目录可展开跳转，宽屏恢复原状�
 
 test("反复切页后滚动、回顶和面板开关保持同步", async ({ page }) => {
   await page.goto("/")
-  for (const label of ["随笔", "杂谈", "计算机专栏"]) {
+  for (const label of ["随笔与杂谈", "关于", "计算机入门指南"]) {
     await page.locator(".top-nav a").getByText(label, { exact: true }).click()
     await expect(page.locator('.top-nav a[aria-current="page"]')).toHaveText(label)
     await page.locator("#hamburger-btn").click()

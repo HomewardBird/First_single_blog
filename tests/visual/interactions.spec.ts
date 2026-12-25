@@ -12,7 +12,7 @@ test.describe("mobile", () => {
   })
 
   test("mobile: essay", async ({ page }) => {
-    await prep(page, "/杂谈/安巢鸟二三事")
+    await prep(page, "/文章/安巢鸟二三事")
     await fullPage(page, "mobile-essay.png")
   })
 

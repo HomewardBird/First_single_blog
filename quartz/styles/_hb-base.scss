@@ -2,35 +2,30 @@
 
 @layer quartz-custom {
 
-/* ====== 全局字体族：正文无衬线、标题书卷衬线（B 气质） ====== */
+/* ====== 标题与正文共用阅读字体，代码保留等宽字体 ====== */
 :root {
   --bodyFont: #{$sys-sans} ;
-  --headerFont: #{$sys-serif} ;
+  --headerFont: var(--bodyFont);
   --codeFont: #{$sys-mono} ;
 }
 
 html,
-body,
-code,
-pre,
-kbd,
-samp {
-  font-family: #{$sys-sans} ;
+body {
+  font-family: var(--bodyFont);
 }
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-.top-bar-title {
-  font-family: #{$sys-serif} ;
+h1, h2, h3, h4, h5, h6, .top-bar-title {
+  font-family: inherit;
 }
 code,
 pre,
 kbd,
 samp {
   font-family: #{$sys-mono} ;
+}
+
+html[data-font-family="lxgw"],
+html[data-font-family="noto"] {
+  --bodyFont: var(--hb-selected-font), #{$sys-sans};
 }
 
 html[data-font-family="lxgw"] body,

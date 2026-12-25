@@ -40,12 +40,12 @@ for (const action of ["切页", "后退", "锚点"] as const) {
   test(`慢网中点击关于后再${action}，旧响应不能改写页面或历史`, async ({ page }) => {
     await page.goto(action === "锚点" ? hardware : "/")
     if (action === "后退") {
-      await page.locator('.top-nav [data-nav="essay"]').click()
-      await checkPage(page, "随笔/index", "随笔")
+      await page.locator('.top-nav [data-nav="articles"]').click()
+      await checkPage(page, "文章/index", "随笔与杂谈")
     }
     const finish = await slowAbout(page)
     if (action === "后退") await page.goBack()
-    if (action === "切页") await page.locator('.top-nav [data-nav="misc"]').click()
+    if (action === "切页") await page.locator('.top-nav [data-nav="articles"]').click()
     if (action === "锚点") await page.locator('.toc-content a[data-for="主板"]').click()
     await finish()
     if (action === "锚点") {
@@ -58,14 +58,13 @@ for (const action of ["切页", "后退", "锚点"] as const) {
       await expect(page.locator('[id="主板"]')).toBeInViewport()
     } else {
       if (action === "切页") {
-        await checkPage(page, "杂谈/index", "杂谈")
-        await expect(page.locator(".post-card").first()).toContainText("安巢鸟")
+        await checkPage(page, "文章/index", "随笔与杂谈")
+        await expect(page.locator("#article-archive")).toContainText("安巢鸟")
         await page.goBack()
       }
       await checkPage(page, "index", "首页")
       await page.goForward()
-      if (action === "后退") await checkPage(page, "随笔/index", "随笔")
-      else await checkPage(page, "杂谈/index", "杂谈")
+      await checkPage(page, "文章/index", "随笔与杂谈")
     }
   })
 }
@@ -236,12 +235,83 @@ test.describe("首次手机离线", () => {
       await expect(page.locator(".article-title")).toContainText("杭州雪夜")
       await photo.evaluate((img: HTMLImageElement) => img.decode())
       await expect.poll(() => page.evaluate(() => !!(window as any).__hbLightboxReady)).toBe(true)
+      await photo.tap()
+      const full = page.locator("#lightbox-img")
+      await expect(full).toHaveJSProperty(
+        "src",
+        await photo.evaluate((img: HTMLImageElement) => img.currentSrc),
+      )
+      await full.evaluate((img: HTMLImageElement) => img.decode())
     } finally {
       await context.setOffline(false)
     }
   })
 
-  test("直接打开专栏后离线刷新，公式样式和原尺寸图片灯箱可用", async ({ page, context }) => {
+  test("硬件配图按屏幕选预览，仅按需打开大图，断网后复用", async ({ page, context }) => {
+    const requests = new Set<string>()
+    page.on("request", (req) => requests.add(req.url()))
+    await page.goto(hardware, { waitUntil: "networkidle" })
+    const photos = page.locator("article img[data-hb-preview]")
+    const first = page.locator('article img[src*="/hdd.jpg"]')
+    const originals: string[] = []
+    for (let index = 0; index < (await photos.count()); index++) {
+      const photo = photos.nth(index)
+      await photo.scrollIntoViewIfNeeded()
+      await expect
+        .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0)
+      const info = await photo.evaluate(async (img: HTMLImageElement) => {
+        await img.decode()
+        return {
+          src: img.src.split("#")[0],
+          preview: img.currentSrc,
+          candidates: img.srcset,
+          originalWidth: Number(img.style.aspectRatio.match(/\d+/)?.[0]),
+          slot: Number(img.getAttribute("width")),
+        }
+      })
+      expect(info.preview).toContain("/static/previews/")
+      // 高分屏预览不能超过原图宽度，较小的源图只有一档。
+      const widths = info.candidates.split(", ").map((item) => Number(item.match(/(\d+)w$/)?.[1]))
+      expect(widths).toEqual(
+        [Math.max(640, info.slot * 2), Math.max(1024, info.slot * 3)].filter(
+          (width) => width < info.originalWidth,
+        ),
+      )
+      originals.push(info.src)
+    }
+    expect(originals.filter((src) => requests.has(src))).toEqual([])
+    const original = await first.evaluate((img: HTMLImageElement) => img.src.split("#")[0])
+    expect(originals).toContain(original)
+    await first.scrollIntoViewIfNeeded()
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register("/sw.js")
+      await navigator.serviceWorker.ready
+    })
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+    const full = page.locator("#lightbox-img")
+    await first.tap()
+    await expect(full).toHaveJSProperty("src", original)
+    await full.evaluate((img: HTMLImageElement) => img.decode())
+    const width = await full.evaluate((img: HTMLImageElement) => img.naturalWidth)
+    expect(width).toBeGreaterThan(2000)
+    expect(originals.filter((src) => requests.has(src))).toEqual([original])
+    await page.keyboard.press("Escape")
+    await expect
+      .poll(() => page.evaluate(async (url) => !!(await caches.match(url)), original))
+      .toBe(true)
+    try {
+      await context.setOffline(true)
+      await first.tap()
+      await expect(full).toBeVisible()
+      await expect(full).toHaveJSProperty("naturalWidth", width)
+      await expect(full).toHaveJSProperty("src", original)
+    } finally {
+      await context.setOffline(false)
+    }
+  })
+
+  test("直接打开专栏后离线刷新，公式样式和已缓存的高清预览可用", async ({ page, context }) => {
     await page.goto(hardware, { waitUntil: "networkidle" })
     // 实际读到主板和 CPU 两节再断网。点击首图时，浏览器也会加载相邻的懒加载图片。
     const photos = page.locator("article img")
@@ -290,6 +360,10 @@ test.describe("首次手机离线", () => {
       const full = page.locator("#lightbox-img")
       await expect(full).toBeVisible()
       await full.evaluate((img: HTMLImageElement) => img.decode())
+      await expect(full).toHaveJSProperty(
+        "src",
+        await photo.evaluate((img: HTMLImageElement) => img.currentSrc.split("#")[0]),
+      )
       await page.keyboard.press("Escape")
       await expect(full).toBeHidden()
     } finally {

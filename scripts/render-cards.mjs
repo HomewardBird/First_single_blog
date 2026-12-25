@@ -1,33 +1,93 @@
 import { join } from "node:path"
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { parse } from "parse5"
-import { collectPosts, cardPage } from "../quartz/static-src/custom/cards.mjs"
+import { createHash } from "node:crypto"
+import subsetFont from "subset-font"
+import {
+  archiveHTML,
+  articleSections,
+  collectPosts,
+  cardPage,
+  PAGE_SIZE,
+} from "../quartz/static-src/custom/cards.mjs"
 
-export function renderCards(output) {
+// 每页只补充前面各页未覆盖的字，浏览器按标题实际用字加载。
+async function titleFonts(output, pinned, posts) {
+  const path = join(output, "fonts/lxgwwenkai-regular.woff2")
+  if (!existsSync(path)) return ""
+  const source = readFileSync(path)
+  const seen = new Set()
+  const rules = []
+  for (let i = 0; i < Math.max(1, posts.length); i += PAGE_SIZE) {
+    const titles = posts.slice(i, i + PAGE_SIZE).map((post) => post.title)
+    if (i === 0) titles.push(pinned)
+    const chars = [...new Set(titles.join(""))].filter((c) => !seen.has(c)).sort()
+    if (!chars.length) continue
+    for (const c of chars) seen.add(c)
+    const data = await subsetFont(source, chars.join(""), {
+      targetFormat: "woff2",
+      preserveNameIds: [0, 13, 14],
+    })
+    const hash = createHash("sha256").update(data).digest("hex").slice(0, 12)
+    const name = `banner-${hash}.woff2`
+    writeFileSync(join(output, "static/fonts", name), data)
+    const ranges = chars.map((c) => "U+" + c.codePointAt(0).toString(16)).join(",")
+    rules.push(`@font-face{font-family:HB-CardTitle;src:url("/static/fonts/${name}") format("woff2");font-display:swap;unicode-range:${ranges}}`)
+  }
+  return rules.length ? `<style>${rules.join("")}</style>` : ""
+}
+
+export async function renderCards(output) {
   const indexPath = join(output, "static/contentIndexSlim.json")
   if (!existsSync(indexPath)) return
   const index = JSON.parse(readFileSync(indexPath, "utf8"))
+  // 只在构建产物保留旧地址，避免在 Obsidian 里重建旧文件夹。
+  for (const [folder, names] of Object.entries({
+    随笔: ["index", "杭州雪夜", "人工智能时代中现代人的浮躁", "讨厌励志的故事......"],
+    杂谈: ["index", "安巢鸟二三事"],
+  })) {
+    for (const name of names) {
+      const file = join(output, folder, name + ".html")
+      if (!index["文章/" + name] || existsSync(file)) continue
+      mkdirSync(join(output, folder), { recursive: true })
+      const target = "/文章/" + (name === "index" ? "" : name)
+      writeFileSync(
+        file,
+        `<!doctype html><meta charset="utf-8"><link rel="canonical" href="${target}"><script>location.replace("${target}"+location.search+location.hash)</script><meta http-equiv="refresh" content="0;url=${target}"><a href="${target}">文章</a>`,
+      )
+    }
+  }
   // Replace just the placeholder contents. Serializing the whole DOM could change
   // inline scripts or whitespace inside Markdown code blocks.
   for (const name of readdirSync(output, { recursive: true })) {
     if (!name.endsWith(".html")) continue
     const file = join(output, name)
     const html = readFileSync(file, "utf8")
-    if (!html.includes("latest-posts") && !html.includes("section-posts")) continue
+    if (
+      !html.includes("article-archive") &&
+      !html.includes("latest-posts") &&
+      !html.includes("section-posts")
+    )
+      continue
     let base = ""
+    let pinned = ""
+    let homePosts
     const updates = []
     function walk(node) {
       const attrs = Object.fromEntries((node.attrs ?? []).map((a) => [a.name, a.value]))
       if (node.tagName === "body") base = attrs["data-basepath"] || ""
+      if (attrs.class === "post-card-title") pinned = node.childNodes[0]?.value ?? ""
       const sections =
-        attrs.id === "latest-posts"
-          ? ["随笔", "杂谈"]
+        attrs.id === "latest-posts" || attrs.id === "article-archive"
+          ? articleSections
           : attrs.class?.split(/\s+/).includes("section-posts") && attrs["data-section"]
             ? [attrs["data-section"]]
             : null
       if (sections) {
         const { startTag, endTag } = node.sourceCodeLocation
-        const cards = cardPage(collectPosts(index, sections), 0, base)
+        const posts = collectPosts(index, sections)
+        if (attrs.id === "latest-posts") homePosts = posts
+        const cards = attrs.id === "article-archive" ? archiveHTML(posts) : cardPage(posts, 0, base)
         updates.push([startTag.endOffset, endTag.startOffset, cards])
       }
       node.childNodes?.forEach(walk)
@@ -36,6 +96,10 @@ export function renderCards(output) {
     let out = html
     for (const [start, end, cards] of updates.reverse())
       out = out.slice(0, start) + cards + out.slice(end)
+    if (homePosts) {
+      const fonts = await titleFonts(output, pinned, homePosts)
+      out = out.replace("</head>", fonts + "</head>")
+    }
     if (out !== html) writeFileSync(file, out)
   }
 }

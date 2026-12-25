@@ -92,7 +92,7 @@ test("长文图片下载前已按实际比例预留空间，解码后不改变�
   const gate = new Promise<void>((resolve) => {
     release = resolve
   })
-  await page.route("**/images/**", async (route) => {
+  await page.route(/\/(?:images|static\/previews)\//, async (route) => {
     await gate
     await route.continue()
   })

@@ -1,6 +1,6 @@
 import { highlightSection } from "./navigation.mjs"
 import { mountMasonry } from "./masonry.mjs"
-import { esc, collectPosts, cardPage, PAGE_SIZE } from "./cards.mjs"
+import { archiveHTML, articleSections, esc, collectPosts, cardPage, PAGE_SIZE } from "./cards.mjs"
 
 function boot() {
   const epoch = ++generation
@@ -8,7 +8,7 @@ function boot() {
 
   highlightSection()
 
-  /* --- 文章卡片列表（首页抓随笔+杂谈；分区页抓本区） --- */
+  /* --- 文章卡片列表（首页抓全部文章；分区页抓本区） --- */
   function renderInto(el, ci, sections) {
     if (el.__hbCardsReady && el.__hbCardsReady === el.firstElementChild) return
     var posts = collectPosts(ci, sections)
@@ -158,7 +158,7 @@ function boot() {
   function loadCards() {
     var boxes = []
     var home = document.getElementById("latest-posts")
-    if (home) boxes.push({ el: home, sections: ["随笔", "杂谈"] })
+    if (home) boxes.push({ el: home, sections: articleSections })
     var list = document.querySelectorAll(".section-posts[data-section]")
     for (var i = 0; i < list.length; i++)
       boxes.push({ el: list[i], sections: [list[i].getAttribute("data-section")] })
@@ -170,7 +170,6 @@ function boot() {
           if (!b.el.isConnected) return
           renderInto(b.el, ci, b.sections)
         })
-        sectionHead()
       })
       .catch(function (e) {
         if (epoch !== generation) return
@@ -181,27 +180,40 @@ function boot() {
         })
       })
   }
+  const archive = document.getElementById("article-archive")
+  if (archive) {
+    archive.onclick = (event) => {
+      const button = event.target.closest("button[data-tag]")
+      if (!button || button.getAttribute("aria-pressed") === "true") return
+      const tag = button.dataset.tag
+      for (const option of archive.querySelectorAll("button[data-tag]"))
+        option.setAttribute("aria-pressed", String(option === button))
+      for (const row of archive.querySelectorAll("li")) {
+        row.hidden = !!tag && !JSON.parse(row.dataset.tags).includes(tag)
+      }
+      for (const year of archive.querySelectorAll("section"))
+        year.hidden = !year.querySelector("li:not([hidden])")
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+        archive.querySelector(".timeline").animate?.([{ opacity: 0.45 }, { opacity: 1 }], 180)
+    }
+    if (!archive.firstElementChild)
+      fetchData
+        .then((ci) => {
+          if (epoch === generation && archive.isConnected)
+            archive.innerHTML = archiveHTML(collectPosts(ci, articleSections))
+        })
+        .catch(() => {
+          if (epoch === generation) archive.textContent = "文章列表加载失败"
+        })
+  }
   loadCards()
   buildCsNav()
-}
-
-function sectionHead() {
-  var lp = document.getElementById("latest-posts")
-  if (!lp || !lp.querySelector(".post-card")) return
-  var prev = lp.previousElementSibling
-  if (prev && prev.classList && prev.classList.contains("hb-section-head")) return
-  var h = document.createElement("div")
-  h.className = "hb-section-head"
-  h.innerHTML =
-    '<span class="hb-section-eyebrow">LATEST</span><span class="hb-section-title">最新文章</span>'
-  lp.parentNode.insertBefore(h, lp)
 }
 
 let generation = 0
 let timer
 function schedule() {
   clearTimeout(timer)
-  sectionHead()
   timer = setTimeout(boot, 0)
 }
 

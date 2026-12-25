@@ -32,7 +32,6 @@
         button.type = "button";
         button.className = "hb-" + type + "-btn";
         button.dataset[type] = id;
-        if (type === "bg") button.style.setProperty("--swatch", backgrounds[id][1]);
         button.textContent = type === "bg" ? backgrounds[id][0] : fontColors[id];
         return button;
       })
@@ -60,7 +59,7 @@
     const background = home ? dark ? "dark" : "white" : reading;
     body.dataset.bgColor = background;
     const overlay = document.getElementById("bg-overlay");
-    if (overlay) overlay.style.background = backgrounds[background][1];
+    if (overlay) overlay.style.background = home ? "var(--home-paper)" : backgrounds[background][1];
     if (size === savedSize) root.style.fontSize = sizes[size];
     for (const key2 of Object.keys(fontColors)) body.removeAttribute("data-font-" + key2);
     body.removeAttribute("data-bg-light");
@@ -1565,16 +1564,17 @@
     if (t.length > 110) t = t.slice(0, 110) + "…";
     return t;
   }
+  var homeDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long", timeZone: "Asia/Shanghai" });
   function fmtDate(d) {
     if (!d) return "";
     var dt = new Date(d);
     if (isNaN(dt.getTime())) return "";
-    var m = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-    return m[dt.getMonth()] + " " + ("0" + dt.getDate()).slice(-2) + ", " + dt.getFullYear();
+    return homeDate.format(dt);
   }
   function wordCount(s) {
     return String(s == null ? "" : s).replace(/\s+/g, "").length;
   }
+  var articleSections = ["文章"];
   var PAGE_SIZE = 12;
   var urlOrder = new Intl.Collator("en-US", { numeric: true });
   function collectPosts(ci, sections) {
@@ -1589,6 +1589,7 @@
         title: item.title || segs[segs.length - 1],
         url: "/" + k,
         section,
+        tags: Array.isArray(item.tags) ? item.tags.filter((t) => typeof t === "string" && t.trim()) : [],
         text: item.content || "",
         date: item.date || "",
         desc: item.description || "",
@@ -1632,9 +1633,35 @@
     });
     html += "</div>";
     if (pages > 1) {
-      html += '<div class="post-pager"><button type="button" class="pager-btn" data-dir="prev"' + (page === 0 ? " disabled" : "") + '>上一页</button><span class="pager-info">' + (page + 1) + " / " + pages + '</span><button type="button" class="pager-btn" data-dir="next"' + (page >= pages - 1 ? " disabled" : "") + ">下一页</button></div>";
+      html += '<div class="post-pager"><button type="button" class="pager-btn" data-dir="prev"' + (page === 0 ? " disabled" : "") + '>← 上一页</button><span class="pager-info">' + (page + 1) + " / " + pages + '</span><button type="button" class="pager-btn" data-dir="next"' + (page >= pages - 1 ? " disabled" : "") + ">下一页 →</button></div>";
     }
     return html;
+  }
+  function archiveHTML(posts) {
+    if (!posts.length) return '<p class="latest-empty">暂无文章</p>';
+    const used = new Set(posts.flatMap((post) => post.tags));
+    const tags = ["生活", "思考", "文艺", "科技"].filter((tag) => used.delete(tag));
+    tags.push(...used);
+    const filters = ["", ...tags].map(
+      (tag) => `<button type="button" data-tag="${esc(tag)}" aria-pressed="${!tag}">${esc(tag || "全部")}</button>`
+    );
+    const dateFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" });
+    const years = /* @__PURE__ */ new Map();
+    for (const post of posts) {
+      const date = Date.parse(post.date);
+      const day = Number.isFinite(date) ? dateFormat.format(date) : "";
+      const year = day.slice(0, 4) || "未注明日期";
+      if (!years.has(year)) years.set(year, []);
+      const time = day ? `<time datetime="${day}">${day.slice(5)}</time>` : "<span></span>";
+      years.get(year).push(
+        `<li data-tags="${esc(JSON.stringify(post.tags))}">${time}<div><a href="${esc(post.url)}">${esc(post.title)}</a></div></li>`
+      );
+    }
+    const groups = [...years].map(
+      ([year, rows]) => `<section><h2>${year}</h2><ul>${rows.join("")}</ul></section>`
+    );
+    const tools = tags.length ? `<div class="archive-tools" role="group" aria-label="按标签筛选">${filters.join("")}</div>` : "";
+    return `${tools}<div class="timeline">${groups.join("")}</div>`;
   }
 
   // quartz/static-src/custom/page-content.mjs
@@ -1772,7 +1799,7 @@
     function loadCards() {
       var boxes = [];
       var home = document.getElementById("latest-posts");
-      if (home) boxes.push({ el: home, sections: ["随笔", "杂谈"] });
+      if (home) boxes.push({ el: home, sections: articleSections });
       var list = document.querySelectorAll(".section-posts[data-section]");
       for (var i = 0; i < list.length; i++)
         boxes.push({ el: list[i], sections: [list[i].getAttribute("data-section")] });
@@ -1783,7 +1810,6 @@
           if (!b.el.isConnected) return;
           renderInto(b.el, ci, b.sections);
         });
-        sectionHead();
       }).catch(function(e) {
         if (epoch !== generation) return;
         console.warn("文章列表加载失败", e);
@@ -1793,24 +1819,37 @@
         });
       });
     }
+    const archive = document.getElementById("article-archive");
+    if (archive) {
+      archive.onclick = (event) => {
+        const button = event.target.closest("button[data-tag]");
+        if (!button || button.getAttribute("aria-pressed") === "true") return;
+        const tag = button.dataset.tag;
+        for (const option of archive.querySelectorAll("button[data-tag]"))
+          option.setAttribute("aria-pressed", String(option === button));
+        for (const row of archive.querySelectorAll("li")) {
+          row.hidden = !!tag && !JSON.parse(row.dataset.tags).includes(tag);
+        }
+        for (const year of archive.querySelectorAll("section"))
+          year.hidden = !year.querySelector("li:not([hidden])");
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+          archive.querySelector(".timeline").animate?.([{ opacity: 0.45 }, { opacity: 1 }], 180);
+      };
+      if (!archive.firstElementChild)
+        fetchData.then((ci) => {
+          if (epoch === generation && archive.isConnected)
+            archive.innerHTML = archiveHTML(collectPosts(ci, articleSections));
+        }).catch(() => {
+          if (epoch === generation) archive.textContent = "文章列表加载失败";
+        });
+    }
     loadCards();
     buildCsNav();
-  }
-  function sectionHead() {
-    var lp = document.getElementById("latest-posts");
-    if (!lp || !lp.querySelector(".post-card")) return;
-    var prev = lp.previousElementSibling;
-    if (prev && prev.classList && prev.classList.contains("hb-section-head")) return;
-    var h = document.createElement("div");
-    h.className = "hb-section-head";
-    h.innerHTML = '<span class="hb-section-eyebrow">LATEST</span><span class="hb-section-title">最新文章</span>';
-    lp.parentNode.insertBefore(h, lp);
   }
   var generation = 0;
   var timer;
   function schedule() {
     clearTimeout(timer);
-    sectionHead();
     timer = setTimeout(boot, 0);
   }
   var tablet;
@@ -1856,7 +1895,7 @@
   // quartz/static-src/custom/index.js
   window.__hbToast = showToast;
   (function() {
-    var LAZY_REV = true ? "?v=b7a64210cc" : "";
+    var LAZY_REV = true ? "?v=b140adc320" : "";
     function handleNav() {
       syncNavigation();
       resetPanels();

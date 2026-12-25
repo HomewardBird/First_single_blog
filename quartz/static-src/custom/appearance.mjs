@@ -31,7 +31,6 @@ function fillRow(row, ids, type) {
       button.type = "button"
       button.className = "hb-" + type + "-btn"
       button.dataset[type] = id
-      if (type === "bg") button.style.setProperty("--swatch", backgrounds[id][1])
       button.textContent = type === "bg" ? backgrounds[id][0] : fontColors[id]
       return button
     }),
@@ -63,7 +62,7 @@ export function syncAppearance() {
   const background = home ? (dark ? "dark" : "white") : reading
   body.dataset.bgColor = background
   const overlay = document.getElementById("bg-overlay")
-  if (overlay) overlay.style.background = backgrounds[background][1]
+  if (overlay) overlay.style.background = home ? "var(--home-paper)" : backgrounds[background][1]
   if (size === savedSize) root.style.fontSize = sizes[size]
   for (const key of Object.keys(fontColors)) body.removeAttribute("data-font-" + key)
   body.removeAttribute("data-bg-light")

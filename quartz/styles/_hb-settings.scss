@@ -347,15 +347,6 @@
     color: var(--light);
   }
 
-  .hb-bg-btn::before {
-    content: "";
-    width: 0.75rem;
-    height: 0.75rem;
-    border-radius: 50%;
-    background-color: var(--swatch);
-    border: 1px solid rgba(128, 128, 128, 0.55);
-  }
-
   @media (max-width: 800px) {
     .hb-row button {
       min-height: 44px;

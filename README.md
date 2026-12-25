@@ -8,6 +8,8 @@
 📖 Quartz 官方文档：https://quartz.jzhao.xyz/  
 💬 加入 Quartz 中文社区（欢迎交流）：[Discord](https://discord.gg/cRFFHYye7t)
 
+[项目交接文档](docs/index.md) · [工作进度与验收记录](docs/工作进度.md)
+
 ### 贡献者
 
 感谢以下小伙伴为这个博客付出的努力：

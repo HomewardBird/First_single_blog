@@ -5,18 +5,42 @@ import { join, posix } from "node:path"
 import { parse } from "parse5"
 import sharp from "sharp"
 
-// 只为正文中明确指定小尺寸的大 JPEG 生成预览。保留 src，灯箱仍可打开原图。
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex").slice(0, 16)
+
+// 指定宽度时取两倍和三倍像素。通栏图按正文最大宽度准备两档，不放大原图。
+async function makePreviews(output, name, width, originalWidth) {
+  const path = join(output, name)
+  const widths = width ? [Math.max(640, width * 2), Math.max(1024, width * 3)] : [1000, 2000]
+  const variants = []
+  const size = statSync(path).size
+  for (const target of new Set(widths.map((w) => Math.min(2048, w)))) {
+    if (target >= originalWidth || target < width) continue
+    const preview = await sharp(path)
+      .rotate()
+      .resize({ width: target, withoutEnlargement: true })
+      .webp({ quality: 90, smartSubsample: true })
+      .toBuffer()
+    if (preview.length >= size) continue
+    variants.push({ target, preview })
+  }
+  // 小体积截图若高分屏版本反而更大，就沿用源图，避免为省少量流量损失文字细节。
+  if (!variants.length || (variants.length === 1 && size < 256 * 1024)) return null
+  const candidates = []
+  await mkdir(join(output, "static/previews"), { recursive: true })
+  for (const { target, preview } of variants) {
+    const file = `static/previews/${digest(preview)}.webp`
+    await writeFile(join(output, file), preview)
+    candidates.push(`/${file} ${target}w`)
+  }
+  return { candidates, version: digest(await readFile(path)) }
+}
+
+// 只处理本站正文。保留原图作灯箱和无 srcset 浏览器的后备，避免改写作者指定的响应式图片。
 export async function optimizeArticleImages(output) {
   const files = readdirSync(output, { recursive: true }).map((name) => name.replaceAll("\\", "/"))
-  const photos = new Set(
-    files.filter(
-      (name) =>
-        /^images\/.+\.jpe?g$/i.test(name) && statSync(join(output, name)).size > 1024 * 1024,
-    ),
-  )
   const images = new Set(files.filter((file) => /^images\/.+\.(?:jpe?g|webp|png)$/i.test(file)))
   if (!images.size) return
-  const ratios = new Map()
+  const metadata = new Map()
   const previews = new Map()
   for (const file of files.filter((name) => name.endsWith(".html"))) {
     const html = await readFile(join(output, file), "utf8")
@@ -27,64 +51,62 @@ export async function optimizeArticleImages(output) {
       if (node.tagName === "body") {
         base = node.attrs.find((attr) => attr.name === "data-basepath")?.value || ""
       }
+      if (node.tagName === "picture") return
       if (inArticle && node.tagName === "img") {
         const attrs = Object.fromEntries(node.attrs.map(({ name, value }) => [name, value]))
-        const width = Number(attrs.width)
-        if (!(width > 0) || !attrs.src || "srcset" in attrs) return
+        if (!attrs.src || "srcset" in attrs || "sizes" in attrs) return
         const src = attrs.src.split(/[?#]/)[0]
-        if (!src.startsWith("./") && !src.startsWith("../")) return
-        const name = posix.join(posix.dirname(file), src)
+        if (!src || /^(?:[a-z]+:|\/\/)/i.test(src)) return
+        let name
+        try {
+          name = posix
+            .join(src.startsWith("/") ? "" : posix.dirname(file), decodeURI(src))
+            .replace(/^\//, "")
+        } catch {
+          return
+        }
         if (!images.has(name)) return
+        const width = /^\d+$/.test(attrs.width) ? Number(attrs.width) : 0
         const reserve = !("style" in attrs) && (!attrs.height || attrs.height === "auto")
-        const preview = width <= 512 && photos.has(name)
-        if (reserve || preview)
-          edits.push({
-            name,
-            offset: node.sourceCodeLocation.attrs.src.endOffset,
-            reserve,
-            preview,
-          })
+        edits.push({ name, width, reserve, loc: node.sourceCodeLocation.attrs.src })
       }
       for (const child of node.childNodes || [])
         visit(child, inArticle || node.tagName === "article")
     }
     visit(parse(html, { sourceCodeLocationInfo: true }))
     let result = html
-    for (const { name, offset, reserve, preview: needsPreview } of edits.reverse()) {
-      // 只为未指定高度的本地图片占位。下载后浏览器仍采用实际图片的固有比例。
-      if (reserve) {
-        if (!ratios.has(name)) {
-          const info = await sharp(join(output, name))
+    for (const { name, width, reserve, loc } of edits.reverse()) {
+      if (!metadata.has(name)) {
+        metadata.set(
+          name,
+          await sharp(join(output, name))
             .metadata()
-            .catch(() => null)
-          const size = info?.autoOrient ?? info
-          ratios.set(name, size?.width && size?.height ? `${size.width} / ${size.height}` : null)
-        }
-        const ratio = ratios.get(name)
-        if (ratio)
-          result =
-            result.slice(0, offset) + ` style="aspect-ratio: auto ${ratio}"` + result.slice(offset)
+            .catch(() => null),
+        )
       }
-      if (!needsPreview) continue
-      if (!previews.has(name)) {
-        const preview = await sharp(join(output, name))
-          .rotate()
-          .resize({ width: 1024, withoutEnlargement: true })
-          .webp({ quality: 82 })
-          .toBuffer()
-          .catch((error) => {
-            console.warn("无法生成预览，保留原图", name, error.message)
-            return null
-          })
-        if (!preview || preview.length >= statSync(join(output, name)).size) continue
-        const hash = createHash("sha256").update(preview).digest("hex").slice(0, 16)
-        const path = `static/previews/${hash}.webp`
-        await mkdir(join(output, "static/previews"), { recursive: true })
-        await writeFile(join(output, path), preview)
-        previews.set(name, path)
+      const info = metadata.get(name)
+      const size = info?.autoOrient ?? info
+      if (!size?.width || !size.height || info.pages > 1) continue
+      const key = name + ":" + width
+      if (!previews.has(key)) {
+        const preview = await makePreviews(output, name, width, size.width).catch((error) => {
+          console.warn("无法生成预览，保留原图", name, error.message)
+          return null
+        })
+        previews.set(key, preview)
       }
-      const extra = ` srcset="${base}/${previews.get(name)} 1x" data-hb-preview`
-      result = result.slice(0, offset) + extra + result.slice(offset)
+      const preview = previews.get(key)
+      let attr = html.slice(loc.startOffset, loc.endOffset)
+      if (preview) {
+        // 原图同名替换后，灯箱不应继续使用旧的压缩副本。保留 #center 等排版标记。
+        if (!attr.includes("?")) attr = attr.replace(/(?=#|["']?$)/, "?v=" + preview.version)
+        const srcset = preview.candidates.map((item) => base + item).join(", ")
+        const slot = width || 1000
+        attr += ` srcset="${srcset}" sizes="(max-width: ${slot}px) 100vw, ${slot}px" data-hb-preview`
+      }
+      if (reserve && (width || preview))
+        attr += ` style="aspect-ratio: auto ${size.width} / ${size.height}"`
+      result = result.slice(0, loc.startOffset) + attr + result.slice(loc.endOffset)
     }
     if (result !== html) await writeFile(join(output, file), result)
   }

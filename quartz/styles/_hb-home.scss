@@ -1,6 +1,10 @@
 @use "hb-mixins" as *;
 
 @layer quartz-custom {
+  html:not([data-font-family]) body[data-slug="index"] .home-main .post-card-title {
+    font-family: "HB-CardTitle", var(--bodyFont);
+    font-weight: 400;
+  }
   /* ====== 侧边栏文字可读性增强 ====== */
   .sidebar,
   .explorer {
@@ -38,5 +42,91 @@
     html body[data-slug="index"] .random-quote {
       font-size: 1rem;
     }
+  }
+}
+
+@layer quartz-custom {
+  html body[data-slug="index"] {
+    --home-paper: #f8f7f4;
+    --home-ink: #302e2b;
+    --home-muted: #706e69;
+    --hb-surface: #fffefb;
+    --hb-accent: #426777;
+    --hb-line: rgba(74, 66, 52, 0.14);
+
+    .random-quote, .post-card-title {
+      text-wrap: balance;
+    }
+    .post-cards, .masonry-col {
+      gap: 1.25rem;
+    }
+    .home-main :is(.post-card, .pinned-card) {
+      border: 1px solid var(--hb-line);
+      border-radius: 8px;
+      box-shadow: none;
+      &:hover {
+        border-color: var(--hb-accent);
+      }
+      &.post-card:hover {
+        box-shadow: var(--hb-shadow-sm);
+      }
+    }
+    .home-main .pinned-card {
+      border-left: 3px solid var(--hb-accent);
+      background: color-mix(in srgb, var(--hb-accent) 7%, var(--hb-surface));
+    }
+    .home-main .pinned-icon {
+      width: 28px;
+      height: 28px;
+      background: transparent;
+    }
+    .pinned-card .post-card-desc {
+      display: block;
+    }
+    .post-card-title {
+      font-weight: 600;
+      line-height: 1.45;
+    }
+    &:is([data-bg-light], [data-bg-dark]) .page article .home-main {
+      .post-card-title {
+        color: var(--home-ink);
+      }
+      :is(.post-card-desc, .post-card-meta) {
+        color: var(--home-muted);
+        opacity: 1;
+      }
+      .pinned-icon, .pinned-arrow, .post-card:hover .post-card-title {
+        color: var(--hb-accent);
+      }
+    }
+    @media (max-width: 700px) {
+      .home-main .pinned-card {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 0.45rem 0.7rem;
+        padding: 1rem;
+      }
+      .pinned-body {
+        display: contents;
+      }
+      .pinned-arrow {
+        grid-area: 1 / 3;
+      }
+      .pinned-card .post-card-desc {
+        grid-column: 1 / -1;
+        text-wrap: pretty;
+      }
+      .post-card:not(.has-cover), .post-card-body {
+        padding: 1rem;
+      }
+    }
+  }
+  html:is([saved-theme="dark"], [data-theme="dark"]) body[data-slug="index"] {
+    --home-paper: #17191c;
+    --home-ink: #e8e6e1;
+    --home-muted: #a6a9ae;
+    --hb-surface: #202327;
+    --hb-accent: #96b9c8;
+    --hb-line: rgba(255, 255, 255, 0.1);
   }
 }

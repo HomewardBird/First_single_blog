@@ -1,4 +1,82 @@
 @layer quartz-custom {
+  html body[data-slug="关于"] .page {
+    .breadcrumb-container, .content-meta {
+      display: none;
+    }
+    .article-title {
+      margin: 1.8rem auto 0;
+      font-size: clamp(1.875rem, 4vw, 2.25rem);
+      font-weight: 600;
+      text-align: center;
+      letter-spacing: 0.1em;
+    }
+    .about-section {
+      max-width: 48em;
+      margin: 0 auto;
+      text-align: center;
+      font-size: 1.0625rem;
+      line-height: 1.9;
+      p {
+        max-width: 680px;
+        text-wrap: balance;
+        margin: 0 auto 0.85em;
+      }
+      .about-thanks {
+        max-width: none;
+        span {
+          display: inline-block;
+          max-width: 100%;
+        }
+      }
+      a.external {
+        white-space: nowrap;
+      }
+      .about-quote {
+        margin-bottom: 1.5rem;
+        font-size: 1.25rem;
+        letter-spacing: 0.06em;
+      }
+      > h2 ~ p:has(a.external) {
+        font-size: 0.85rem;
+        opacity: 0.82;
+        a {
+          font-weight: 500;
+        }
+      }
+      h2 {
+        margin: 2.5rem 0 1rem;
+        font-size: 1.5rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+      }
+      .about-rights {
+        font-size: 0.875rem;
+        p {
+          text-align: left;
+          text-wrap: pretty;
+          opacity: 0.85;
+        }
+      }
+    }
+  }
+
+  body[data-slug="留言"] .content-meta {
+    display: none;
+  }
+  .guestbook-intro {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 1rem 0;
+    text-align: center;
+    font-size: 0.98rem;
+    line-height: 1.9;
+    text-wrap: balance;
+  }
+  .guestbook-intro .guestbook-hint {
+    font-size: 0.9rem;
+    color: var(--darkgray);
+  }
+
   // 普通阅读页与专栏的正文列上限相同，随笔和杂谈列表使用更窄的列宽。
   @media (min-width: 801px) {
     body:not([data-slug="index"]) .center {

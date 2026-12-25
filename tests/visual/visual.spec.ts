@@ -6,7 +6,7 @@ test.use({ timezoneId: "Asia/Shanghai" })
 const pages = [
   { name: "home", path: "/" },
   { name: "about", path: "/关于" },
-  { name: "essay", path: "/杂谈/安巢鸟二三事" },
+  { name: "essay", path: "/文章/安巢鸟二三事" },
   { name: "cs", path: "/计算机入门指南/" },
 ]
 
