@@ -10,6 +10,13 @@ if /I "%~1"=="--help" (
     exit /b 0
 )
 
+node scripts/name-posts.mjs --write
+if errorlevel 1 (
+    echo URL naming failed.
+    pause
+    exit /b 1
+)
+
 if /I "%~1"=="--full" (
     echo Running full validation suite...
     call npm run site:build

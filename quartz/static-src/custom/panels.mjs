@@ -5,6 +5,7 @@ import { showToast } from "./toast.mjs"
 import { installPwa, syncPwaInstallButton } from "./install.mjs"
 import { buildMenuHTML } from "./settings.mjs"
 const _handlerSet = new WeakSet()
+const _eventBound = new WeakMap()
 function rebuildUI() {
   // 顶栏由 CustomElements.tsx 服务端渲染保证存在，无需 JS 兜底创建
   var bar = document.getElementById("top-bar")
@@ -144,51 +145,56 @@ function attachHandlers() {
         )
         root.style.setProperty("--hb-theme-vt-x", x + "px")
         root.style.setProperty("--hb-theme-vt-y", y + "px")
+        root.style.setProperty("--hb-theme-vt-r", endR + "px")
         root.classList.add("hb-theme-vt")
-        var vt
-        try {
-          vt = document.startViewTransition(function () {
-            b.click()
-          })
-        } catch (e) {
-          root.classList.remove("hb-theme-vt")
-          root.style.removeProperty("--hb-theme-vt-x")
-          root.style.removeProperty("--hb-theme-vt-y")
-          b.click()
-          return
-        }
         function cleanupThemeVt() {
           root.classList.remove("hb-theme-vt")
           root.style.removeProperty("--hb-theme-vt-x")
           root.style.removeProperty("--hb-theme-vt-y")
+          root.style.removeProperty("--hb-theme-vt-r")
         }
-        vt.finished.then(cleanupThemeVt, cleanupThemeVt)
-        vt.ready
-          .then(function () {
-            root.animate(
-              {
-                clipPath: [
-                  "circle(0px at " + x + "px " + y + "px)",
-                  "circle(" + endR + "px at " + x + "px " + y + "px)",
-                ],
-              },
-              {
-                duration: 480,
-                easing: "cubic-bezier(.4,0,.2,1)",
-                fill: "forwards",
-                pseudoElement: "::view-transition-new(root)",
-              },
-            )
-          })
-          .catch(function () {})
+        function beginThemeVt() {
+          try {
+            document
+              .startViewTransition(function () {
+                b.click()
+              })
+              .finished.then(cleanupThemeVt, cleanupThemeVt)
+          } catch (e) {
+            cleanupThemeVt()
+            b.click()
+          }
+        }
+        // 首页先把另一主题头图解码完再换快照：新图没解码完就截快照，解码会卡在揭幕里。
+        var warm = window.__hbWarmOppositeTheme
+        if (typeof warm !== "function") {
+          beginThemeVt()
+          return
+        }
+        Promise.race([
+          Promise.resolve(warm()).catch(function () {}),
+          new Promise(function (resolve) {
+            setTimeout(resolve, 160)
+          }),
+        ]).then(beginThemeVt)
+      },
+    ],
+    [
+      "#tb-theme-btn",
+      "pointerenter",
+      function () {
+        var warm = window.__hbWarmOppositeTheme
+        if (typeof warm === "function") Promise.resolve(warm()).catch(function () {})
       },
     ],
   ].forEach(function (a) {
     var el = document.querySelector(a[0])
-    if (el && !_handlerSet.has(el)) {
-      _handlerSet.add(el)
-      el.addEventListener(a[1], a[2])
-    }
+    if (!el) return
+    var bound = _eventBound.get(el)
+    if (!bound) _eventBound.set(el, (bound = {}))
+    if (bound[a[1]]) return
+    bound[a[1]] = true
+    el.addEventListener(a[1], a[2])
   })
 }
 // ====================================================================

@@ -2,6 +2,22 @@ import { test, expect } from "@playwright/test"
 
 const shot = (name: string) => test.info().outputPath(name)
 
+function watchTransitionClasses(page: import("@playwright/test").Page) {
+  return page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as any).__vtSeen = seen
+    const names = ["hb-vt-page", "hb-nav-fallback", "hb-theme-vt"]
+    new MutationObserver(() => {
+      for (const name of names) {
+        if (document.documentElement.classList.contains(name) && !seen.includes(name))
+          seen.push(name)
+      }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+  })
+}
+const seenClasses = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => (window as any).__vtSeen as string[])
+
 function trackErrors(page: import("@playwright/test").Page) {
   const errors: string[] = []
   page.on("console", (msg) => {
@@ -21,6 +37,7 @@ test.describe("motion", () => {
     await page.waitForTimeout(800)
     await page.screenshot({ path: shot("desktop-01-home.png") })
 
+    await watchTransitionClasses(page)
     const card = page.locator("#latest-posts .post-card").filter({ hasText: "讨厌励志" })
     await card.hover()
     await page.waitForTimeout(150)
@@ -28,8 +45,10 @@ test.describe("motion", () => {
     await expect.poll(() => decodeURIComponent(page.url())).toContain("/posts/pep-talks")
     await expect(page.locator(".article-title")).toContainText("讨厌励志的故事")
     await expect(page.locator("html")).toHaveClass(/hb-spa-nav/)
-    await expect(page.locator("html")).not.toHaveClass(/hb-vt-page/)
+    await expect(page.locator("html")).not.toHaveClass(/is-navigating|hb-theme-vt/)
     await expect(page.locator("[style*='view-transition-name']")).toHaveCount(0)
+    expect(await seenClasses(page)).toContain("hb-nav-fallback")
+    expect(await seenClasses(page)).not.toContain("hb-vt-page")
     await page.waitForTimeout(500)
     await page.screenshot({ path: shot("desktop-02-article.png") })
 
@@ -37,13 +56,14 @@ test.describe("motion", () => {
     await expect(page).toHaveURL(/\/$/)
     await expect(page.locator("#latest-posts .post-card")).toHaveCount(count)
     await expect(page.locator("#latest-posts .post-card").first()).toBeVisible()
-    await expect(page.locator("html")).not.toHaveClass(/hb-vt-page|hb-theme-vt/)
+    await expect(page.locator("html")).not.toHaveClass(/hb-theme-vt|is-navigating/)
     await expect(page.locator("#top-bar")).toHaveCSS("position", "fixed")
     await page.waitForTimeout(500)
     await page.screenshot({ path: shot("desktop-03-back-home.png") })
 
     await page.locator("#tb-theme-btn").click()
     await expect(page.locator("html")).toHaveAttribute("saved-theme", "dark")
+    expect(await seenClasses(page)).toContain("hb-theme-vt")
     await expect(page.locator("html")).not.toHaveClass(/hb-theme-vt/)
     await page.waitForTimeout(600)
     await page.screenshot({ path: shot("desktop-04-dark-home.png") })
@@ -71,13 +91,16 @@ test.describe("motion", () => {
       await page.waitForTimeout(800)
       await page.screenshot({ path: shot("mobile-01-home.png") })
 
+      await watchTransitionClasses(page)
       const card = page.locator("#latest-posts .post-card").filter({ hasText: "讨厌励志" })
       await card.scrollIntoViewIfNeeded()
       await page.waitForTimeout(150)
       await card.click()
       await expect.poll(() => decodeURIComponent(page.url())).toContain("/posts/pep-talks")
       await expect(page.locator(".article-title")).toContainText("讨厌励志的故事")
-      await expect(page.locator("html")).not.toHaveClass(/hb-vt-page/)
+      await expect(page.locator("html")).not.toHaveClass(/is-navigating|hb-theme-vt/)
+      await expect.poll(() => seenClasses(page)).toContain("hb-nav-fallback")
+      expect(await seenClasses(page)).not.toContain("hb-vt-page")
       await page.waitForTimeout(500)
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
@@ -88,7 +111,7 @@ test.describe("motion", () => {
       await expect(page).toHaveURL(/\/$/)
       await expect(page.locator("#latest-posts .post-card")).toHaveCount(count)
       await expect(page.locator("#latest-posts .post-card").first()).toBeVisible()
-      await expect(page.locator("html")).not.toHaveClass(/hb-vt-page/)
+      await expect(page.locator("html")).not.toHaveClass(/is-navigating|hb-theme-vt/)
       await page.waitForTimeout(500)
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
@@ -97,6 +120,7 @@ test.describe("motion", () => {
 
       await page.locator("#tb-theme-btn").click()
       await expect(page.locator("html")).toHaveAttribute("saved-theme", "dark")
+      expect(await seenClasses(page)).toContain("hb-theme-vt")
       await expect(page.locator("html")).not.toHaveClass(/hb-theme-vt/)
       await page.waitForTimeout(600)
       await page.screenshot({ path: shot("mobile-04-dark-home.png") })
@@ -115,7 +139,7 @@ test("reduced motion: no view transitions, page still updates", async ({ page })
   await page.locator("#latest-posts .post-card").filter({ hasText: "讨厌励志" }).click()
   await expect.poll(() => decodeURIComponent(page.url())).toContain("/posts/pep-talks")
   await expect(page.locator(".article-title")).toContainText("讨厌励志的故事")
-  await expect(page.locator("html")).not.toHaveClass(/hb-vt-page|hb-theme-vt/)
+  await expect(page.locator("html")).not.toHaveClass(/hb-nav-fallback|hb-theme-vt/)
   await page.goBack()
   await expect(page).toHaveURL(/\/$/)
   await expect(page.locator("#latest-posts .post-card").first()).toBeVisible()

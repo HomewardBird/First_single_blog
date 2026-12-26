@@ -156,6 +156,18 @@
   html[saved-theme="dark"] body #top-bar.scrolled {
     background: rgba(22, 22, 24, 0.88);
   }
+  /* 触屏平板与手机一样去掉顶栏实时模糊：动画和滚动时少一层每帧重采样的全宽背景 */
+  @media (hover: none) and (pointer: coarse) {
+    html body #top-bar {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      background: rgba(250, 248, 248, 0.92);
+    }
+    html[data-theme="dark"] body #top-bar,
+    html[saved-theme="dark"] body #top-bar {
+      background: rgba(22, 22, 24, 0.9);
+    }
+  }
   /* 顶栏图标按钮：降低常驻存在感，悬停才点亮 */
   html body #top-bar .tb-action-btn,
   html body #top-bar .hamburger-btn {

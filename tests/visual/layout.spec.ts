@@ -150,3 +150,35 @@ for (const locale of ["zh-CN", "zh-TW", "en-US"]) {
     })
   })
 }
+
+test("首页分列后才显示卡片，每张只入场一次", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (...args) {
+      if (this.matches("#latest-posts .post-card")) {
+        const root = document.documentElement
+        root.dataset.entries = String(Number(root.dataset.entries || 0) + 1)
+      }
+      return animate.apply(this, args)
+    }
+    function checkFrame() {
+      const wrap = document.querySelector("#latest-posts .post-cards")
+      if (wrap?.querySelector(".masonry-col")) return
+      if (wrap?.querySelector(".post-card") && getComputedStyle(wrap).visibility === "visible")
+        document.documentElement.dataset.earlyPaint = "true"
+      requestAnimationFrame(checkFrame)
+    }
+    requestAnimationFrame(checkFrame)
+  })
+  await page.route("**/postscript-*.js", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await route.continue()
+  })
+  await page.goto("/")
+  await expect(page.locator("#latest-posts .masonry-col")).toHaveCount(2)
+  const count = await page.locator("#latest-posts .post-card").count()
+  await expect(page.locator("html")).not.toHaveAttribute("data-early-paint", "true")
+  await expect(page.locator("html")).toHaveAttribute("data-entries", String(count))
+})

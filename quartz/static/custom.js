@@ -475,6 +475,7 @@
 
   // quartz/static-src/custom/panels.mjs
   var _handlerSet = /* @__PURE__ */ new WeakSet();
+  var _eventBound = /* @__PURE__ */ new WeakMap();
   function rebuildUI() {
     var bar = document.getElementById("top-bar");
     if (!bar) return;
@@ -605,50 +606,55 @@
           );
           root.style.setProperty("--hb-theme-vt-x", x + "px");
           root.style.setProperty("--hb-theme-vt-y", y + "px");
+          root.style.setProperty("--hb-theme-vt-r", endR + "px");
           root.classList.add("hb-theme-vt");
-          var vt;
-          try {
-            vt = document.startViewTransition(function() {
-              b.click();
-            });
-          } catch (e) {
-            root.classList.remove("hb-theme-vt");
-            root.style.removeProperty("--hb-theme-vt-x");
-            root.style.removeProperty("--hb-theme-vt-y");
-            b.click();
-            return;
-          }
           function cleanupThemeVt() {
             root.classList.remove("hb-theme-vt");
             root.style.removeProperty("--hb-theme-vt-x");
             root.style.removeProperty("--hb-theme-vt-y");
+            root.style.removeProperty("--hb-theme-vt-r");
           }
-          vt.finished.then(cleanupThemeVt, cleanupThemeVt);
-          vt.ready.then(function() {
-            root.animate(
-              {
-                clipPath: [
-                  "circle(0px at " + x + "px " + y + "px)",
-                  "circle(" + endR + "px at " + x + "px " + y + "px)"
-                ]
-              },
-              {
-                duration: 480,
-                easing: "cubic-bezier(.4,0,.2,1)",
-                fill: "forwards",
-                pseudoElement: "::view-transition-new(root)"
-              }
-            );
-          }).catch(function() {
+          function beginThemeVt() {
+            try {
+              document.startViewTransition(function() {
+                b.click();
+              }).finished.then(cleanupThemeVt, cleanupThemeVt);
+            } catch (e) {
+              cleanupThemeVt();
+              b.click();
+            }
+          }
+          var warm = window.__hbWarmOppositeTheme;
+          if (typeof warm !== "function") {
+            beginThemeVt();
+            return;
+          }
+          Promise.race([
+            Promise.resolve(warm()).catch(function() {
+            }),
+            new Promise(function(resolve) {
+              setTimeout(resolve, 160);
+            })
+          ]).then(beginThemeVt);
+        }
+      ],
+      [
+        "#tb-theme-btn",
+        "pointerenter",
+        function() {
+          var warm = window.__hbWarmOppositeTheme;
+          if (typeof warm === "function") Promise.resolve(warm()).catch(function() {
           });
         }
       ]
     ].forEach(function(a) {
       var el = document.querySelector(a[0]);
-      if (el && !_handlerSet.has(el)) {
-        _handlerSet.add(el);
-        el.addEventListener(a[1], a[2]);
-      }
+      if (!el) return;
+      var bound = _eventBound.get(el);
+      if (!bound) _eventBound.set(el, bound = {});
+      if (bound[a[1]]) return;
+      bound[a[1]] = true;
+      el.addEventListener(a[1], a[2]);
     });
   }
   var _hbDelegateBound = false;
@@ -1763,11 +1769,10 @@
     const epoch = ++generation;
     var bp = document.body && document.body.getAttribute("data-basepath") || "";
     highlightSection();
-    function renderInto(el, ci, sections) {
+    function renderInto(el, sections) {
       if (el.__hbCardsReady && el.__hbCardsReady === el.firstElementChild) return;
-      var posts = collectPosts(ci, sections);
+      let posts, pages;
       var page = 0;
-      var pages = Math.ceil(posts.length / PAGE_SIZE);
       let disposeLayout;
       document.addEventListener(
         "prenav",
@@ -1782,15 +1787,21 @@
         disposeLayout?.();
         var html = cardPage(posts, page, bp);
         if (el.innerHTML !== html) el.innerHTML = html;
-        el.__hbCardsReady = el.firstElementChild;
-        disposeLayout = mountMasonry(el);
-        animateCards(el);
+        mount();
       }
-      function animateCards(root) {
+      function mount() {
+        el.__hbCardsReady = el.firstElementChild;
+        const wrap = el.querySelector(".post-cards");
+        const visible = !posts && wrap && getComputedStyle(wrap).visibility === "visible";
+        wrap?.setAttribute("data-layout-ready", "");
+        disposeLayout = mountMasonry(el);
+        animateCards(el, visible);
+      }
+      function animateCards(root, alreadyVisible) {
         if (!root || typeof root.querySelectorAll !== "function") return;
         var list = root.querySelectorAll(".post-card:not([data-hb-entered])");
         if (!list.length) return;
-        var skip = document.documentElement.classList.contains("hb-spa-nav") || window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var skip = alreadyVisible || document.documentElement.classList.contains("hb-spa-nav") || window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         for (var i = 0; i < list.length; i++) {
           var card = list[i];
           card.setAttribute("data-hb-entered", "true");
@@ -1809,9 +1820,10 @@
           );
         }
       }
-      el.onclick = function(ev) {
+      el.onclick = onPage;
+      function onPage(ev) {
         var t = ev.target && ev.target.closest ? ev.target.closest(".pager-btn") : null;
-        if (!t || t.disabled) return;
+        if (!posts || !t || t.disabled) return;
         var dir = t.getAttribute("data-dir");
         if (dir === "prev" && page > 0) page--;
         else if (dir === "next" && page < pages - 1) page++;
@@ -1821,8 +1833,19 @@
           el.scrollIntoView({ block: "start" });
         } catch (e) {
         }
-      };
-      paint();
+      }
+      const prerendered = el.querySelector(".post-cards > .post-card");
+      if (prerendered) mount();
+      fetchData.then((ci) => {
+        if (!el.isConnected || el.onclick !== onPage) return;
+        posts = collectPosts(ci, sections);
+        pages = Math.ceil(posts.length / PAGE_SIZE);
+        if (!prerendered) paint();
+      }).catch((error) => {
+        if (!el.isConnected || el.onclick !== onPage) return;
+        console.warn("文章列表加载失败", error);
+        if (!prerendered) el.innerHTML = '<p class="latest-empty">文章列表加载失败</p>';
+      });
     }
     function buildCsNav() {
       var slug = document.body && document.body.getAttribute("data-slug") || "";
@@ -1897,21 +1920,7 @@
       var list = document.querySelectorAll(".section-posts[data-section]");
       for (var i = 0; i < list.length; i++)
         boxes.push({ el: list[i], sections: [list[i].getAttribute("data-section")] });
-      if (!boxes.length) return;
-      fetchData.then(function(ci) {
-        if (epoch !== generation) return;
-        boxes.forEach(function(b) {
-          if (!b.el.isConnected) return;
-          renderInto(b.el, ci, b.sections);
-        });
-      }).catch(function(e) {
-        if (epoch !== generation) return;
-        console.warn("文章列表加载失败", e);
-        boxes.forEach(function(b) {
-          if (!b.el.querySelector(".post-card"))
-            b.el.innerHTML = '<p class="latest-empty">文章列表加载失败</p>';
-        });
-      });
+      for (const box of boxes) renderInto(box.el, box.sections);
     }
     const archive = document.getElementById("article-archive");
     if (archive) {
@@ -2107,6 +2116,10 @@
     }
     window.__hbWarmHero = function() {
       return typeof window.__hbHeroSrc === "function" ? warmImage(window.__hbHeroSrc()) : Promise.resolve();
+    };
+    window.__hbWarmOppositeTheme = function() {
+      if (getSlug() !== "index" || typeof window.__hbHeroSrc !== "function") return Promise.resolve();
+      return warmImage(window.__hbHeroSrc(true));
     };
     async function loadEggScript() {
       if (window.__eggLoaded) return;

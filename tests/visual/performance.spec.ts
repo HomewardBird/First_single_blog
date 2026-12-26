@@ -7,7 +7,7 @@ test.use({
   deviceScaleFactor: 2,
 })
 
-for (const width of [320, 768, 769, 1440]) {
+for (const width of [320, 768, 769, 1440, 1920]) {
   test(`首页只下载当前主题的头图，宽度 ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.emulateMedia({ colorScheme: width === 768 || width === 1440 ? "dark" : "light" })
@@ -21,10 +21,14 @@ for (const width of [320, 768, 769, 1440]) {
     const image = await hero.evaluate((el) => getComputedStyle(el).backgroundImage)
     expect(images).toHaveLength(1)
     expect(image).toContain(images[0])
-    const prefix = width <= 768 ? "hero-mobile-" : "hero-"
-    expect(new URL(images[0]).pathname).toBe(
-      "/static/" + prefix + (width === 768 || width === 1440 ? "dark" : "light") + ".webp",
-    )
+    const theme = width === 768 || width === 1440 ? "dark" : "light"
+    const name =
+      width <= 768
+        ? "hero-mobile-" + theme + ".webp"
+        : width <= 1600
+          ? theme + ".webp"
+          : "hero-" + theme + ".webp"
+    expect(new URL(images[0]).pathname).toBe("/static/" + name)
     await expect(page.locator('link[rel="preload"][as="image"]')).toHaveAttribute(
       "href",
       new URL(images[0]).pathname + new URL(images[0]).search,

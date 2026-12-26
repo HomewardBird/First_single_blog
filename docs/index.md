@@ -106,3 +106,7 @@ node tests/visual/serve.mjs --read-only
 ```
 
 该服务不模拟托管方缓存头。待办、已知差异和测试边界见[工作进度](工作进度.md)。
+
+## 自动生成英文网址
+
+在项目根目录已被 Git 忽略的 .env 中填写 `DEEPSEEK_API_KEY=你的密钥`。执行 push.bat（含 --full）时，仅向 DeepSeek 发送文章、计算机入门指南中缺少 englishSlug 和 englishTitle 的公开文章标题（无标题时用文件名），可能产生 API 费用。生成的 englishSlug 写回原文头部，改标题时保留。未配置时沿用原发布行为。配置后请求失败或重名会停止发布，可手填 englishSlug 再试。单独运行 `node scripts/name-posts.mjs` 只统计，加 `--write` 可生成并保存，不推送。

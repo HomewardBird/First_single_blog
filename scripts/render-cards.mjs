@@ -45,10 +45,30 @@ async function titleFonts(output, pinned, posts) {
   return rules.length ? `<style>${rules.join("")}</style>` : ""
 }
 
+function redirect(file, target) {
+  writeFileSync(
+    file,
+    `<!doctype html><meta charset="utf-8"><link rel="canonical" href="${target}"><script>location.replace("${target}"+location.search+location.hash)</script><meta http-equiv="refresh" content="0;url=${target}"><a href="${target}">文章</a>`,
+  )
+}
+
 export async function renderCards(output) {
   const indexPath = join(output, "static/contentIndexSlim.json")
   if (!existsSync(indexPath)) return
   const index = JSON.parse(readFileSync(indexPath, "utf8"))
+  // 兼容早期分享的长链接，文章下线后不再生成跳转。
+  const previousPaths = {
+    "posts/restlessness-in-the-ai-age": "posts/ai-rush",
+    "posts/why-i-dislike-inspirational-stories": "posts/pep-talks",
+    "posts/i-dislike-inspirational-stories": "posts/pep-talks",
+    "guide/computer-basics": "guide/basics",
+    "guide/new-pc-setup": "guide/setup",
+    "guide/pc-care-and-troubleshooting": "guide/pc-care"
+  }
+  for (const [old, target] of Object.entries(previousPaths)) {
+    const file = join(output, old + ".html")
+    if (!existsSync(file) && existsSync(join(output, target + ".html"))) redirect(file, "/" + target)
+  }
   // 只在构建产物保留旧地址，避免在 Obsidian 里重建旧文件夹。
   for (const [folder, names] of Object.entries({
     随笔: ["index", "杭州雪夜", "人工智能时代中现代人的浮躁", "讨厌励志的故事......"],
@@ -64,10 +84,7 @@ export async function renderCards(output) {
       mkdirSync(join(output, folder), { recursive: true })
       const english = index["文章/" + destination].publicSlug
       const target = english ? "/" + english : "/文章/" + (destination === "index" ? "" : destination)
-      writeFileSync(
-        file,
-        `<!doctype html><meta charset="utf-8"><link rel="canonical" href="${target}"><script>location.replace("${target}"+location.search+location.hash)</script><meta http-equiv="refresh" content="0;url=${target}"><a href="${target}">文章</a>`,
-      )
+      redirect(file, target)
     }
   }
   // Replace just the placeholder contents. Serializing the whole DOM could change

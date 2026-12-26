@@ -24,6 +24,22 @@
     gap: 1rem;
     align-items: flex-start;
   }
+  // 静态页面保留两列。脚本未执行时，等待结束后自动显示。
+  @media (min-width: 701px) {
+    .post-cards:has(> .post-card) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (scripting: enabled) {
+    .post-cards:not([data-layout-ready]):has(> .post-card) {
+      animation: hb-wait-layout 1.2s step-end;
+    }
+  }
+  @keyframes hb-wait-layout {
+    from { visibility: hidden; }
+    to { visibility: visible; }
+  }
   .post-cards .masonry-col {
     flex: 1 1 0;
     min-width: 0;

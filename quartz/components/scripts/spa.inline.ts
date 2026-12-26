@@ -214,7 +214,6 @@ function stopLoading() {
   }, 180)
 }
 
-let activeTransition: ViewTransition | undefined
 let isNavigating = false
 let navigationId = 0
 let displayedPage = pageKey(new URL(location.href))
@@ -254,7 +253,14 @@ async function _navigate(url: URL, isBack: boolean, id: number) {
   p = p || new DOMParser()
   const key = pageKey(url)
   const cached = prefetchCache.get(key)
+  const animatePage = !prefersReducedMotion()
+  const root = document.documentElement
   startLoading()
+  // 点击即开始淡出，网络确认正文的时间藏在旧页淡出和纸面之下。
+  if (animatePage) root.classList.add("hb-nav-fallback", "is-navigating")
+  const fadedOut = animatePage
+    ? new Promise((resolve) => setTimeout(resolve, 140))
+    : Promise.resolve()
   // 点击时复用仍在途的请求。已完成的预取只用于断网、超时与服务器故障，
   // 正常联网时让浏览器按 HTTP 缓存策略向服务器确认正文是否有更新。
   let contents = await prefetchInflight.get(key)
@@ -327,54 +333,27 @@ async function _navigate(url: URL, isBack: boolean, id: number) {
     delete announcer.dataset.persist
   }
 
-  // SPA 切页后首页不再重播首屏入场动画（转场本身负责进入，避免快照只截到半透明状态造成闪屏）
+  // SPA 切页后首页不再重播首屏入场动画。
   document.documentElement.classList.add("hb-spa-nav")
 
-  const animatePage = !prefersReducedMotion()
-  const canViewTransition = typeof document.startViewTransition === "function"
-
-  if (animatePage && canViewTransition) {
-    // 换页 = 旧页轻轻上浮淡出、露出纸面，新页再带一点上浮淡入；
-    // 顶栏单独成层固定不动，不与页面一起闪。动画都写在 CSS 里，从第一帧就生效。
-    const root = document.documentElement
-    let vt: ViewTransition | undefined
-    try {
-      root.classList.add("hb-vt-page")
-      vt = document.startViewTransition(async () => {
-        applyDom()
-        await waitForTargetReady(isHomeTarget)
-      })
-    } catch (e) {
-      root.classList.remove("hb-vt-page")
-      vt = undefined
-    }
-    if (vt) {
-      activeTransition = vt
-      const cleanup = () => {
-        if (activeTransition !== vt) return
-        activeTransition = undefined
-        root.classList.remove("hb-vt-page")
-      }
-      vt.finished.then(cleanup, cleanup)
-      await vt.updateCallbackDone.catch(() => {})
-      return
-    }
-  }
-
   if (animatePage) {
-    // 不支持 View Transition 的浏览器退回淡出淡入，同样两段不重叠。
-    document.documentElement.classList.add("hb-nav-fallback", "is-navigating")
-    await new Promise((resolve) => setTimeout(resolve, 140))
+    // 换页 = 旧页轻轻上浮淡出、露出纸面，新页再带一点上浮淡入；
+    // 只动 #quartz-root 的 opacity 和 transform（合成层动画），不做整页快照。
+    // 顶栏在 #quartz-root 之外，自然固定不动。
+    await fadedOut
     if (id !== navigationId) return
     applyDom()
     await waitForTargetReady(isHomeTarget)
     if (id !== navigationId) return
-    document.documentElement.classList.remove("is-navigating")
-    document.documentElement.classList.add("is-entering")
-    void document.documentElement.offsetWidth
+    root.classList.remove("is-navigating")
+    root.classList.add("is-entering")
+    void root.offsetWidth
     requestAnimationFrame(() => {
-      document.documentElement.classList.remove("is-entering")
-      setTimeout(() => document.documentElement.classList.remove("hb-nav-fallback"), 300)
+      if (id !== navigationId) return
+      root.classList.remove("is-entering")
+      setTimeout(() => {
+        if (id === navigationId) root.classList.remove("hb-nav-fallback")
+      }, 300)
     })
   } else {
     applyDom()
@@ -384,7 +363,6 @@ async function _navigate(url: URL, isBack: boolean, id: number) {
 async function navigate(url: URL, isBack: boolean = false) {
   const id = ++navigationId
   if (isNavigating) {
-    activeTransition?.skipTransition()
     document.documentElement.classList.remove("hb-nav-fallback", "is-navigating", "is-entering")
   }
   isNavigating = true

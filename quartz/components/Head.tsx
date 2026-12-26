@@ -47,9 +47,9 @@ export default (() => {
     // Resolve from the site root so extensionless nested URLs use the same assets.
     const assets = ctx?.hashedResourceNames
     const mobileQuery = "(max-width: 768px)"
-    // 普通屏复用同构图的 2560 图。高分屏或超宽屏保留 3840 原图。
+    // 普通屏与高分屏平板/笔记本（≤1600 CSS 像素、≤2.5 倍屏）复用同构图的 2560 图，超宽屏或更高分辨率保留 3840 原图。
     const standardQuery =
-      "(max-width: 1920px) and (max-resolution: 1.25dppx), (max-width: 2560px) and (max-resolution: 1dppx)"
+      "(max-width: 1920px) and (max-resolution: 1.25dppx), (max-width: 2560px) and (max-resolution: 1dppx), (max-width: 1600px) and (max-resolution: 2.5dppx)"
     const hero = {
       standard: {
         light: assetUrl("", "static/light.webp"),
@@ -100,13 +100,14 @@ export default (() => {
         <script
           data-persist="true"
           dangerouslySetInnerHTML={{
-            __html: `window.__hbHeroSrc = function () {
+            __html: `window.__hbHeroSrc = function (opposite) {
   var root = document.documentElement;
   var theme = root.getAttribute("saved-theme");
   if (!theme) {
     try { theme = localStorage.getItem("theme"); } catch (_) {}
   }
   var dark = theme ? theme === "dark" : !matchMedia("(prefers-color-scheme: light)").matches;
+  if (opposite) dark = !dark;
   var images = ${JSON.stringify(hero)};
   var size = matchMedia("${mobileQuery}").matches ? "mobile"
     : matchMedia("${standardQuery}").matches ? "standard" : "desktop";

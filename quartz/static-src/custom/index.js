@@ -160,6 +160,12 @@ window.__hbToast = showToast
       : Promise.resolve()
   }
 
+  // 首页在手指按住/鼠标移到主题按钮时预热另一主题头图，切主题前就解码好。
+  window.__hbWarmOppositeTheme = function () {
+    if (getSlug() !== "index" || typeof window.__hbHeroSrc !== "function") return Promise.resolve()
+    return warmImage(window.__hbHeroSrc(true))
+  }
+
   // ====================================================================
   //  Easter eggs：拆分到 static/egg.js，首帧后按需加载（减少首屏解析）
   // ====================================================================
