@@ -907,12 +907,97 @@
       if (!el) {
         var d = document.createElement("div");
         d.id = "reading-progress";
+        d.setAttribute("role", "progressbar");
+        d.setAttribute("aria-label", "阅读进度");
         document.body.appendChild(d);
       }
     } else if (el && el.parentNode) {
       el.parentNode.removeChild(el);
     }
   }
+  function setupReadingToc(progress) {
+    const list = document.querySelector(".right.sidebar .toc-content");
+    const header = list?.previousElementSibling;
+    const bar = document.querySelector(".top-bar-title");
+    if (!progress || !header || !bar) return;
+    const sections = Array.from(list.querySelectorAll("a[data-for]"), (link) => ({
+      link,
+      heading: document.getElementById(link.dataset.for)
+    })).filter(({ heading }) => heading);
+    if (!sections.length) return;
+    header.setAttribute("aria-controls", list.id);
+    const button = document.createElement("button");
+    button.id = "chapter-button";
+    button.type = "button";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.innerHTML = "<span>本文目录</span>";
+    bar.after(button);
+    let current;
+    let dialog;
+    button.onclick = () => {
+      if (!dialog) {
+        dialog = document.createElement("dialog");
+        dialog.id = "chapter-menu";
+        dialog.setAttribute("aria-label", "本文目录");
+        dialog.innerHTML = '<header>本文目录<button type="button" aria-label="关闭目录">×</button></header><nav></nav>';
+        const nav = dialog.querySelector("nav");
+        for (const section of sections) {
+          const item = document.createElement("a");
+          item.href = section.link.getAttribute("href");
+          item.textContent = section.link.textContent;
+          item.className = section.link.parentElement.className;
+          section.item = item;
+          nav.append(item);
+        }
+        dialog.onclick = (event) => {
+          if (event.target.closest("a, button") || event.target === dialog) dialog.close();
+        };
+        document.body.append(dialog);
+      }
+      current?.item.setAttribute("aria-current", "location");
+      dialog.showModal();
+      const target2 = current?.item || sections[0].item;
+      target2.focus({ preventScroll: true });
+      reveal(target2.parentElement, target2);
+    };
+    return {
+      clear() {
+        dialog?.close();
+        dialog?.remove();
+        button.remove();
+        current?.link.removeAttribute("aria-current");
+      },
+      update(atEnd) {
+        if (desktopQuery.matches && dialog?.open) dialog.close();
+        let low = 0;
+        let high = sections.length;
+        while (low < high) {
+          const mid = low + high >> 1;
+          if (sections[mid].heading.getBoundingClientRect().top <= 140) low = mid + 1;
+          else high = mid;
+        }
+        const next = sections[atEnd ? sections.length - 1 : low - 1];
+        if (current !== next) {
+          current?.link.removeAttribute("aria-current");
+          current?.item?.removeAttribute("aria-current");
+          current = next;
+          current?.link.setAttribute("aria-current", "location");
+          current?.item?.setAttribute("aria-current", "location");
+          button.firstChild.textContent = current?.link.textContent || "本文目录";
+          if (current) button.setAttribute("aria-label", "本文目录，" + current.link.textContent);
+          else button.removeAttribute("aria-label");
+          if (current && desktopQuery.matches) reveal(list, current.link);
+        }
+      }
+    };
+  }
+  function reveal(list, item) {
+    const bounds = list.getBoundingClientRect();
+    const rect = item.getBoundingClientRect();
+    if (rect.top < bounds.top || rect.bottom > bounds.bottom)
+      list.scrollTop += rect.top - bounds.top - (bounds.height - rect.height) / 2;
+  }
+  var readingToc;
   var pending = false;
   function scheduleScroll() {
     if (pending) return;
@@ -923,16 +1008,24 @@
       const progress = document.getElementById("reading-progress");
       const root = document.documentElement;
       const max = progress ? root.scrollHeight - root.clientHeight : 0;
+      if (progress) {
+        const ratio = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+        const atEnd = max > 0 && max - y < 1;
+        const value = String(atEnd ? 100 : Math.floor(ratio * 100));
+        readingToc?.update(atEnd);
+        if (progress.getAttribute("aria-valuenow") !== value) progress.setAttribute("aria-valuenow", value);
+        progress.style.transform = "scaleX(" + ratio + ")";
+      }
       topbarScroll(y);
       document.getElementById("back-to-top")?.classList.toggle("show", y > 500);
-      if (progress)
-        progress.style.transform = "scaleX(" + (max > 0 ? Math.min(1, Math.max(0, y / max)) : 0) + ")";
     });
   }
   var layoutObserver;
   function refresh() {
     initBackToTop();
     ensureReadingProgress();
+    readingToc?.clear();
+    readingToc = setupReadingToc(document.getElementById("reading-progress"));
     layoutObserver?.disconnect();
     if (window.ResizeObserver && document.getElementById("reading-progress")) {
       layoutObserver ?? (layoutObserver = new ResizeObserver(scheduleScroll));
@@ -1588,6 +1681,7 @@
       posts.push({
         title: item.title || segs[segs.length - 1],
         url: "/" + k,
+        href: "/" + (item.publicSlug || k),
         section,
         tags: Array.isArray(item.tags) ? item.tags.filter((t) => typeof t === "string" && t.trim()) : [],
         text: item.content || "",
@@ -1621,9 +1715,9 @@
         }
         const original = coverPath.startsWith("/images/") ? basePath + p.cover : "";
         const srcset = original ? ' srcset="' + esc(original.replaceAll(" ", "%20")) + ' 1.5x"' : "";
-        return '<a class="post-card has-cover" href="' + esc(p.url) + '"><span class="post-card-thumb"><img src="' + esc(coverSrc) + '"' + srcset + ' alt="" decoding="async" loading="' + (index < 2 ? "eager" : "lazy") + '"></span><span class="post-card-body">' + inner + "</span></a>";
+        return '<a class="post-card has-cover" href="' + esc(p.href || p.url) + '"><span class="post-card-thumb"><img src="' + esc(coverSrc) + '"' + srcset + ' alt="" decoding="async" loading="' + (index < 2 ? "eager" : "lazy") + '"></span><span class="post-card-body">' + inner + "</span></a>";
       }
-      return '<a class="post-card" href="' + esc(p.url) + '">' + inner + "</a>";
+      return '<a class="post-card" href="' + esc(p.href || p.url) + '">' + inner + "</a>";
     }
     var start = page * PAGE_SIZE;
     var slice = posts.slice(start, start + PAGE_SIZE);
@@ -1654,7 +1748,7 @@
       if (!years.has(year)) years.set(year, []);
       const time = day ? `<time datetime="${day}">${day.slice(5)}</time>` : "<span></span>";
       years.get(year).push(
-        `<li data-tags="${esc(JSON.stringify(post.tags))}">${time}<div><a href="${esc(post.url)}">${esc(post.title)}</a></div></li>`
+        `<li data-tags="${esc(JSON.stringify(post.tags))}">${time}<div><a href="${esc(post.href || post.url)}">${esc(post.title)}</a></div></li>`
       );
     }
     const groups = [...years].map(
@@ -1765,7 +1859,7 @@
           if (parts[1] === "index") {
             groups[sub].title = ci[k].title || groups[sub].title;
           } else {
-            groups[sub].posts.push({ url: "/" + k, title: ci[k].title || parts[1] });
+            groups[sub].posts.push({ url: "/" + k, href: "/" + (ci[k].publicSlug || k), title: ci[k].title || parts[1] });
           }
         });
         groupOrder.sort(function(a, b) {
@@ -1784,7 +1878,7 @@
           });
           g.posts.forEach(function(p) {
             var active = here === p.url ? ' class="active"' : "";
-            html += "<a" + active + ' href="' + esc(p.url) + '">' + esc(p.title) + "</a>";
+            html += "<a" + active + ' href="' + esc(p.href) + '">' + esc(p.title) + "</a>";
           });
           html += "</div>";
         });
@@ -1895,7 +1989,7 @@
   // quartz/static-src/custom/index.js
   window.__hbToast = showToast;
   (function() {
-    var LAZY_REV = true ? "?v=b140adc320" : "";
+    var LAZY_REV = true ? "?v=e467be4539" : "";
     function handleNav() {
       syncNavigation();
       resetPanels();

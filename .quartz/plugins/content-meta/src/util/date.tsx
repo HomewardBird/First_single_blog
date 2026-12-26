@@ -1,4 +1,3 @@
-import { formatDate } from "@quartz-community/utils/date";
 import { getDate } from "@quartz-community/utils/sort";
 
 interface Props {
@@ -9,5 +8,5 @@ interface Props {
 export { getDate };
 
 export function DateComponent({ date, locale }: Props) {
-  return <time datetime={date.toISOString()}>{formatDate(date, locale)}</time>;
+  return <time datetime={date.toISOString()}>{date.toLocaleDateString(locale, { dateStyle: "long", timeZone: "Asia/Shanghai" })}</time>;
 }

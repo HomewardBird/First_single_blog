@@ -109,7 +109,7 @@ function boot() {
           if (parts[1] === "index") {
             groups[sub].title = ci[k].title || groups[sub].title
           } else {
-            groups[sub].posts.push({ url: "/" + k, title: ci[k].title || parts[1] })
+            groups[sub].posts.push({ url: "/" + k, href: "/" + (ci[k].publicSlug || k), title: ci[k].title || parts[1] })
           }
         })
         groupOrder.sort(function (a, b) {
@@ -141,7 +141,7 @@ function boot() {
           })
           g.posts.forEach(function (p) {
             var active = here === p.url ? ' class="active"' : ""
-            html += "<a" + active + ' href="' + esc(p.url) + '">' + esc(p.title) + "</a>"
+            html += "<a" + active + ' href="' + esc(p.href) + '">' + esc(p.title) + "</a>"
           })
           html += "</div>"
         })

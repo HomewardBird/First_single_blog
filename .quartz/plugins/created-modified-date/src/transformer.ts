@@ -43,6 +43,15 @@ function coerceDate(fp: string, d: unknown): Date {
 }
 
 type MaybeDate = undefined | string | number | Date | null;
+function writingDate(value: MaybeDate): Date | undefined {
+  if (!value) return undefined;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return undefined;
+  if (typeof value === "string" && iso8601DateOnlyRegex.test(value) &&
+      date.toISOString().slice(0, 10) !== value) return undefined;
+  return date;
+}
+
 type FrontmatterDates = {
   created?: MaybeDate;
   modified?: MaybeDate;
@@ -54,7 +63,7 @@ type FileData = {
   filePath?: string;
   frontmatter?: FrontmatterDates;
   dates?: {
-    created: Date;
+    created?: Date;
     modified: Date;
     published: Date;
   };
@@ -119,7 +128,10 @@ export const CreatedModifiedDate: QuartzTransformerPlugin<Partial<CreatedModifie
             }
 
             data.dates = {
-              created: coerceDate(fp, created),
+              // 写作日期只采信文章属性。检出仓库的时间不能代表写作时间。
+              created: opts.defaultDateType === "created"
+                ? writingDate(data.frontmatter?.created)
+                : coerceDate(fp, created),
               modified: coerceDate(fp, modified),
               published: coerceDate(fp, published),
             };

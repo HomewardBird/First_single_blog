@@ -19,6 +19,7 @@ import { toHtml } from "hast-util-to-html";
 export type ContentIndexMap = Map<FullSlug, ContentDetails>;
 export type ContentDetails = {
   slug: FullSlug;
+  publicSlug?: FullSlug;
   filePath: FilePath;
   title: string;
   links: SimpleSlug[];
@@ -69,10 +70,10 @@ function generateSiteMap(cfg: GlobalConfiguration, idx: ContentIndexMap): string
   const base = cfg.baseUrl ?? "";
   const createURLEntry = (slug: SimpleSlug, content: ContentDetails): string => `<url>
     <loc>https://${joinSegments(base, encodeURI(slug))}</loc>
-    ${content.date && `<lastmod>${content.date.toISOString()}</lastmod>`}
+    ${content.date ? `<lastmod>${content.date.toISOString()}</lastmod>` : ""}
   </url>`;
   const urls = Array.from(idx)
-    .map(([slug, content]) => createURLEntry(simplifySlug(slug) as SimpleSlug, content))
+    .map(([slug, content]) => createURLEntry(simplifySlug(content.publicSlug ?? slug) as SimpleSlug, content))
     .join("");
   return `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls}</urlset>`;
 }
@@ -94,7 +95,7 @@ function generateRSSFeed(
     <link>https://${joinSegments(base, encodeURI(slug))}</link>
     <guid>https://${joinSegments(base, encodeURI(slug))}</guid>
     <description><![CDATA[ ${content.richContent ?? content.description} ]]></description>
-    <pubDate>${content.date?.toUTCString()}</pubDate>
+    ${content.date ? `<pubDate>${content.date.toUTCString()}</pubDate>` : ""}
   </item>`;
 
   const items = Array.from(idx)
@@ -109,7 +110,7 @@ function generateRSSFeed(
 
       return f1.title.localeCompare(f2.title);
     })
-    .map(([slug, content]) => createURLEntry(simplifySlug(slug) as SimpleSlug, content))
+    .map(([slug, content]) => createURLEntry(simplifySlug(content.publicSlug ?? slug) as SimpleSlug, content))
     .slice(0, limit ?? idx.size)
     .join("");
 
@@ -179,7 +180,7 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<Options>> = (opts) => {
       const data = (file.data as Record<string, unknown>) ?? {};
       if (data.unlisted === true) continue;
       const slug = data.slug as FullSlug;
-      const date = getDate(data as QuartzPluginData) ?? new Date();
+      const date = getDate(data as QuartzPluginData);
       const text = data.text as string | undefined;
       if (options.includeEmptyFiles || (text && text !== "")) {
         const frontmatter = (data.frontmatter as Record<string, unknown> | undefined) ?? {};
@@ -211,6 +212,7 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<Options>> = (opts) => {
           if (firstImg) cover = resolveCoverSrc(firstImg, slug);
         }
         linkIndex.set(slug, {
+          publicSlug: data.publicSlug as FullSlug | undefined,
           slug,
           filePath: data.relativePath as FilePath,
           title: (frontmatter.title as string) ?? "",
@@ -230,10 +232,16 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<Options>> = (opts) => {
 
     const outputs: FilePath[] = [];
     if (options.enableSiteMap) {
+      const sitemapIndex = new Map(linkIndex);
+      for (const [, file] of content) {
+        const slug = file.data.slug as FullSlug;
+        const item = linkIndex.get(slug);
+        if (item) sitemapIndex.set(slug, { ...item, date: file.data.dates?.modified });
+      }
       outputs.push(
         await write({
           ctx,
-          content: generateSiteMap(cfg, linkIndex),
+          content: generateSiteMap(cfg, sitemapIndex),
           slug: "sitemap" as FullSlug,
           ext: ".xml",
         }),

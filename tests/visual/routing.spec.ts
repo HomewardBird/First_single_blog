@@ -192,8 +192,18 @@ test.describe("首次手机离线", () => {
     context,
   }) => {
     await page.goto("/随笔/杭州雪夜?from=share#照片", { waitUntil: "networkidle" })
-    const photo = page.locator("article img[data-hb-preview]").first()
-    await photo.evaluate((img: HTMLImageElement) => img.decode())
+    // WebKit 的第二张图在首屏外，点击第一张时才可能触发加载。
+    // 联网先读完所有照片，断网后逐张解码，验证已看内容都能恢复。
+    const photos = page.locator("article img[data-hb-preview]")
+    const photo = photos.first()
+    const readPhotos = async () => {
+      for (const image of await photos.all()) {
+        await image.scrollIntoViewIfNeeded()
+        await image.evaluate((img: HTMLImageElement) => img.decode())
+      }
+      await photo.scrollIntoViewIfNeeded()
+    }
+    await readPhotos()
     const assets = await page.evaluate(async () => {
       const images = Array.from(document.querySelectorAll<HTMLImageElement>("article img"))
       const previews = images.filter((img) => img.naturalWidth).map((img) => img.currentSrc)
@@ -209,7 +219,7 @@ test.describe("首次手机离线", () => {
         originals,
       }
     })
-    expect(assets.previews.length).toBeGreaterThan(0)
+    expect(assets.previews.length).toBeGreaterThanOrEqual(2)
     expect(assets.required).toEqual(
       expect.arrayContaining([
         expect.stringContaining("/static/lightbox.js"),
@@ -233,7 +243,7 @@ test.describe("首次手机离线", () => {
     try {
       await offlineReload(page)
       await expect(page.locator(".article-title")).toContainText("杭州雪夜")
-      await photo.evaluate((img: HTMLImageElement) => img.decode())
+      await readPhotos()
       await expect.poll(() => page.evaluate(() => !!(window as any).__hbLightboxReady)).toBe(true)
       await photo.tap()
       const full = page.locator("#lightbox-img")
@@ -431,4 +441,33 @@ test.describe("首次手机离线", () => {
       await context.setOffline(false)
     }
   })
+})
+
+test("首页彩蛋打开网名文章，旧版彩蛋地址保留分享参数与锚点", async ({ page }) => {
+  const loaded = page.waitForEvent("requestfinished", (r) => r.url().includes("/static/egg.js"))
+  await page.goto("/")
+  await page.keyboard.press("Shift")
+  await loaded
+  await page.locator(".site-title").click({ clickCount: 3 })
+  const link = page.getByRole("link", { name: "网名的故事" })
+  await expect(link).toHaveAttribute("href", /\/posts\/about-anchao$/)
+  await link.click()
+  await expect(page.locator("body")).toHaveAttribute("data-slug", "文章/安巢鸟二三事")
+  await page.goto("/杂谈/01%20网名的故事?from=egg#故事")
+  await expect.poll(() => decodeURI(page.url())).toContain("/posts/about-anchao?from=egg#故事")
+  await expect(page.locator("body")).toHaveAttribute("data-slug", "文章/安巢鸟二三事")
+})
+
+test("中文教程链接保留参数和锚点，英文地址翻页及返回仍指向原章节", async ({ page }) => {
+  await page.goto(hardware + "?from=share#cpu")
+  await expect(page).toHaveURL(/\/guide\/hardware\?from=share#cpu$/)
+  await expect(page.locator("#cpu")).toBeInViewport()
+  const next = page.locator(".page-pagination .pagination-next")
+  await expect(next).toHaveAttribute("href", "/guide/basics")
+  await next.click()
+  await expect(page).toHaveURL(/\/guide\/basics$/)
+  await expect(page.locator(".cs-nav a.active")).toContainText("电脑认知")
+  await page.goBack()
+  await expect(page).toHaveURL(/\/guide\/hardware\?from=share#cpu$/)
+  await expect(page.locator("body")).toHaveAttribute("data-slug", hardware.slice(1))
 })

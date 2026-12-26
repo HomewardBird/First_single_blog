@@ -84,7 +84,14 @@ if (typeof document !== "undefined") {
     giscusScript.setAttribute("data-repo-id", giscusContainer.dataset.repoId);
     giscusScript.setAttribute("data-category", giscusContainer.dataset.category);
     giscusScript.setAttribute("data-category-id", giscusContainer.dataset.categoryId);
-    giscusScript.setAttribute("data-mapping", giscusContainer.dataset.mapping);
+    // 英文网址沿用原 pathname 对应的中文讨论标题。
+    const legacy = document.body.dataset.publicSlug && document.body.dataset.slug;
+    if (legacy && giscusContainer.dataset.mapping === "pathname") {
+      giscusScript.setAttribute("data-mapping", "specific");
+      giscusScript.setAttribute("data-term", legacy);
+    } else {
+      giscusScript.setAttribute("data-mapping", giscusContainer.dataset.mapping);
+    }
     giscusScript.setAttribute("data-strict", giscusContainer.dataset.strict);
     giscusScript.setAttribute("data-reactions-enabled", giscusContainer.dataset.reactionsEnabled);
     giscusScript.setAttribute("data-input-position", giscusContainer.dataset.inputPosition);

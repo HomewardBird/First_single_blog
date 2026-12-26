@@ -459,7 +459,8 @@ export async function handleBuild(argv) {
       const { renderCards } = await import("../../scripts/render-cards.mjs")
       const { optimizeArticleImages } = await import("../../scripts/optimize-article-images.mjs")
       await renderCards(argv.output)
-      await optimizeArticleImages(argv.output)
+      const { mediaCache } = await import("../../scripts/media-cache.mjs")
+      await optimizeArticleImages(argv.output, mediaCache("正文预览"))
     }
     clientRefresh()
   }

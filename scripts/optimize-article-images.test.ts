@@ -58,3 +58,18 @@ test("正文按显示尺寸生成高清预览，保留图源、锚点和自定�
   await optimizeArticleImages(root)
   assert.equal(await readFile(file, "utf8"), html)
 })
+
+test("不足 256 KiB 且只能生成一档预览时保留原图和占位比例", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "hb-small-"))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await mkdir(join(root, "images"))
+  await sharp({ create: { width: 900, height: 600, channels: 3, background: "#38546a" } }).toFile(
+    join(root, "images/a.jpg"),
+  )
+  const file = join(root, "index.html")
+  await writeFile(file, '<article><img src="/images/a.jpg" width="300"></article>')
+  await optimizeArticleImages(root)
+  const html = await readFile(file, "utf8")
+  assert.match(html, /aspect-ratio: auto 900 \/ 600/)
+  assert.doesNotMatch(html, /srcset|data-hb-preview/)
+})

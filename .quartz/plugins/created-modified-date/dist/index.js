@@ -9,6 +9,15 @@ var defaultOptions = {
   defaultDateType: "modified"
 };
 var iso8601DateOnlyRegex = /^\d{4}-\d{2}-\d{2}$/;
+function writingDate(value) {
+  if (!value) return undefined;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return undefined;
+  if (typeof value === "string" && iso8601DateOnlyRegex.test(value) &&
+      date.toISOString().slice(0, 10) !== value) return undefined;
+  return date;
+}
+
 function coerceDate(fp, d) {
   if (typeof d === "string" && iso8601DateOnlyRegex.test(d)) {
     d = `${d}T00:00:00`;
@@ -81,7 +90,7 @@ Warning: ${data.filePath} isn't yet tracked by git, dates will be inaccurate`
               }
             }
             data.dates = {
-              created: coerceDate(fp, created),
+              created: opts.defaultDateType === "created" ? writingDate(data.frontmatter?.created) : coerceDate(fp, created),
               modified: coerceDate(fp, modified),
               published: coerceDate(fp, published)
             };

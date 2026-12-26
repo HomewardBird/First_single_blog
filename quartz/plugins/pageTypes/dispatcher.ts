@@ -1,3 +1,4 @@
+import { openPageCache, type PageCache } from "./pageCache"
 import { QuartzEmitterPlugin, QuartzPageTypePluginInstance, TreeTransform } from "../types"
 import { QuartzComponent, QuartzComponentProps } from "../../components/types"
 import { pageResources, renderPage } from "../../components/renderPage"
@@ -66,6 +67,57 @@ interface DispatcherOptions {
   byPageType: Record<string, Partial<FullPageLayout>>
 }
 
+// 中文 slug 仍是目录、搜索和反向链接的主键。英文路径只负责公开访问。
+type PageData = ProcessedContent[1]["data"]
+declare module "vfile" {
+  interface DataMap {
+    publicSlug?: FullSlug
+  }
+}
+
+// 在取出渲染缓存之后改写，目标文章改网址时，引用它的旧页面也会同步更新。
+const publicLinks = new WeakMap<PageData[], Map<string, FullSlug>>()
+function linkPages(html: string, files: PageData[], slug: FullSlug, target?: FullSlug) {
+  const links = publicLinks.get(files)
+  if (!links?.size) return html
+  const prefix = pathToRoot(slug)
+  return html.replace(/ (href|src)="([^"]+)"/g, (attr, key, url: string) => {
+    if (!url.startsWith("/") && !url.startsWith(prefix + "/")) return attr
+    const path = url.startsWith("/") ? url.slice(1) : url.slice(prefix.length + 1)
+    const [name] = path.split(/[?#]/, 1)
+    const english = key === "href" && links.get(name)
+    if (english) return ' href="/' + english + path.slice(name.length) + '"'
+    if (!target || url.startsWith("/")) return attr
+    return ' ' + key + '="' + pathToRoot(target) + "/" + path + '"'
+  })
+}
+
+function assignPublicPaths(files: PageData[]) {
+  const links = new Map<string, FullSlug>()
+  publicLinks.set(files, links)
+  const occupied = new Set(files.map((file) => file.slug?.toLowerCase()))
+  for (const file of files) {
+    delete file.publicSlug
+    const slug = file.slug
+    if (!slug || slug.endsWith("/index")) continue
+    const prefix = slug.startsWith("文章/") ? "posts" : slug.startsWith("计算机入门指南/") ? "guide" : ""
+    if (!prefix) continue
+    const englishTitle = file.frontmatter?.englishTitle
+    const name = file.frontmatter?.englishSlug ?? (typeof englishTitle === "string"
+      ? englishTitle.toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+      : undefined)
+    if (name === undefined) continue
+    if (typeof name !== "string" || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name) || name === "index")
+      throw new Error(`无效的 englishSlug：${slug}，请用小写英文单词和连字符`)
+    const path = `${prefix}/${name}` as FullSlug
+    if (occupied.has(path) || occupied.has(path + "/index"))
+      throw new Error(`英文网址冲突：${path}（${slug}）`)
+    occupied.add(path)
+    links.set(slug, path)
+    file.publicSlug = path
+  }
+}
+
 async function emitPage(
   ctx: BuildCtx,
   slug: FullSlug,
@@ -75,6 +127,7 @@ async function emitPage(
   layout: FullPageLayout,
   resources: StaticResources,
   treeTransforms?: TreeTransform[],
+  cache?: PageCache,
 ) {
   const cfg = ctx.cfg.configuration
   // For the 404 page, use an absolute base path so assets resolve correctly
@@ -99,12 +152,14 @@ async function emitPage(
     allFiles,
   }
 
-  return write({
-    ctx,
-    content: renderPage(cfg, slug, componentData, layout, externalResources, treeTransforms),
-    slug,
-    ext: ".html",
-  })
+  const raw = renderPage(cfg, slug, componentData, layout, externalResources, treeTransforms, cache)
+  const html = linkPages(raw, allFiles, slug, fileData.publicSlug)
+  if (!fileData.publicSlug) return write({ ctx, content: html, slug, ext: ".html" })
+
+  const target = "/" + fileData.publicSlug
+  await write({ ctx, content: html, slug: fileData.publicSlug, ext: ".html" })
+  const redirect = `<!doctype html><meta charset="utf-8"><link rel="canonical" href="${target}"><script>location.replace("${target}"+location.search+location.hash)</script><meta http-equiv="refresh" content="0;url=${target}"><a href="${target}">阅读原文</a>`
+  return write({ ctx, content: redirect, slug, ext: ".html" })
 }
 
 /**
@@ -206,8 +261,10 @@ export const PageTypeDispatcher: QuartzEmitterPlugin<Partial<DispatcherOptions>>
       const allFilesWithVirtual = [...allFiles, ...virtualEntries.map((ve) => ve.vfile.data)]
 
       // Render Body components to populate htmlAst for transclusion
+      assignPublicPaths(allFilesWithVirtual)
       populateVirtualPageHtmlAst(virtualEntries, ctx, allFilesWithVirtual, resources)
 
+      const cache = await openPageCache(ctx, allFilesWithVirtual)
       // Phase 2: Emit regular pages (with virtual page data available for transclusion)
       for (const [tree, file] of content) {
         const slug = file.data.slug!
@@ -224,11 +281,14 @@ export const PageTypeDispatcher: QuartzEmitterPlugin<Partial<DispatcherOptions>>
               layout,
               resources,
               treeTransforms,
+              pt.name === "ContentPage" ? cache : undefined,
             )
             break
           }
         }
       }
+
+      await cache?.save()
 
       // Phase 3: Emit virtual pages
       for (const ve of virtualEntries) {
@@ -295,6 +355,7 @@ export const PageTypeDispatcher: QuartzEmitterPlugin<Partial<DispatcherOptions>>
       const allFilesWithVirtual = [...allFiles, ...virtualEntries.map((ve) => ve.vfile.data)]
 
       // Render Body components to populate htmlAst for transclusion
+      assignPublicPaths(allFilesWithVirtual)
       populateVirtualPageHtmlAst(virtualEntries, ctx, allFilesWithVirtual, resources)
 
       // Phase 2: Emit changed regular pages

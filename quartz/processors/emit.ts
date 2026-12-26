@@ -1,3 +1,4 @@
+import { emitCachedOgImages } from "./ogCache"
 import { PerfTimer } from "../util/perf"
 import { getStaticResourcesFromPlugins } from "../plugins"
 import { ProcessedContent } from "../plugins/vfile"
@@ -17,7 +18,14 @@ async function runEmitter(
 ): Promise<number> {
   let count = 0
   try {
-    const emitted = await emitter.emit(ctx, content, resources)
+    const useCache =
+      emitter.name === "CustomOgImages" &&
+      !ctx.argv.watch &&
+      !ctx.argv.serve &&
+      process.env.HB_NO_CACHE !== "1"
+    const emitted = useCache
+      ? emitCachedOgImages(emitter, ctx, content, resources)
+      : await emitter.emit(ctx, content, resources)
     if (Symbol.asyncIterator in emitted) {
       // Async generator case
       for await (const file of emitted) {

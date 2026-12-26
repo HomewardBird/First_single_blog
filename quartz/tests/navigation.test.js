@@ -16,8 +16,7 @@ function worker(reply, userAgent = "", hasCopy = true) {
   }
   const saved = []
   const cache = {
-    add: async (request) => saved.push(request.url),
-    put: async (key) => saved.push(key),
+    put: async (key) => saved.push(key.url ?? key),
     match: async () => (hasCopy ? cached : undefined),
   }
   const self = {
@@ -39,7 +38,9 @@ function worker(reply, userAgent = "", hasCopy = true) {
     open: async () => cache,
   }
   const signals = []
+  const policies = []
   const fetch = async (request, options) => {
+    policies.push(options?.cache ?? request.cache)
     signals.push(options?.signal ?? request.signal)
     calls.push("fetch")
     if (reply) return reply
@@ -56,7 +57,7 @@ function worker(reply, userAgent = "", hasCopy = true) {
     })
     return response
   }
-  return { handlers, cached, calls, navigate, signals, saved }
+  return { handlers, cached, calls, navigate, signals, saved, policies }
 }
 
 test("activation enables parallel navigation without clearing downloaded fonts", async () => {
@@ -151,7 +152,7 @@ test("安装预缓存缺少入口脚本时，只补齐当前使用的同源构�
     "/static/lightbox.js?v=0123456789",
   ].map((path) => root + path)
   for (const hasCopy of [false, true]) {
-    const { handlers, saved } = worker(undefined, "", hasCopy)
+    const { handlers, saved } = worker(new Response("script"), "", hasCopy)
     const tasks = []
     handlers.message({
       data: {
@@ -232,3 +233,45 @@ for (const index of ["contentIndexSlim", "contentIndex", "article"]) {
     }
   })
 }
+
+test("内容指纹预览不回源，普通同名图片仍在后台更新", async () => {
+  for (const [path, expected] of [
+    ["/static/previews/0123456789abcdef.webp", 0],
+    ["/static/previews/cover.webp", 1],
+    ["/images/cover.webp", 1],
+  ]) {
+    const { handlers, calls, saved, cached, policies } = worker(new Response("new"))
+    const tasks = []
+    let response
+    handlers.fetch({
+      request: new Request("https://blog.example" + path),
+      waitUntil: (task) => tasks.push(task),
+      respondWith: (value) => (response = value),
+    })
+    assert.equal(await response, cached)
+    await Promise.all(tasks)
+    assert.equal(calls.length, expected)
+    assert.equal(saved.length, expected)
+    if (expected) assert.equal(policies[0], path.startsWith("/images/") ? "no-cache" : "default")
+  }
+})
+
+test("HTML 兜底页不能覆盖索引、入口脚本或离线图片", async () => {
+  for (const path of ["/static/contentIndexSlim.json?v=2", "/static/custom.js", "/images/a.jpg"]) {
+    const { handlers, saved, cached } = worker(
+      new Response("fallback", {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      }),
+    )
+    const tasks = []
+    let response
+    handlers.fetch({
+      request: new Request("https://blog.example" + path),
+      waitUntil: (task) => tasks.push(task),
+      respondWith: (value) => (response = value),
+    })
+    assert.equal(await response, cached)
+    await Promise.all(tasks)
+    assert.deepEqual(saved, [])
+  }
+})

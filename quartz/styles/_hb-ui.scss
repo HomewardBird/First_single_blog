@@ -13,8 +13,18 @@
   --ui-radius: 12px;
   --ui-radius-sm: 9px;
   --ui-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ui-press: 100ms;
+  --ui-fade: 140ms;
+  --ui-panel: 220ms;
   --ui-border: rgba(128, 128, 128, 0.16);
   --ui-hover: rgba(128, 128, 128, 0.08);
+}
+
+/* 使用独立的 scale，保留回顶按钮自身的进出位移。 */
+@media (prefers-reduced-motion: no-preference) {
+  :is(#top-bar button, #chapter-menu button, #hamburger-menu button, #back-to-top):enabled:active {
+    scale: 0.96;
+  }
 }
 
 /* ---- 顶部进度条 ---- */
@@ -38,23 +48,22 @@ html[saved-theme="dark"] .navigation-progress {
   box-shadow: 0 0 8px rgba(123, 151, 170, 0.5);
 }
 
-/* ---- 页面转场：支持 View Transition 的浏览器走同主题切换的圆形揭幕（见 spa.inline.ts），
- * 这里只保留不支持时的淡出淡入兜底，避免两套动画叠加。 ---- */
+/* 不支持 View Transition 时，同步使用先淡出再淡入的节奏。 */
 html.hb-nav-fallback #quartz-root {
   transition:
-    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity var(--ui-panel) var(--ui-ease),
+    transform var(--ui-panel) var(--ui-ease);
 }
 html.hb-nav-fallback.is-navigating #quartz-root {
   opacity: 0;
   transform: translateY(-4px);
   transition:
-    opacity 0.14s ease,
-    transform 0.14s ease;
+    opacity var(--ui-fade) ease,
+    transform var(--ui-fade) ease;
 }
 html.hb-nav-fallback.is-entering #quartz-root {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(4px);
   transition: none;
 }
 
@@ -68,13 +77,13 @@ html.hb-nav-fallback.is-entering #quartz-root {
   }
   to {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-4px);
   }
 }
 @keyframes hb-vt-root-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -96,12 +105,12 @@ html.hb-vt-page::view-transition-group(root) {
 html.hb-vt-page::view-transition-old(root) {
   z-index: 1;
   mix-blend-mode: normal;
-  animation: hb-vt-root-out 0.13s cubic-bezier(0.4, 0, 1, 1) both;
+  animation: hb-vt-root-out var(--ui-fade) cubic-bezier(0.4, 0, 1, 1) both;
 }
 html.hb-vt-page::view-transition-new(root) {
   z-index: 0;
   mix-blend-mode: normal;
-  animation: hb-vt-root-in 0.24s 0.13s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+  animation: hb-vt-root-in var(--ui-panel) var(--ui-fade) var(--ui-ease) both;
 }
 
 /* 顶栏：独立成层、固定不动；旧快照隐藏只留新快照，避免半透明顶栏叠两层 */

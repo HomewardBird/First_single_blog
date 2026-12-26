@@ -165,7 +165,7 @@
       background 0.18s ease,
       color 0.18s ease,
       opacity 0.18s ease,
-      transform 0.12s ease;
+      scale var(--ui-press) var(--ui-ease);
   }
   html body #top-bar .tb-action-btn:hover,
   html body #top-bar .hamburger-btn:hover {
@@ -175,7 +175,8 @@
   }
   html body #top-bar .tb-action-btn:active,
   html body #top-bar .hamburger-btn:active {
-    transform: scale(0.92);
+    background: var(--hb-accent-soft);
+    opacity: 1;
   }
   /* 导航：悬停淡入下划线，当前页更稳 */
   html body #top-bar .top-nav a {
@@ -211,7 +212,7 @@
   @media (min-width: 801px) {
     html body #top-bar {
       transition:
-        transform 0.28s var(--ui-ease),
+        transform var(--ui-panel) var(--ui-ease),
         background 0.2s ease,
         box-shadow 0.2s ease,
         opacity 0.2s ease;

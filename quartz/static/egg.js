@@ -67,7 +67,7 @@
         '<div class="egg-links">' +
         '<a class="egg-btn" href="' +
         getBp() +
-        '/杂谈/01%20%E7%BD%91%E5%90%8D%E7%9A%84%E6%95%85%E4%BA%8B">网名的故事</a>' +
+        '/posts/about-anchao">网名的故事</a>' +
         '<a class="egg-btn" href="' +
         getBp() +
         '/关于">关于本站</a>' +

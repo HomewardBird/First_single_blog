@@ -141,22 +141,32 @@ document.addEventListener("mouseout", () => clearTimeout(hoverTimer))
 
 // One idle request at a time. A new navigation invalidates the old queue.
 let generation = 0
+let nextObserver: IntersectionObserver | undefined
 function scheduleReading() {
+  nextObserver?.disconnect()
   const current = ++generation
   if (document.readyState !== "complete" || !window.requestIdleCallback || constrainedNetwork())
     return
   window.setTimeout(() => {
     if (current !== generation || document.hidden) return
     window.requestIdleCallback(async () => {
+      if (current !== generation || constrainedNetwork()) return
       const next = "body.cs-page .page-pagination a.pagination-next"
-      const links = [
-        ...document.querySelectorAll<HTMLAnchorElement>(next + ", a.post-card, a.pinned-card"),
-      ].filter(
-        (a) =>
-          a.matches(next) ||
-          (a.getBoundingClientRect().top < innerHeight && a.getBoundingClientRect().bottom > 0),
-      )
-      links.sort((a, b) => Number(b.matches(next)) - Number(a.matches(next)))
+      const chapter = document.querySelector<HTMLAnchorElement>(next)
+      if (chapter && window.IntersectionObserver) {
+        // 接近章末才预取下一篇，避免在阅读首屏和打开大图时占用网络。
+        nextObserver = new IntersectionObserver(([entry], observer) => {
+          if (!entry.isIntersecting || current !== generation || isNavigating || document.hidden) return
+          const url = candidate(chapter)
+          if (url) {
+            observer.disconnect()
+            void prefetchLink(url)
+          }
+        }, { rootMargin: "0px 0px 800px" })
+        nextObserver.observe(chapter)
+      }
+      const links = [...document.querySelectorAll<HTMLAnchorElement>("a.post-card, a.pinned-card")]
+        .filter((a) => a.getBoundingClientRect().top < innerHeight && a.getBoundingClientRect().bottom > 0)
       const queued = new Set<string>()
       for (const link of links) {
         if (current !== generation || isNavigating || constrainedNetwork() || document.hidden)
@@ -269,6 +279,8 @@ async function _navigate(url: URL, isBack: boolean, id: number) {
   prefetchCache.delete(key)
 
   const html = p.parseFromString(contents, "text/html")
+  const publicSlug = html.body.dataset.publicSlug
+  if (publicSlug) url.pathname = "/" + publicSlug
   normalizeRelativeURLs(html, url)
 
   const title = html.querySelector("title")?.textContent
@@ -310,7 +322,7 @@ async function _navigate(url: URL, isBack: boolean, id: number) {
       history.pushState({}, "", url)
     }
 
-    displayedPage = key
+    displayedPage = pageKey(url)
     notifyNav(getFullSlug(window))
     delete announcer.dataset.persist
   }

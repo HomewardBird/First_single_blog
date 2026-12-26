@@ -1,3 +1,4 @@
+import type { PageCache } from "../plugins/pageTypes/pageCache"
 import { visit } from "unist-util-visit"
 import { render } from "preact-render-to-string"
 import { QuartzComponent, QuartzComponentProps } from "./types"
@@ -301,6 +302,7 @@ export function renderPage(
   components: RenderComponents,
   pageResources: StaticResources,
   treeTransforms?: TreeTransform[],
+  cache?: PageCache,
 ): string {
   // make a deep copy of the tree so we don't remove the transclusion references
   // for the file cached in contentMap in build.ts
@@ -327,6 +329,18 @@ export function renderPage(
   // set componentData.tree to the edited html that has transclusions rendered
   componentData.tree = root
 
+  // 先计算嵌入内容和上下篇链接，再决定能否复用页面。
+  const produce = () => renderDocument(cfg, slug, componentData, components, pageResources)
+  return cache ? cache.render(root, componentData.fileData, produce) : produce()
+}
+
+function renderDocument(
+  cfg: GlobalConfiguration,
+  slug: FullSlug,
+  componentData: QuartzComponentProps,
+  components: RenderComponents,
+  pageResources: StaticResources,
+): string {
   const {
     head: Head,
     header,
@@ -354,6 +368,7 @@ export function renderPage(
       <Head {...componentData} />
       <body
         data-slug={slug}
+        data-public-slug={componentData.fileData.publicSlug}
         data-basepath={basePath}
         className={slug.startsWith("计算机入门指南") ? "cs-page" : undefined}
       >
@@ -424,5 +439,23 @@ export function renderPage(
     </html>
   )
 
-  return "<!DOCTYPE html>\n" + render(doc)
+  // Explorer 插件按全站渲染顺序编号。命中页面缓存会改变顺序，改为每页独立编号。
+  // 只匹配目录组件的按钮与面板，保留作者正文里的同名锚点。
+  const ids = new Map<string, string>()
+  const html = render(doc).replace(
+    /(data-mobile="true" aria-controls="|<div id="(?=explorer-\d+" class="explorer-content"))(explorer-\d+)"/g,
+    (_, prefix, id) => {
+      if (!ids.has(id)) ids.set(id, "explorer-" + ids.size)
+      return prefix + ids.get(id) + '"'
+    },
+  )
+  const publicSlug = componentData.fileData.publicSlug
+  if (publicSlug && cfg.baseUrl) {
+    const origin = "https://" + cfg.baseUrl + "/"
+    return "<!DOCTYPE html>\n" + html.replaceAll(
+      'content="' + origin + slug + '"',
+      'content="' + origin + publicSlug + '"',
+    )
+  }
+  return "<!DOCTYPE html>\n" + html
 }

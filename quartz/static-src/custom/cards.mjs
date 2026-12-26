@@ -39,6 +39,7 @@ export function collectPosts(ci, sections) {
     posts.push({
       title: item.title || segs[segs.length - 1],
       url: "/" + k,
+      href: "/" + (item.publicSlug || k),
       section: section,
       tags: Array.isArray(item.tags)
         ? item.tags.filter((t) => typeof t === "string" && t.trim())
@@ -88,7 +89,7 @@ export function cardPage(posts, page, basePath) {
       const srcset = original ? ' srcset="' + esc(original.replaceAll(" ", "%20")) + ' 1.5x"' : ""
       return (
         '<a class="post-card has-cover" href="' +
-        esc(p.url) +
+        esc(p.href || p.url) +
         '">' +
         '<span class="post-card-thumb"><img src="' +
         esc(coverSrc) +
@@ -103,7 +104,7 @@ export function cardPage(posts, page, basePath) {
         "</a>"
       )
     }
-    return '<a class="post-card" href="' + esc(p.url) + '">' + inner + "</a>"
+    return '<a class="post-card" href="' + esc(p.href || p.url) + '">' + inner + "</a>"
   }
 
   var start = page * PAGE_SIZE
@@ -151,7 +152,7 @@ export function archiveHTML(posts) {
     years
       .get(year)
       .push(
-        `<li data-tags="${esc(JSON.stringify(post.tags))}">${time}<div><a href="${esc(post.url)}">${esc(post.title)}</a></div></li>`,
+        `<li data-tags="${esc(JSON.stringify(post.tags))}">${time}<div><a href="${esc(post.href || post.url)}">${esc(post.title)}</a></div></li>`,
       )
   }
   const groups = [...years].map(

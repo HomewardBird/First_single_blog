@@ -49,6 +49,7 @@ test("标题、中英文正文和带引号的数字均可搜索，切页后复�
   }
   await page.locator("a.result-card[href]").filter({ hasText: "硬件相关知识" }).click()
   await expect(page.locator("body")).toHaveAttribute("data-slug", article.slice(1))
+  await expect(page).toHaveURL(/\/guide\/hardware(?:#.*)?$/)
   await page.locator("#tb-search-btn").click()
   await search(page, "asus")
   expect(requests).toHaveLength(1)

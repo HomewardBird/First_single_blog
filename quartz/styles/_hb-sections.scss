@@ -216,8 +216,7 @@ article p.math-scroll > .katex {
    避免 callout / 引用块里的表格溢出气泡边框） */
 @media (max-width: 800px) {
   .scroll-hint.sh-top {
-    margin-left: -2rem ;
-    margin-right: -2rem ;
+    margin-inline: calc(-1 * var(--reading-gutter, 2rem));
   }
 
   /* 表格：列保底宽度，宁可整体横向滑动，也不把每列挤成两三个字；

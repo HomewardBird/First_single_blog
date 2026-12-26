@@ -520,7 +520,7 @@ function u2(e2, t2, n2, o2, i2, u3) {
 
 // src/util/date.tsx
 function DateComponent({ date, locale }) {
-  return /* @__PURE__ */ u2("time", { datetime: date.toISOString(), children: formatDate(date, locale) });
+  return /* @__PURE__ */ u2("time", { datetime: date.toISOString(), children: date.toLocaleDateString(locale, { dateStyle: "long", timeZone: "Asia/Shanghai" }) });
 }
 
 // src/components/styles/contentMeta.scss
@@ -560,6 +560,7 @@ var ContentMeta_default = ((opts) => {
         });
         segments.push(/* @__PURE__ */ u2("span", { children: displayedTime }));
       }
+      if (!segments.length) return null;
       return /* @__PURE__ */ u2("p", { "show-comma": options.showComma, class: classNames(displayClass, "content-meta"), children: segments });
     } else {
       return null;

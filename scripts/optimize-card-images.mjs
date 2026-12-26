@@ -1,6 +1,8 @@
-import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs"
+import { mkdirSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
-import sharp from "sharp"
+import { mediaCache, writeChanged } from "./media-cache.mjs"
+
+const cache = mediaCache("封面")
 
 const root = process.cwd()
 const contentDir = path.join(root, "content")
@@ -50,15 +52,7 @@ for (const source of coverSources) {
     relative.replace(/\.[^.]+$/, ".webp"),
   )
   mkdirSync(path.dirname(output), { recursive: true })
-  const before = statSync(source).size
-
-  await sharp(source)
-    .resize({ width: 800, withoutEnlargement: true })
-    .webp({ quality: 72, effort: 6 })
-    .toFile(output)
-
-  const after = statSync(output).size
-  console.log(
-    `${relative}: ${(before / 1024).toFixed(0)}KB -> ${(after / 1024).toFixed(0)}KB`,
-  )
+  const data = await cache.webp(relative, readFileSync(source), 800, { quality: 72, effort: 6 })
+  await writeChanged(output, data)
 }
+cache.report()

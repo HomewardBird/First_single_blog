@@ -247,6 +247,7 @@ html.lb-lock body {
     opacity 0.25s ease,
     transform 0.25s ease,
     visibility 0.25s ease,
+    scale var(--ui-press) var(--ui-ease),
     background 0.2s ease;
   @include dark {
     background: rgba(22, 22, 24, 0.72);

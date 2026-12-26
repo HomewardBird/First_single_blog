@@ -21,6 +21,20 @@ var PRECACHE_URLS = [
   "/static/pwa-icon-maskable-v19.png",
 ]
 
+// 托管平台可能用状态码 200 的 HTML 兜底页响应缺失的资源，不能覆盖有效副本。
+function usableAsset(response) {
+  return (
+    response.status === 200 && !/^text\/html\b/i.test(response.headers.get("content-type") || "")
+  )
+}
+
+async function refreshAsset(cache, url) {
+  const path = new URL(url, self.location.origin).pathname
+  if (buildResource.test(path) && (await cache.match(url))) return
+  const response = await fetch(url, { cache: buildResource.test(path) ? "default" : "no-cache" })
+  if (usableAsset(response)) await cache.put(url, response)
+}
+
 function collectAssetUrls(html, base) {
   var urls = new Set()
   var m
@@ -36,7 +50,7 @@ function collectAssetUrls(html, base) {
         return null
       }
     })
-    .filter(Boolean)
+    .filter((url) => url && new URL(url).origin === self.location.origin)
 }
 
 self.addEventListener("install", function (event) {
@@ -54,7 +68,7 @@ self.addEventListener("install", function (event) {
               )
             })
           : PRECACHE_URLS
-        var staticPrecache = Promise.allSettled(assets.map((asset) => cache.add(asset)))
+        var staticPrecache = Promise.allSettled(assets.map((asset) => refreshAsset(cache, asset)))
 
         // 从最新首页解析随构建变化的样式、脚本和封面地址。
         var indexPrecache = fetch("/", { cache: "no-store" })
@@ -73,7 +87,7 @@ self.addEventListener("install", function (event) {
             if (!urls.length) return
             return Promise.allSettled(
               urls.map(function (u) {
-                return cache.add(u)
+                return refreshAsset(cache, u)
               }),
             )
           })
@@ -164,12 +178,12 @@ self.addEventListener("message", function (event) {
             continue
           if (await cache.match(url.href)) continue
           // 省流量模式仅使用现有 HTTP 缓存，避免额外下载。
-          await cache.add(
-            new Request(url, {
-              mode: "same-origin",
-              cache: saveBandwidth() ? "only-if-cached" : "force-cache",
-            }),
-          )
+          const request = new Request(url, {
+            mode: "same-origin",
+            cache: saveBandwidth() ? "only-if-cached" : "force-cache",
+          })
+          const response = await fetch(request)
+          if (usableAsset(response)) await cache.put(request, response)
         } catch {
           // 一个资源不可用不影响剩余资源或已缓存的文章。
         }
@@ -182,7 +196,7 @@ self.addEventListener("message", function (event) {
 var AUDIO_RE = /\.(mp3|m4a|aac|ogg|oga|wav|flac|opus)(\?|#|$)/i
 
 // 索引会被页面复用到下次刷新。先返回旧值再后台更新，会让新文章整次访问都不可见。
-async function networkFirst(event, article) {
+async function networkFirst(event, article, asset) {
   const request = event.request
   const early = await Promise.resolve(event.preloadResponse).catch(() => undefined)
   const lookup = () => caches.match(request, { cacheName: CACHE_NAME }).catch(() => undefined)
@@ -190,13 +204,15 @@ async function networkFirst(event, article) {
   const fallback = article && !early ? await lookup() : undefined
   let response
   try {
-    const options = fallback ? { signal: AbortSignal.timeout?.(4000) } : undefined
+    const options = asset ? { cache: "no-cache" } : {}
+    if (fallback) options.signal = AbortSignal.timeout?.(4000)
     response = early || (await fetch(request, options))
   } catch (error) {
     const offline = fallback || (await lookup())
     if (offline) return offline
     throw error
   }
+  if (asset && response.ok && !usableAsset(response)) return (await lookup()) || response
   if (response.ok) {
     const copy = response.clone()
     event.waitUntil(
@@ -229,8 +245,9 @@ self.addEventListener("fetch", function (event) {
 
   const index = /^\/static\/contentIndex(?:Slim)?\.json$/.test(url.pathname)
   const article = request.headers?.get("accept") === "text/html"
-  if (request.mode === "navigate" || article || index || url.pathname === "/static/custom.js") {
-    event.respondWith(networkFirst(event, article))
+  const asset = index || url.pathname === "/static/custom.js"
+  if (request.mode === "navigate" || article || asset) {
+    event.respondWith(networkFirst(event, article, asset))
     return
   }
 
@@ -255,12 +272,15 @@ self.addEventListener("fetch", function (event) {
         if (
           hit &&
           (buildResource.test(url.pathname) ||
+            /^\/static\/previews\/[a-f0-9]{16}\.webp$/.test(url.pathname) ||
             /^\/static\/fonts\/banner-[a-f0-9]{8,}\.woff2$/.test(url.pathname))
         )
           return hit
-        var update = fetch(request)
+        // 只对可能被同名替换的图片主动校验，避免每次回访都校验公式字体等资源。
+        const revalidate = hit && !url.search && /^\/(?:images|static\/covers)\//.test(url.pathname)
+        var update = fetch(request, revalidate ? { cache: "no-cache" } : undefined)
           .then(function (res) {
-            if (res && res.ok) {
+            if (res && usableAsset(res)) {
               var copy = res.clone()
               event.waitUntil(cache.put(request, copy).catch(() => {}))
             }

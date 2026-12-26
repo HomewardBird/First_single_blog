@@ -8,7 +8,7 @@
     -webkit-backdrop-filter: blur(2px);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.2s ease;
+    transition: opacity var(--ui-fade) ease;
     z-index: 10004;
   }
 
@@ -59,7 +59,7 @@
       border: none;
       border-bottom: 1px solid rgba(255, 255, 255, 0.5);
       border-radius: 0 20px 20px 0;
-      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+      box-shadow: none;
       flex-direction: column;
       align-items: stretch;
       justify-content: flex-start;
@@ -67,10 +67,12 @@
       overflow-y: auto;
       overscroll-behavior: contain;
       z-index: 10005;
-      transition: left 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+      // 内部有固定定位的搜索层，不能用 transform 改变它的定位参照。
+      transition: left var(--ui-panel) var(--ui-ease);
     }
     .left.sidebar.open {
       left: 0;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
     }
     html:is([data-theme="dark"], [saved-theme="dark"]) .left.sidebar {
       border-bottom-color: rgba(255, 255, 255, 0.06);

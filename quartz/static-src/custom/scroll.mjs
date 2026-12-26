@@ -51,12 +51,107 @@ function ensureReadingProgress() {
     if (!el) {
       var d = document.createElement("div")
       d.id = "reading-progress"
+      d.setAttribute("role", "progressbar")
+      d.setAttribute("aria-label", "阅读进度")
       document.body.appendChild(d)
     }
   } else if (el && el.parentNode) {
     el.parentNode.removeChild(el)
   }
 }
+
+// 仅使用文章已有的目录。手机目录按需生成，避免复制 Quartz 的 id 和事件。
+function setupReadingToc(progress) {
+  const list = document.querySelector(".right.sidebar .toc-content")
+  const header = list?.previousElementSibling
+  const bar = document.querySelector(".top-bar-title")
+  if (!progress || !header || !bar) return
+  const sections = Array.from(list.querySelectorAll("a[data-for]"), (link) => ({
+    link,
+    heading: document.getElementById(link.dataset.for),
+  })).filter(({ heading }) => heading)
+  if (!sections.length) return
+
+  header.setAttribute("aria-controls", list.id)
+  const button = document.createElement("button")
+  button.id = "chapter-button"
+  button.type = "button"
+  button.setAttribute("aria-haspopup", "dialog")
+  button.innerHTML = '<span>本文目录</span>'
+  bar.after(button)
+
+  let current
+  let dialog
+  button.onclick = () => {
+    if (!dialog) {
+      dialog = document.createElement("dialog")
+      dialog.id = "chapter-menu"
+      dialog.setAttribute("aria-label", "本文目录")
+      dialog.innerHTML =
+        '<header>本文目录<button type="button" aria-label="关闭目录">×</button></header><nav></nav>'
+      const nav = dialog.querySelector("nav")
+      for (const section of sections) {
+        const item = document.createElement("a")
+        item.href = section.link.getAttribute("href")
+        item.textContent = section.link.textContent
+        item.className = section.link.parentElement.className
+        section.item = item
+        nav.append(item)
+      }
+      dialog.onclick = (event) => {
+        if (event.target.closest("a, button") || event.target === dialog) dialog.close()
+      }
+      document.body.append(dialog)
+    }
+    current?.item.setAttribute("aria-current", "location")
+    dialog.showModal()
+    const target = current?.item || sections[0].item
+    target.focus({ preventScroll: true })
+    reveal(target.parentElement, target)
+  }
+
+  return {
+    clear() {
+      dialog?.close()
+      dialog?.remove()
+      button.remove()
+      current?.link.removeAttribute("aria-current")
+    },
+    update(atEnd) {
+      if (desktopQuery.matches && dialog?.open) dialog.close()
+      // 锚点留白为顶部 64px 加标题 72px。二分查找避免逐个测量长目录。
+      let low = 0
+      let high = sections.length
+      while (low < high) {
+        const mid = (low + high) >> 1
+        if (sections[mid].heading.getBoundingClientRect().top <= 140) low = mid + 1
+        else high = mid
+      }
+      const next = sections[atEnd ? sections.length - 1 : low - 1]
+      if (current !== next) {
+        current?.link.removeAttribute("aria-current")
+        current?.item?.removeAttribute("aria-current")
+        current = next
+        current?.link.setAttribute("aria-current", "location")
+        current?.item?.setAttribute("aria-current", "location")
+        button.firstChild.textContent = current?.link.textContent || "本文目录"
+        if (current) button.setAttribute("aria-label", "本文目录，" + current.link.textContent)
+        else button.removeAttribute("aria-label")
+        if (current && desktopQuery.matches) reveal(list, current.link)
+      }
+    },
+  }
+}
+
+// 只滚动目录，避免 scrollIntoView 带动正文。
+function reveal(list, item) {
+  const bounds = list.getBoundingClientRect()
+  const rect = item.getBoundingClientRect()
+  if (rect.top < bounds.top || rect.bottom > bounds.bottom)
+    list.scrollTop += rect.top - bounds.top - (bounds.height - rect.height) / 2
+}
+
+let readingToc
 
 let pending = false
 function scheduleScroll() {
@@ -69,10 +164,16 @@ function scheduleScroll() {
     const progress = document.getElementById("reading-progress")
     const root = document.documentElement
     const max = progress ? root.scrollHeight - root.clientHeight : 0
+    if (progress) {
+      const ratio = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0
+      const atEnd = max > 0 && max - y < 1
+      const value = String(atEnd ? 100 : Math.floor(ratio * 100))
+      readingToc?.update(atEnd)
+      if (progress.getAttribute("aria-valuenow") !== value) progress.setAttribute("aria-valuenow", value)
+      progress.style.transform = "scaleX(" + ratio + ")"
+    }
     topbarScroll(y)
     document.getElementById("back-to-top")?.classList.toggle("show", y > 500)
-    if (progress)
-      progress.style.transform = "scaleX(" + (max > 0 ? Math.min(1, Math.max(0, y / max)) : 0) + ")"
   })
 }
 // 文档高度也会因字号、字体或图片变化而改变，仍由同一个动画帧更新进度。
@@ -80,6 +181,8 @@ let layoutObserver
 function refresh() {
   initBackToTop()
   ensureReadingProgress()
+  readingToc?.clear()
+  readingToc = setupReadingToc(document.getElementById("reading-progress"))
   layoutObserver?.disconnect()
   if (window.ResizeObserver && document.getElementById("reading-progress")) {
     layoutObserver ??= new ResizeObserver(scheduleScroll)

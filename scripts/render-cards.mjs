@@ -1,7 +1,7 @@
 import { join } from "node:path"
 import { mkdirSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { parse } from "parse5"
-import { createHash } from "node:crypto"
+import { digest, mediaCache } from "./media-cache.mjs"
 import subsetFont from "subset-font"
 import {
   archiveHTML,
@@ -16,6 +16,9 @@ async function titleFonts(output, pinned, posts) {
   const path = join(output, "fonts/lxgwwenkai-regular.woff2")
   if (!existsSync(path)) return ""
   const source = readFileSync(path)
+  const cache = mediaCache("标题字体")
+  const fontHash = digest(source)
+  const lockHash = digest(readFileSync(new URL("../package-lock.json", import.meta.url)))
   const seen = new Set()
   const rules = []
   for (let i = 0; i < Math.max(1, posts.length); i += PAGE_SIZE) {
@@ -24,16 +27,21 @@ async function titleFonts(output, pinned, posts) {
     const chars = [...new Set(titles.join(""))].filter((c) => !seen.has(c)).sort()
     if (!chars.length) continue
     for (const c of chars) seen.add(c)
-    const data = await subsetFont(source, chars.join(""), {
+    const options = {
       targetFormat: "woff2",
       preserveNameIds: [0, 13, 14],
-    })
-    const hash = createHash("sha256").update(data).digest("hex").slice(0, 12)
+    }
+    const text = chars.join("")
+    const data = await cache.get(i, [fontHash, lockHash, text, options], () =>
+      subsetFont(source, text, options),
+    )
+    const hash = digest(data).slice(0, 12)
     const name = `banner-${hash}.woff2`
     writeFileSync(join(output, "static/fonts", name), data)
     const ranges = chars.map((c) => "U+" + c.codePointAt(0).toString(16)).join(",")
     rules.push(`@font-face{font-family:HB-CardTitle;src:url("/static/fonts/${name}") format("woff2");font-display:swap;unicode-range:${ranges}}`)
   }
+  cache.report()
   return rules.length ? `<style>${rules.join("")}</style>` : ""
 }
 
@@ -44,13 +52,18 @@ export async function renderCards(output) {
   // 只在构建产物保留旧地址，避免在 Obsidian 里重建旧文件夹。
   for (const [folder, names] of Object.entries({
     随笔: ["index", "杭州雪夜", "人工智能时代中现代人的浮躁", "讨厌励志的故事......"],
-    杂谈: ["index", "安巢鸟二三事"],
+    杂谈: ["index", "安巢鸟二三事", "01 网名的故事"],
   })) {
     for (const name of names) {
       const file = join(output, folder, name + ".html")
-      if (!index["文章/" + name] || existsSync(file)) continue
+      const destination = name === "01 网名的故事" ? "安巢鸟二三事" : name
+      if (existsSync(file) || !index["文章/" + destination]) continue
+      if (!existsSync(join(output, "文章", destination + ".html"))) {
+        throw new Error(`旧地址 ${folder}/${name} 的目标页未生成：文章/${destination}`)
+      }
       mkdirSync(join(output, folder), { recursive: true })
-      const target = "/文章/" + (name === "index" ? "" : name)
+      const english = index["文章/" + destination].publicSlug
+      const target = english ? "/" + english : "/文章/" + (destination === "index" ? "" : destination)
       writeFileSync(
         file,
         `<!doctype html><meta charset="utf-8"><link rel="canonical" href="${target}"><script>location.replace("${target}"+location.search+location.hash)</script><meta http-equiv="refresh" content="0;url=${target}"><a href="${target}">文章</a>`,

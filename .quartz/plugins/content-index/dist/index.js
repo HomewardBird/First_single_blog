@@ -2325,9 +2325,9 @@ function generateSiteMap(cfg, idx) {
   const base = cfg.baseUrl ?? "";
   const createURLEntry = (slug2, content) => `<url>
     <loc>https://${joinSegments(base, encodeURI(slug2))}</loc>
-    ${content.date && `<lastmod>${content.date.toISOString()}</lastmod>`}
+    ${content.date ? `<lastmod>${content.date.toISOString()}</lastmod>` : ""}
   </url>`;
-  const urls = Array.from(idx).map(([slug2, content]) => createURLEntry(simplifySlug(slug2), content)).join("");
+  const urls = Array.from(idx).map(([slug2, content]) => createURLEntry(simplifySlug(content.publicSlug ?? slug2), content)).join("");
   return `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls}</urlset>`;
 }
 function generateRSSFeed(cfg, idx, options, limit) {
@@ -2340,7 +2340,7 @@ function generateRSSFeed(cfg, idx, options, limit) {
     <link>https://${joinSegments(base, encodeURI(slug2))}</link>
     <guid>https://${joinSegments(base, encodeURI(slug2))}</guid>
     <description><![CDATA[ ${content.richContent ?? content.description} ]]></description>
-    <pubDate>${content.date?.toUTCString()}</pubDate>
+    ${content.date ? `<pubDate>${content.date.toUTCString()}</pubDate>` : ""}
   </item>`;
   const items = Array.from(idx).sort(([_, f1], [__, f2]) => {
     if (f1.date && f2.date) {
@@ -2351,7 +2351,7 @@ function generateRSSFeed(cfg, idx, options, limit) {
       return 1;
     }
     return f1.title.localeCompare(f2.title);
-  }).map(([slug2, content]) => createURLEntry(simplifySlug(slug2), content)).slice(0, limit ?? idx.size).join("");
+  }).map(([slug2, content]) => createURLEntry(simplifySlug(content.publicSlug ?? slug2), content)).slice(0, limit ?? idx.size).join("");
   const description = `${limit ? lastFewNotesText(limit) : recentNotesText} on ${escapeHTML(pageTitle)}`;
   return `<?xml version="1.0" encoding="UTF-8" ?>
 <rss version="2.0">
@@ -2405,7 +2405,7 @@ var ContentIndex = (opts) => {
       const data = file.data ?? {};
       if (data.unlisted === true) continue;
       const slug2 = data.slug;
-      const date = getDate(data) ?? /* @__PURE__ */ new Date();
+      const date = getDate(data);
       const text2 = data.text;
       if (options.includeEmptyFiles || text2 && text2 !== "") {
         const frontmatter = data.frontmatter ?? {};
@@ -2436,6 +2436,7 @@ var ContentIndex = (opts) => {
           if (firstImg) cover = resolveCoverSrc(firstImg, slug2);
         }
         linkIndex.set(slug2, {
+          publicSlug: data.publicSlug,
           slug: slug2,
           filePath: data.relativePath,
           title: frontmatter.title ?? "",
@@ -2451,10 +2452,17 @@ var ContentIndex = (opts) => {
     }
     const outputs = [];
     if (options.enableSiteMap) {
+      const sitemapIndex = new Map(linkIndex);
+      for (const [, file] of content) {
+        const slug = file.data.slug;
+        const item = linkIndex.get(slug);
+        if (item) sitemapIndex.set(slug, { ...item, date: file.data.dates?.modified });
+      }
+
       outputs.push(
         await write({
           ctx,
-          content: generateSiteMap(cfg, linkIndex),
+          content: generateSiteMap(cfg, sitemapIndex),
           slug: "sitemap",
           ext: ".xml"
         })
