@@ -46,16 +46,16 @@ for (const action of ["切页", "后退", "锚点"] as const) {
     const finish = await slowAbout(page)
     if (action === "后退") await page.goBack()
     if (action === "切页") await page.locator('.top-nav [data-nav="articles"]').click()
-    if (action === "锚点") await page.locator('.toc-content a[data-for="主板"]').click()
+    if (action === "锚点") await page.locator('.toc-content a[data-for="motherboard"]').click()
     await finish()
     if (action === "锚点") {
       await expect(page.locator("body")).toHaveAttribute("data-slug", hardware.slice(1))
-      await expect(page.locator('[id="主板"]')).toBeInViewport()
-      expect(decodeURI(new URL(page.url()).hash)).toBe("#主板")
+      await expect(page.locator('[id="motherboard"]')).toBeInViewport()
+      expect(decodeURI(new URL(page.url()).hash)).toBe("#motherboard")
       await page.goBack()
       expect(new URL(page.url()).hash).toBe("")
       await page.goForward()
-      await expect(page.locator('[id="主板"]')).toBeInViewport()
+      await expect(page.locator('[id="motherboard"]')).toBeInViewport()
     } else {
       if (action === "切页") {
         await checkPage(page, "文章/index", "随笔与杂谈")

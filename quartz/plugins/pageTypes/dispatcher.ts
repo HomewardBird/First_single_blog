@@ -1,3 +1,4 @@
+import headingSlugs from "../../heading-slugs.json"
 import { openPageCache, type PageCache } from "./pageCache"
 import { QuartzEmitterPlugin, QuartzPageTypePluginInstance, TreeTransform } from "../types"
 import { QuartzComponent, QuartzComponentProps } from "../../components/types"
@@ -92,6 +93,26 @@ function linkPages(html: string, files: PageData[], slug: FullSlug, target?: Ful
   })
 }
 
+// 同步标题、目录和复制链接。旧中文锚点留在原位，兼容历史分享。
+function linkHeadings(html: string) {
+  const used = new Set(Array.from(html.matchAll(/ id="([^"]+)"/g), (m) => m[1]))
+  const aliases = new Map<string, string>()
+  const names: Record<string, string> = headingSlugs
+  html = html.replace(/<h2 id="([^"]+)"([^>]*)>/g, (tag, id: string, attrs) => {
+    const base = names[id] ?? names[id.replace(/-\d+$/, "")]
+    if (typeof base !== "string" || !/^[a-z][a-z0-9-]*$/.test(base)) return tag
+    let name = base
+    for (let i = 2; used.has(name); i++) name = base + "-" + i
+    used.add(name)
+    aliases.set(id, name)
+    return '<h2 id="' + name + '"' + attrs + '><span id="' + id + '" aria-hidden="true"></span>'
+  })
+  return html.replace(/ (href="#|data-for=")([^"]+)"/g, (attr, prefix, id) => {
+    const name = aliases.get(id)
+    return name ? " " + prefix + name + '"' : attr
+  })
+}
+
 function assignPublicPaths(files: PageData[]) {
   const links = new Map<string, FullSlug>()
   publicLinks.set(files, links)
@@ -153,7 +174,7 @@ async function emitPage(
   }
 
   const raw = renderPage(cfg, slug, componentData, layout, externalResources, treeTransforms, cache)
-  const html = linkPages(raw, allFiles, slug, fileData.publicSlug)
+  const html = linkPages(fileData.publicSlug ? linkHeadings(raw) : raw, allFiles, slug, fileData.publicSlug)
   if (!fileData.publicSlug) return write({ ctx, content: html, slug, ext: ".html" })
 
   const target = "/" + fileData.publicSlug

@@ -1,3 +1,7 @@
+import { slug as headingId } from "github-slugger"
+import { unified } from "unified"
+import remarkParse from "remark-parse"
+import { toString } from "mdast-util-to-string"
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -78,12 +82,40 @@ export async function namePosts(content, key, request = fetch) {
   return pending.length
 }
 
+export async function nameHeadings(content, file, key, request = fetch) {
+  const names = JSON.parse(readFileSync(file, "utf8"))
+  const pending = new Map()
+  const parser = unified().use(remarkParse)
+  for (const section of ["文章", "计算机入门指南"]) {
+    for (const { body, yaml } of notes(join(content, section))) {
+      const markdown = yaml ? body.replace(/^---[ \t]*\r?\n[\s\S]*?^---[ \t]*\r?$/m, "") : body
+      for (const node of parser.parse(markdown).children) {
+        if (node.type !== "heading" || node.depth !== 2) continue
+        const title = toString(node)
+        const id = headingId(title)
+        if (/[^\x00-\x7f]/.test(id) && !Object.hasOwn(names, id)) pending.set(id, title)
+      }
+    }
+  }
+  if (!key || !pending.size) return pending.size
+  for (const [id, title] of pending) {
+    const name = await suggest(title, key, request)
+    if (!name || name.length > 24 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)?$/.test(name))
+      throw Error("二级标题英文名无效：" + title)
+    names[id] = name
+  }
+  writeFileSync(file, JSON.stringify(names, null, 2) + "\n")
+  return pending.size
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const apply = process.argv.includes("--write")
     if (apply && existsSync(".env")) process.loadEnvFile(".env")
     const key = apply && process.env.DEEPSEEK_API_KEY?.trim()
     const count = await namePosts("content", key)
+    const headings = await nameHeadings("content", "quartz/heading-slugs.json", key)
+    console.log((key ? "已命名" : "待命名") + "二级标题 " + headings + " 个")
     console.log(key ? "已命名 " + count + " 篇" : "待命名 " + count + " 篇，未调用 DeepSeek")
   } catch (error) {
     console.error(error.message)

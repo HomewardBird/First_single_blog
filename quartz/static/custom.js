@@ -600,19 +600,13 @@
           var r = this.getBoundingClientRect();
           var x = r.left + r.width / 2;
           var y = r.top + r.height / 2;
-          var endR = Math.hypot(
-            Math.max(x, window.innerWidth - x),
-            Math.max(y, window.innerHeight - y)
-          );
           root.style.setProperty("--hb-theme-vt-x", x + "px");
           root.style.setProperty("--hb-theme-vt-y", y + "px");
-          root.style.setProperty("--hb-theme-vt-r", endR + "px");
           root.classList.add("hb-theme-vt");
           function cleanupThemeVt() {
             root.classList.remove("hb-theme-vt");
             root.style.removeProperty("--hb-theme-vt-x");
             root.style.removeProperty("--hb-theme-vt-y");
-            root.style.removeProperty("--hb-theme-vt-r");
           }
           function beginThemeVt() {
             try {

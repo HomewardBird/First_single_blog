@@ -84,8 +84,8 @@ test("专栏窄窗口让出右栏，目录可展开跳转，宽屏恢复原状�
     )
   }
   await toc.click()
-  await page.locator('.toc-content a[data-for="主板"]').click()
-  await expect(page.locator('[id="主板"]')).toBeInViewport()
+  await page.locator('.toc-content a[data-for="motherboard"]').click()
+  await expect(page.locator('[id="motherboard"]')).toBeInViewport()
   await page.setViewportSize({ width: 800, height: 900 })
   await expect(toc).toBeHidden()
   // WebKit 可先应用隐藏样式，再派发媒体查询变化。让 800 像素状态完成一帧，
